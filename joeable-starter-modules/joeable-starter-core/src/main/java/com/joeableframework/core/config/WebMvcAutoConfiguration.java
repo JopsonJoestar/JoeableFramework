@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.env.Environment;
 import org.springframework.format.FormatterRegistry;
+import org.springframework.format.datetime.standard.DateTimeFormatterFactory;
 import org.springframework.format.datetime.standard.Jsr310DateTimeFormatAnnotationFormatterFactory;
 import org.springframework.format.datetime.standard.TemporalAccessorParser;
 import org.springframework.format.datetime.standard.TemporalAccessorPrinter;
@@ -34,16 +35,15 @@ public class WebMvcAutoConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
+        // Spring's implicit origins and headers can be overridden by controller-level CORS rules.
         registry.addMapping("/**")
-                .allowedOrigins("*")
                 .allowedMethods("*")
-                .allowedHeaders("*")
                 .allowCredentials(false);
     }
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String location = Path.of("uploads").toAbsolutePath().normalize().toUri().toASCIIString();
+        String location = Path.of("uploads", "public").toAbsolutePath().normalize().toUri().toASCIIString();
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location.endsWith("/") ? location : location + "/");
     }
@@ -60,7 +60,7 @@ public class WebMvcAutoConfiguration implements WebMvcConfigurer {
     private void addDefaultFormatter(FormatterRegistry registry, String property,
             Class<? extends TemporalAccessor> fieldType, String pattern) {
         if (!StringUtils.hasText(environment.getProperty(property))) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
+            DateTimeFormatter formatter = new DateTimeFormatterFactory(pattern).createDateTimeFormatter();
             registry.addFormatterForFieldType(fieldType, new TemporalAccessorPrinter(formatter),
                     new TemporalAccessorParser(fieldType, formatter));
         }

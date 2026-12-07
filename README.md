@@ -90,6 +90,10 @@ try (var executor = TtlExecutors.getTtlExecutorService(Executors.newSingleThread
 
 需要诊断的应用显式添加 `com.taobao.arthas:arthas-spring-boot-starter`。Arthas 默认关闭，在本地诊断配置中设置 `spring.arthas.enabled=true` 即可启用。
 
+### 上传文件
+
+应用工作目录下的 `./uploads/public/` 用于公开文件，通过 `/uploads/**` 访问。`./uploads/private/` 用于私有附件，由业务应用鉴权后提供下载。
+
 ## Redis 注解缓存
 
 应用引入 `joeable-starter-cache` 和 `spring-boot-starter-data-redis`。Jackson 3 由 `joeable-starter-core` 提供，也可以单独引入 `spring-boot-starter-jackson`。

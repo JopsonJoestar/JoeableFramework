@@ -38,12 +38,16 @@ public class JacksonAutoConfiguration {
                         DateTimeFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE,
                         DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
                 .withConfigOverride(LocalDate.class,
-                        config -> config.setFormat(JsonFormat.Value.forPattern(DatePattern.NORM_DATE_PATTERN)))
+                        config -> config.setFormat(strictDateTimeFormat(DatePattern.NORM_DATE_PATTERN)))
                 .withConfigOverride(LocalTime.class,
-                        config -> config.setFormat(JsonFormat.Value.forPattern(DatePattern.NORM_TIME_PATTERN)))
+                        config -> config.setFormat(strictDateTimeFormat(DatePattern.NORM_TIME_PATTERN)))
                 .withConfigOverride(LocalDateTime.class,
-                        config -> config.setFormat(JsonFormat.Value.forPattern(DatePattern.NORM_DATETIME_PATTERN)))
+                        config -> config.setFormat(strictDateTimeFormat(DatePattern.NORM_DATETIME_PATTERN)))
                 .addModule(new SimpleModule("joeable-bigdecimal-module")
                         .addSerializer(BigDecimal.class, new BigDecimalNumberSerializer()));
+    }
+
+    private static JsonFormat.Value strictDateTimeFormat(String pattern) {
+        return JsonFormat.Value.forPattern(pattern.replace("yyyy", "uuuu")).withLenient(false);
     }
 }

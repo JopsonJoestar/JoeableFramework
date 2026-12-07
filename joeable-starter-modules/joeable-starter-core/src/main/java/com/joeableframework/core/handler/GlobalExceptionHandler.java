@@ -20,6 +20,10 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -32,13 +36,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public @Nullable ResponseEntity<Object> handleOtherException(Exception exception, WebRequest request) throws Exception {
-        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+        Exception responseException = null;
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable cause = exception; cause != null && visited.add(cause); cause = cause.getCause()) {
             if (AnnotatedElementUtils.hasAnnotation(cause.getClass(), ResponseStatus.class)) {
                 throw exception;
             }
+            if (responseException == null && cause instanceof Exception candidate && candidate instanceof ErrorResponse) {
+                responseException = candidate;
+            }
         }
-        if (exception instanceof ErrorResponse errorResponse) {
-            return handleExceptionInternal(exception, null, errorResponse.getHeaders(), errorResponse.getStatusCode(), request);
+        if (responseException instanceof ErrorResponse errorResponse) {
+            return handleExceptionInternal(responseException, null, errorResponse.getHeaders(),
+                    errorResponse.getStatusCode(), request);
         }
         logger.error("Unhandled Spring MVC exception", exception);
         return super.handleExceptionInternal(exception, R.fail(ResultCode.UNKNOWN_ERROR), HttpHeaders.EMPTY,
