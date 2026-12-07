@@ -1,0 +1,3 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+com.joeableframework.core.config.LoggingPostProcessor,\
+com.joeableframework.core.config.ArthasEnvironmentPostProcessor

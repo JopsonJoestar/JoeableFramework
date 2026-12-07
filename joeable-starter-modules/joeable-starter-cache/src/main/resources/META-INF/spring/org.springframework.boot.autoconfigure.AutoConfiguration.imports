@@ -1,0 +1,2 @@
+com.joeableframework.cache.config.CacheAutoConfiguration
+com.joeableframework.cache.config.RedisAutoConfiguration
