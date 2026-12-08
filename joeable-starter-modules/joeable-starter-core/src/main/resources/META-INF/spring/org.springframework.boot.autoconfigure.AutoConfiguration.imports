@@ -2,3 +2,4 @@ com.joeableframework.core.config.JacksonAutoConfiguration
 com.joeableframework.core.config.ForestAutoConfiguration
 com.joeableframework.core.config.ExceptionAutoConfiguration
 com.joeableframework.core.config.WebMvcAutoConfiguration
+com.joeableframework.core.config.XFileStorageAutoConfiguration

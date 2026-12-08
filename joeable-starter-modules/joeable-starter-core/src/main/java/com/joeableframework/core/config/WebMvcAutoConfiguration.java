@@ -1,6 +1,7 @@
 package com.joeableframework.core.config;
 
 import cn.hutool.core.date.DatePattern;
+import com.joeableframework.core.constant.XFileConstant;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -15,7 +16,6 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -43,7 +43,7 @@ public class WebMvcAutoConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String location = Path.of("uploads", "public").toAbsolutePath().normalize().toUri().toASCIIString();
+        String location = XFileConstant.PUBLIC_FILE_DIRECTORY.toAbsolutePath().normalize().toUri().toASCIIString();
         registry.addResourceHandler("/uploads/**")
                 .addResourceLocations(location.endsWith("/") ? location : location + "/");
     }

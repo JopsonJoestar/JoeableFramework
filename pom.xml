@@ -14,5 +14,8 @@
         <module>joeable-starter-modules/joeable-starter-parent</module>
         <module>joeable-starter-modules/joeable-starter-core</module>
         <module>joeable-starter-modules/joeable-starter-cache</module>
+        <module>joeable-starter-modules/joeable-starter-mybatis-plus</module>
+        <module>joeable-starter-modules/joeable-starter-data-scope</module>
+        <module>joeable-starter-modules/joeable-starter-security</module>
     </modules>
 </project>

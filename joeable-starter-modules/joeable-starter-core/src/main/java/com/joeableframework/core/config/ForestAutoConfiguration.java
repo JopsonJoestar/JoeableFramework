@@ -1,7 +1,7 @@
 package com.joeableframework.core.config;
 
 import com.dtflys.forest.converter.json.ForestJsonConverter;
-import com.joeableframework.core.http.converter.ForestJackson3Converter;
+import com.joeableframework.core.forest.converter.ForestJackson3Converter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

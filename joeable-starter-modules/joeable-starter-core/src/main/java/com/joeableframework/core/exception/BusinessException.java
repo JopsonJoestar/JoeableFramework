@@ -1,6 +1,6 @@
 package com.joeableframework.core.exception;
 
-import com.joeableframework.core.result.ResultCode;
+import com.joeableframework.core.domain.result.ResultCode;
 import lombok.Getter;
 
 import java.io.Serial;

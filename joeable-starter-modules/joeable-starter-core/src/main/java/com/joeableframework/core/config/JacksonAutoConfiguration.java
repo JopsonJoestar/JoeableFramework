@@ -3,7 +3,7 @@ package com.joeableframework.core.config;
 import cn.hutool.core.date.DatePattern;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.joeableframework.core.json.serializer.BigDecimalNumberSerializer;
+import com.joeableframework.core.jackson.serializer.BigDecimalNumberSerializer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
