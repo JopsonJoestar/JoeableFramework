@@ -128,6 +128,7 @@ class XFileAutoConfigurationTest {
         Map<String, Object> defaults = new HashMap<>(properties);
         defaults.put("spring.main.banner-mode", "off");
         defaults.put("logging.level.root", "off");
+        defaults.put("logging.file.path", "");
         application.setDefaultProperties(defaults);
         application.addInitializers(context -> configureBeans.accept((GenericApplicationContext) context));
         return application.run();

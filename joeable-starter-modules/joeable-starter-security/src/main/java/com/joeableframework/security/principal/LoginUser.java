@@ -30,22 +30,38 @@ public class LoginUser implements Principal, Serializable {
     @Schema(description = "用户显示名称", example = "Alice")
     String sysUserName;
 
-    @Schema(description = "当前用户的组织编码", example = "ORG1")
+    @Schema(description = "当前登录组织 ID")
+    String sysOrgId;
+
+    @Schema(description = "当前登录组织编码", example = "001")
     String sysOrgCode;
 
-    @Schema(description = "当前角色名称", example = "OPERATOR")
+    @Schema(description = "当前登录组织名称", example = "总部")
+    String sysOrgName;
+
+    @Schema(description = "当前权限身份的额外组织编码集合")
+    Set<String> sysOrgCodes;
+
+    @Schema(description = "当前登录角色 ID")
+    String sysRoleId;
+
+    @Schema(description = "当前登录角色编码", example = "OPERATOR")
+    String sysRoleCode;
+
+    @Schema(description = "当前登录角色显示名称", example = "操作员")
     String sysRoleName;
 
     @Schema(description = "当前用户的业务权限码集合")
     Set<String> permissions;
 
-    public LoginUser(String sysUserId, String sysUserCode, String sysUserName, String sysOrgCode,
-                     String sysRoleName, Set<String> permissions) {
+    public LoginUser(String sysUserId, String sysUserCode, String sysUserName,
+                     String sysOrgId, String sysOrgCode, String sysOrgName, Set<String> sysOrgCodes,
+                     String sysRoleId, String sysRoleCode, String sysRoleName, Set<String> permissions) {
         Assert.hasText(sysUserId, "sysUserId is required");
         Assert.hasText(sysUserCode, "sysUserCode is required");
-        if (sysRoleName != null) {
-            Assert.hasText(sysRoleName, "sysRoleName must not be blank");
-            Assert.isTrue(!sysRoleName.startsWith(SecurityConstant.ROLE_PREFIX), "sysRoleName must be unprefixed");
+        if (sysRoleCode != null) {
+            Assert.hasText(sysRoleCode, "sysRoleCode must not be blank");
+            Assert.isTrue(!sysRoleCode.startsWith(SecurityConstant.ROLE_PREFIX), "sysRoleCode must be unprefixed");
         }
         permissions = Set.copyOf(permissions);
         for (String permission : permissions) {
@@ -55,9 +71,27 @@ public class LoginUser implements Principal, Serializable {
         this.sysUserId = sysUserId;
         this.sysUserCode = sysUserCode;
         this.sysUserName = sysUserName;
+        this.sysOrgId = sysOrgId;
         this.sysOrgCode = sysOrgCode;
+        this.sysOrgName = sysOrgName;
+        this.sysOrgCodes = sysOrgCodes == null ? Set.of() : Set.copyOf(sysOrgCodes);
+        this.sysRoleId = sysRoleId;
+        this.sysRoleCode = sysRoleCode;
         this.sysRoleName = sysRoleName;
         this.permissions = permissions;
+    }
+
+    public LoginUser(String sysUserId, String sysUserCode, String sysUserName,
+                     String sysOrgId, String sysOrgCode, String sysOrgName,
+                     String sysRoleId, String sysRoleCode, String sysRoleName, Set<String> permissions) {
+        this(sysUserId, sysUserCode, sysUserName, sysOrgId, sysOrgCode, sysOrgName, Set.of(),
+                sysRoleId, sysRoleCode, sysRoleName, permissions);
+    }
+
+    public LoginUser(String sysUserId, String sysUserCode, String sysUserName, String sysOrgCode,
+                     String roleIdentifier, Set<String> permissions) {
+        this(sysUserId, sysUserCode, sysUserName, null, sysOrgCode, null,
+                null, roleIdentifier, roleIdentifier, permissions);
     }
 
     public LoginUser(String sysUserId, String sysUserCode, String sysUserName) {
@@ -71,8 +105,8 @@ public class LoginUser implements Principal, Serializable {
 
     public List<GrantedAuthority> getAuthorities() {
         List<GrantedAuthority> authorities = new ArrayList<>(permissions.size() + 1);
-        if (sysRoleName != null) {
-            authorities.add(new SimpleGrantedAuthority(SecurityConstant.ROLE_PREFIX + sysRoleName));
+        if (sysRoleCode != null) {
+            authorities.add(new SimpleGrantedAuthority(SecurityConstant.ROLE_PREFIX + sysRoleCode));
         }
         permissions.forEach(permission -> authorities.add(new SimpleGrantedAuthority(permission)));
         return List.copyOf(authorities);

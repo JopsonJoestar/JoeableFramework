@@ -42,6 +42,10 @@ if (accountName.isBlank()) {
 }
 ```
 
+### 业务耗时统一使用 Spring StopWatch
+
+单段和分段业务耗时统一使用 `org.springframework.util.StopWatch`。计时器按次创建，业务开始前调用 `start()`，业务结束后调用 `stop()`，通过 `getTotalTimeMillis()` 读取总耗时。分段计时用 `start(阶段名)` 标识各阶段。禁止手工读取起止时钟值后相减、换算单位。 [Spring StopWatch API](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/util/StopWatch.html)
+
 ## 推荐
 
 ### 按场景选用工具
@@ -68,7 +72,7 @@ Files.write(targetPath, Files.readAllBytes(sourcePath));
 
 | 场景 | JDK 和 Spring | Hutool Core 按需选用 |
 | --- | --- | --- |
-| 日期与计时 | 使用 `java.time` 和 `DateTimeFormatter` 处理日期，用 `System.nanoTime()` 计算耗时。Spring 分段计时可用 `org.springframework.util.StopWatch`。 | `DatePattern` 提供格式常量，`ChineseDate` 用于农历转换，`DateUtil`、`DateTime` 用于适配 `java.util.Date`。`LocalDateTimeUtil` 可用于日期时间转换，`cn.hutool.core.date.TimeInterval` 可用于计时。 |
+| 日期与计时 | 使用 `java.time` 和 `DateTimeFormatter` 处理日期。业务耗时遵循[业务耗时统一使用 Spring StopWatch](#业务耗时统一使用-spring-stopwatch)。 | `DatePattern` 提供格式常量，`ChineseDate` 用于农历转换，`DateUtil`、`DateTime` 用于适配 `java.util.Date`。`LocalDateTimeUtil` 可用于日期时间转换。 |
 | 文件与流 | 使用 `Path`、`Files`、`InputStream`，按流的所有权释放资源。Spring 中可用 `StreamUtils`、`FileCopyUtils`，选用前确认是否关闭传入的流。 | `FileUtil` 提供文件操作，`FileTypeUtil` 根据文件内容特征识别类型。 |
 | 字符串、编码与网络 | 使用 `String`、`StandardCharsets`、`java.util.Base64`、`HexFormat`。Spring 文本判断用 `org.springframework.util.StringUtils`，URI 构造及组件编码用 `UriComponentsBuilder`、`UriUtils`，HTML 文本转义用 `HtmlUtils`，请求与路径处理用 `WebUtils`、`PathPatternParser`。 | 字符串与编解码可用 `StrUtil`、`HexUtil`、`CharsetUtil`、`cn.hutool.core.codec.Base64`。`EscapeUtil` 用于兼容 Escape 编码，`HashUtil` 用于普通散列，`URLUtil`、`NetUtil` 用于 URL 和网络操作。 |
 | 对象、类型与注解 | 使用 `Objects` 和 JDK 类型 API。Spring 场景用 `org.springframework.util.ObjectUtils`、`org.springframework.util.ClassUtils`、`ResolvableType`，按注解查找语义选择 `AnnotationUtils` 或 `AnnotatedElementUtils`。 | `ObjectUtil` 提供对象操作，`ReflectUtil`、`TypeUtil`、`ClassUtil`、`ReferenceUtil`、`AnnotationUtil` 用于反射、类型、引用和注解处理。 |
@@ -84,7 +88,7 @@ Hutool 的 `DependencyException` 表示依赖问题，`StatefulException` 携带
 
 | Maven 构件 | 需要时选用的能力 |
 | --- | --- |
-| `org.apache.commons:commons-lang3` | 字符串、对象和数组用 `org.apache.commons.lang3.StringUtils`、`ObjectUtils`、`ArrayUtils`，数值用 `NumberUtils`，旧式日期与计时用 `DateUtils`、`DateFormatUtils`、`org.apache.commons.lang3.time.StopWatch`，类型与反射用 `ClassUtils`、`FieldUtils`、`MethodUtils`、`org.apache.commons.lang3.reflect.TypeUtils`，普通随机值用 `RandomUtils`、`RandomStringUtils`，正则、断言与异常信息用 `RegExUtils`、`Validate`、`ExceptionUtils`。 [Lang API](https://commons.apache.org/proper/commons-lang/apidocs/index.html) |
+| `org.apache.commons:commons-lang3` | 字符串、对象和数组用 `org.apache.commons.lang3.StringUtils`、`ObjectUtils`、`ArrayUtils`，数值用 `NumberUtils`，旧式日期处理用 `DateUtils`、`DateFormatUtils`，类型与反射用 `ClassUtils`、`FieldUtils`、`MethodUtils`、`org.apache.commons.lang3.reflect.TypeUtils`，普通随机值用 `RandomUtils`、`RandomStringUtils`，正则、断言与异常信息用 `RegExUtils`、`Validate`、`ExceptionUtils`。 [Lang API](https://commons.apache.org/proper/commons-lang/apidocs/index.html) |
 | `commons-io:commons-io` | 需要 JDK 之外的文件、文件名和流操作时使用 `FileUtils`、`FilenameUtils`、`IOUtils`。 [IO API](https://commons.apache.org/proper/commons-io/apidocs/org/apache/commons/io/package-summary.html) |
 | `commons-codec:commons-codec` | 既有协议的编解码与摘要处理可用 `org.apache.commons.codec.binary.Base64`、`Hex`、`URLCodec`、`DigestUtils`。 [Codec API](https://commons.apache.org/proper/commons-codec/apidocs/index.html) |
 | `org.apache.commons:commons-compress` | 处理归档和压缩格式时使用 `org.apache.commons.compress.archivers.zip.ZipFile`、`ArchiveStreamFactory`、`CompressorStreamFactory`。 [Compress API](https://commons.apache.org/proper/commons-compress/apidocs/index.html) |

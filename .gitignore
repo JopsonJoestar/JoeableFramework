@@ -1,2 +1,4 @@
 target/
 /joeable-starter-modules/joeable-starter-core/logs/
+/.openidea/
+/.codegraph/

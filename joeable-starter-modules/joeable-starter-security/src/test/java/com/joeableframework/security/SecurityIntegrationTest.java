@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -43,6 +44,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.context.support.GenericWebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.ByteArrayInputStream;
@@ -75,6 +77,13 @@ class SecurityIntegrationTest {
 
         assertEquals("reader", user.getName());
         assertEquals("Reader", user.getSysUserName());
+        assertEquals("org-1", user.getSysOrgId());
+        assertEquals("001", user.getSysOrgCode());
+        assertEquals("Head Office", user.getSysOrgName());
+        assertTrue(user.getSysOrgCodes().isEmpty());
+        assertEquals("role-1", user.getSysRoleId());
+        assertEquals("OPERATOR", user.getSysRoleCode());
+        assertEquals("Display Role", user.getSysRoleName());
         assertEquals(Set.of("order:read"), user.getPermissions());
         assertEquals(Set.of("ROLE_OPERATOR", "order:read"), user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).collect(Collectors.toSet()));
@@ -100,7 +109,12 @@ class SecurityIntegrationTest {
 
     @Test
     void roundTripsAuthenticatedLoginUserInSecurityContext() throws Exception {
-        var user = loginUser("reader", "OPERATOR", Set.of("order:read"));
+        var extraOrgCodes = new HashSet<>(Set.of("002"));
+        var user = new LoginUser("1001", "reader", "Reader", "org-1", "001", "Head Office", extraOrgCodes,
+                "role-1", "OPERATOR", "Display Role", Set.of("order:read"));
+        extraOrgCodes.clear();
+        assertEquals(Set.of("002"), user.getSysOrgCodes());
+        assertThrows(UnsupportedOperationException.class, () -> user.getSysOrgCodes().add("003"));
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authenticated(user));
 
@@ -113,6 +127,7 @@ class SecurityIntegrationTest {
             var authentication = restored.getAuthentication();
             assertTrue(authentication.isAuthenticated());
             assertEquals(user, authentication.getPrincipal());
+            assertEquals(Set.of("002"), ((LoginUser) authentication.getPrincipal()).getSysOrgCodes());
             assertEquals(user.getAuthorities(), authentication.getAuthorities());
         }
     }
@@ -221,18 +236,37 @@ class SecurityIntegrationTest {
         assertEquals("1002", user.getSysUserId());
         assertEquals("simple", user.getName());
         assertEquals("Simple User", user.getSysUserName());
+        assertNull(user.getSysOrgId());
         assertNull(user.getSysOrgCode());
+        assertNull(user.getSysOrgName());
+        assertTrue(user.getSysOrgCodes().isEmpty());
+        assertNull(user.getSysRoleId());
+        assertNull(user.getSysRoleCode());
         assertNull(user.getSysRoleName());
         assertTrue(user.getPermissions().isEmpty());
         assertTrue(user.getAuthorities().isEmpty());
     }
 
+    @Test
+    void mapsLegacyRoleIdentifierToRoleCode() {
+        var user = new LoginUser("1001", "reader", "Reader", "001", "OPERATOR", Set.of());
+        assertEquals("001", user.getSysOrgCode());
+        assertTrue(user.getSysOrgCodes().isEmpty());
+        assertEquals("OPERATOR", user.getSysRoleCode());
+        assertEquals("OPERATOR", user.getSysRoleName());
+        assertEquals("ROLE_OPERATOR", user.getAuthorities().getFirst().getAuthority());
+    }
+
     private static ConfigurableApplicationContext start(WebApplicationType webType, Class<?>... configurations) {
-        return new SpringApplicationBuilder(TestApplication.class)
+        var application = new SpringApplicationBuilder(TestApplication.class)
                 .sources(configurations)
                 .web(webType)
-                .properties("server.port=0", "spring.main.banner-mode=off", "logging.level.root=WARN", "logging.file.path=")
-                .run();
+                .properties("spring.main.banner-mode=off", "logging.level.root=WARN",
+                        "logging.file.name=", "logging.file.path=", "server.tomcat.accesslog.enabled=false");
+        if (webType == WebApplicationType.SERVLET) {
+            application.contextFactory(type -> new GenericWebApplicationContext(new MockServletContext()));
+        }
+        return application.run();
     }
 
     private static void assertError(JsonMapper mapper, MockHttpServletResponse response,
@@ -246,8 +280,9 @@ class SecurityIntegrationTest {
         assertTrue(json.path("message").isString());
     }
 
-    private static LoginUser loginUser(String sysUserCode, String sysRoleName, Set<String> permissions) {
-        return new LoginUser("1001", sysUserCode, "Reader", "ORG1", sysRoleName, permissions);
+    private static LoginUser loginUser(String sysUserCode, String sysRoleCode, Set<String> permissions) {
+        return new LoginUser("1001", sysUserCode, "Reader", "org-1", "001", "Head Office",
+                "role-1", sysRoleCode, "Display Role", permissions);
     }
 
     private static Authentication authenticated(LoginUser user) {

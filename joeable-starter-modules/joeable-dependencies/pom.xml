@@ -10,6 +10,7 @@
     <packaging>pom</packaging>
 
     <properties>
+        <spring-boot.version>4.2.0</spring-boot.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <x-file-storage.version>2.3.0</x-file-storage.version>
@@ -20,7 +21,7 @@
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
-                <version>4.2.0</version>
+                <version>${spring-boot.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -47,6 +48,16 @@
             <dependency>
                 <groupId>com.joeableframework</groupId>
                 <artifactId>joeable-starter-security</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-business-admin</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-business-ecwms</artifactId>
                 <version>1.0.0</version>
             </dependency>
             <dependency>

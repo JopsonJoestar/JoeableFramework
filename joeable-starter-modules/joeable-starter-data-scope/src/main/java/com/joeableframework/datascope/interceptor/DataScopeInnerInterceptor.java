@@ -8,15 +8,18 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.datascope.aop.DataScopeContext;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
-import com.joeableframework.datascope.authorization.DataScopeGrant;
 import com.joeableframework.datascope.authorization.DataScopeProvider;
 import com.joeableframework.mybatisplus.util.MyBatisUtil;
+import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.util.SecurityUtil;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
 import net.sf.jsqlparser.expression.StringValue;
 import net.sf.jsqlparser.expression.operators.conditional.AndExpression;
+import net.sf.jsqlparser.expression.operators.conditional.OrExpression;
 import net.sf.jsqlparser.expression.operators.relational.EqualsTo;
 import net.sf.jsqlparser.expression.operators.relational.InExpression;
+import net.sf.jsqlparser.expression.operators.relational.LikeExpression;
 import net.sf.jsqlparser.expression.operators.relational.ParenthesedExpressionList;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.parser.Node;
@@ -36,11 +39,14 @@ import org.springframework.util.CollectionUtils;
 
 import java.sql.Connection;
 import java.util.Arrays;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public final class DataScopeInnerInterceptor implements InnerInterceptor {
 
     private static final Pattern COLUMN_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z0-9_]*");
+    private static final Pattern AUTHORIZATION_VALUE = Pattern.compile("[a-zA-Z0-9_-]{1,64}");
+    private static final Pattern ORGANIZATION_PATH = Pattern.compile("(?:(?!000)[0-9]{3}){1,16}");
     private static final String PROCESSED_PARAMETER = "__joeableDataScopeProcessed";
     private static final Object PROCESSED = new Object();
 
@@ -74,7 +80,7 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
         Table mainTable = (Table) select.getFromItem();
         boolean publicTable = CollectionUtils.isEmpty(select.getJoins())
                 && Arrays.asList(rule.ignoreTables()).contains(mainTable.getFullyQualifiedName());
-        if (!publicTable && !applyGrant(select, mainTable, rule, statement.getId())) {
+        if (!publicTable && !applyScope(select, mainTable, rule, statement.getId())) {
             page.ifPresent(result -> result.setTotal(0));
             return false;
         }
@@ -85,15 +91,30 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
         return true;
     }
 
-    private boolean applyGrant(PlainSelect select, Table mainTable, DataScope rule, String mappedStatementId) {
-        DataScopeProvider scopeProvider = dataScopeProviders.getIfAvailable();
-        DataScopeGrant grant = scopeProvider == null ? null : scopeProvider.resolve(mappedStatementId);
-        if (grant == null) {
+    private boolean applyScope(PlainSelect select, Table mainTable, DataScope rule, String mappedStatementId) {
+        LoginUser loginUser = SecurityUtil.getLoginUser().orElse(null);
+        if (loginUser == null) {
             return false;
         }
-        Expression filter = scopeFilter(rule, mainTable, grant);
+        DataScopeProvider scopeProvider = dataScopeProviders.getIfAvailable();
+        DataScopeEnum scope = scopeProvider == null ? null : scopeProvider.resolve(mappedStatementId, loginUser);
+        if (scope == null) {
+            return false;
+        }
+        Expression filter = scopeFilter(rule, mainTable, scope, loginUser);
         if (filter == null) {
-            return grant.getDataScope() == DataScopeEnum.ALL;
+            return scope == DataScopeEnum.ALL;
+        }
+        var extraOrgCodes = scopeProvider.resolveExtraOrgCodes(mappedStatementId, loginUser);
+        List<StringValue> extraOrgValues = extraOrgCodes == null ? List.of() : extraOrgCodes.stream()
+                .filter(DataScopeInnerInterceptor::isAuthorizationValue)
+                .map(StringValue::new)
+                .toList();
+        if (!extraOrgValues.isEmpty()) {
+            var extraOrgFilter = new InExpression(
+                    MyBatisUtil.buildColumn(mainTable, validateColumn(rule.orgColumn())),
+                    new ParenthesedExpressionList<>(extraOrgValues));
+            filter = new OrExpression(filter, extraOrgFilter);
         }
         Expression where = select.getWhere();
         select.setWhere(where == null ? filter
@@ -181,20 +202,26 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
         return false;
     }
 
-    private static Expression scopeFilter(DataScope rule, Table table, DataScopeGrant grant) {
-        return switch (grant.getDataScope()) {
-            case SELF -> grant.getSysUserId() == null ? null : new EqualsTo(
+    private static Expression scopeFilter(DataScope rule, Table table, DataScopeEnum scope, LoginUser loginUser) {
+        String sysUserId = loginUser.getSysUserId();
+        String sysOrgCode = loginUser.getSysOrgCode();
+        return switch (scope) {
+            case SELF -> !isAuthorizationValue(sysUserId) ? null : new EqualsTo(
                     MyBatisUtil.buildColumn(table, validateColumn(rule.userColumn())),
-                    new StringValue(grant.getSysUserId()));
-            case DEPARTMENT -> grant.getSysOrgCodes().isEmpty() ? null : new EqualsTo(
+                    new StringValue(sysUserId));
+            case DEPARTMENT -> !isAuthorizationValue(sysOrgCode) ? null : new EqualsTo(
                     MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())),
-                    new StringValue(grant.getSysOrgCodes().iterator().next()));
-            case SUBTREE -> grant.getSysOrgCodes().isEmpty() ? null : new InExpression(
-                    MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())),
-                    new ParenthesedExpressionList<>(
-                            grant.getSysOrgCodes().stream().sorted().map(StringValue::new).toList()));
+                    new StringValue(sysOrgCode));
+            case SUBTREE -> sysOrgCode == null || !ORGANIZATION_PATH.matcher(sysOrgCode).matches() ? null
+                    : new LikeExpression()
+                            .withLeftExpression(MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())))
+                            .withRightExpression(new StringValue(sysOrgCode + "%"));
             case ALL -> null;
         };
+    }
+
+    private static boolean isAuthorizationValue(String value) {
+        return value != null && AUTHORIZATION_VALUE.matcher(value).matches();
     }
 
     private static String validateColumn(String columnName) {

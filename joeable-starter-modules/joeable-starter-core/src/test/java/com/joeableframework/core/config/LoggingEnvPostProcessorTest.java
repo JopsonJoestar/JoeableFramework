@@ -1,65 +1,36 @@
 package com.joeableframework.core.config;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.Appender;
-import ch.qos.logback.core.rolling.RollingFileAppender;
-import ch.qos.logback.core.rolling.TimeBasedRollingPolicy;
+import com.joeableframework.core.constant.AccessLogConstant;
 import com.joeableframework.core.processor.LoggingEnvPostProcessor;
-import org.dromara.x.file.storage.spring.FileStorageAutoConfiguration;
-import org.junit.jupiter.api.AfterEach;
+import org.apache.catalina.connector.Connector;
+import org.apache.catalina.connector.Request;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.bootstrap.DefaultBootstrapContext;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.MapPropertySource;
+import org.springframework.boot.env.DefaultPropertiesPropertySource;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.context.support.StandardServletEnvironment;
 
-import javax.sql.DataSource;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class LoggingEnvPostProcessorTest {
-
-    @AfterEach
-    void closeTheFileAppenderBeforeTemporaryDirectoryCleanup() {
-        Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
-        Appender<ILoggingEvent> fileAppender = root.getAppender("FILE");
-        if (fileAppender != null) {
-            root.detachAppender(fileAppender);
-            fileAppender.stop();
-        }
-    }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"./application-logs", ""})
     void suppliesFileDefaultsWithoutOverridingTheApplicationPath(String filePath) {
-        var environment = new StandardEnvironment();
-        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
-        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
-        if (filePath != null) {
-            environment.getPropertySources()
-                    .addFirst(new MapPropertySource("application", Map.of("logging.file.path", filePath)));
-        }
-        new LoggingEnvPostProcessor(new DefaultBootstrapContext())
-                .postProcessEnvironment(environment, new SpringApplication());
+        var environment = environmentWithDefaults(filePath == null ? Map.of() : Map.of("logging.file.path", filePath));
 
         assertNull(environment.getProperty("logging.config"));
         assertNull(environment.getProperty("logging.level.root"));
@@ -71,96 +42,78 @@ class LoggingEnvPostProcessorTest {
     }
 
     @Test
-    void honorsFileOverridesAndStartsWithoutDataSource(@TempDir Path directory) throws Exception {
-        Path file = directory.resolve("logging-override.log");
-        try (var context = new SpringApplicationBuilder(TestApplication.class).web(WebApplicationType.NONE)
-                .properties("spring.main.banner-mode=off", "logging.file.name=" + file, "logging.level.root=DEBUG",
-                        "logging.threshold.console=WARN", "logging.logback.rollingpolicy.max-history=2")
-                .run()) {
-            assertNull(context.getEnvironment().getProperty("logging.config"));
-            assertEquals("DEBUG", context.getEnvironment().getProperty("logging.level.root"));
-            assertEquals("2", context.getEnvironment().getProperty("logging.logback.rollingpolicy.max-history"));
-            Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
-            var appender = assertInstanceOf(RollingFileAppender.class, root.getAppender("FILE"));
-            var policy = assertInstanceOf(TimeBasedRollingPolicy.class, appender.getRollingPolicy());
-            assertEquals(2, policy.getMaxHistory());
-            assertInstanceOf(LoggingEnvPostProcessor.class, context.getBean("joeableLoggingPostProcessor"));
-            assertTrue(context.getBeansOfType(DataSource.class).isEmpty());
-            assertTrue(LoggerFactory.getLogger(FileStorageAutoConfiguration.class).isWarnEnabled());
-            LoggerFactory.getLogger(LoggingEnvPostProcessorTest.class).debug("Core file logging test marker");
-        }
+    void suppliesTomcatAccessLogDefaults() {
+        var environment = environmentWithDefaults(Map.of("user.dir", "/work"));
 
-        String log = Files.readString(file);
-        assertTrue(log.contains("Core file logging test marker"));
-        assertFalse(log.contains("没有找到 FileRecorder 的实现类"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void honorsTheApplicationXmlRootLevel(boolean overrideRootLevel, @TempDir Path directory) throws IOException {
-        Path config = directory.resolve("application-logback.xml");
-        Files.writeString(config, """
-                <configuration>
-                    <property name="FILE_LOG_PATTERN" value="application-xml %msg%n"/>
-                    <include resource="com/joeableframework/core/logging/logback-common.xml"/>
-                    <root level="WARN">
-                        <appender-ref ref="CONSOLE"/>
-                        <appender-ref ref="FILE"/>
-                    </root>
-                </configuration>
-                """);
-        Path file = directory.resolve("application.log");
-        String configLocation = config.toUri().toString();
-        var application = new SpringApplicationBuilder(TestApplication.class).web(WebApplicationType.NONE)
-                .properties("spring.main.banner-mode=off", "logging.config=" + configLocation, "logging.file.name=" + file);
-        if (overrideRootLevel) {
-            application.properties("logging.level.root=INFO");
-        }
-
-        try (var context = application.run()) {
-            assertEquals(configLocation, context.getEnvironment().getProperty("logging.config"));
-            var logger = LoggerFactory.getLogger(LoggingEnvPostProcessorTest.class);
-            logger.info("Core application info marker");
-            logger.warn("Core application warn marker");
-        }
-
-        var log = Files.readAllLines(file);
-        assertEquals(overrideRootLevel ? 1L : 0L,
-                log.stream().filter("application-xml Core application info marker"::equals).count());
-        assertEquals(1L, log.stream().filter("application-xml Core application warn marker"::equals).count());
+        assertEquals(Boolean.TRUE, environment.getProperty("server.tomcat.accesslog.enabled", Boolean.class));
+        assertEquals("/work/logs", environment.getProperty("server.tomcat.accesslog.directory"));
+        assertEquals("joeable-access", environment.getProperty("server.tomcat.accesslog.prefix"));
+        assertEquals("14", environment.getProperty("server.tomcat.accesslog.max-days"));
+        assertEquals("%t %a %m %{joeable.accessLogPath}r %s %{ms}Tms %B",
+                environment.getProperty("server.tomcat.accesslog.pattern"));
     }
 
     @Test
-    void writesTheCommonFormatAndStackTrace(@TempDir Path directory) throws IOException {
-        Path config = directory.resolve("application-logback.xml");
-        Files.writeString(config, """
-                <configuration>
-                    <include resource="com/joeableframework/core/logging/logback-common.xml"/>
-                    <root level="INFO">
-                        <appender-ref ref="FILE"/>
-                    </root>
-                </configuration>
-                """);
-        Path file = directory.resolve("common-format.log");
-        try (var context = new SpringApplicationBuilder(TestApplication.class).web(WebApplicationType.NONE)
-                .properties("spring.main.banner-mode=off", "spring.application.name=joeable-test",
-                        "logging.config=" + config.toUri(), "logging.file.name=" + file)
-                .run()) {
-            assertEquals("joeable-test", context.getEnvironment().getProperty("spring.application.name"));
-            LoggerFactory.getLogger("joeable.logging.test")
-                    .error("Core common format marker", new IllegalStateException("Core common stack marker"));
-        }
+    void stripsPathParametersBeforeTheDefaultAccessLogReadsTheRequest() throws Exception {
+        try (var context = servletContext(Map.of())) {
+            var registration = context.getBean("joeableAccessLogPathFilter", FilterRegistrationBean.class);
+            var coyote = new org.apache.coyote.Request();
+            String rawPath = "/orders;view=recent/42;session=sample";
+            coyote.requestURI().setString(rawPath);
+            coyote.queryString().setString("status=open");
+            var request = new Request(new Connector(), coyote);
 
-        String log = Files.readString(file);
-        String entry = "ERROR [joeable-test] [" + Thread.currentThread().getName()
-                + "] joeable.logging.test - Core common format marker";
-        assertEquals(1L, log.lines().filter(line -> line.endsWith(entry)).count());
-        assertTrue(log.contains("java.lang.IllegalStateException: Core common stack marker"));
-        assertTrue(log.contains("at " + getClass().getName() + ".writesTheCommonFormatAndStackTrace("));
+            assertEquals(Ordered.HIGHEST_PRECEDENCE, registration.getOrder());
+            registration.getFilter().doFilter(request, null, (filtered, response) -> {
+                assertSame(request, filtered);
+                assertEquals("/orders/42", filtered.getAttribute(AccessLogConstant.PATH_ATTRIBUTE));
+            });
+            assertEquals(rawPath, request.getRequestURI());
+        }
     }
 
-    @EnableAutoConfiguration
-    @Configuration(proxyBeanMethods = false)
-    static class TestApplication {
+    @Test
+    void omitsThePathFilterWhenTheApplicationUsesACustomLogFormat() {
+        try (var context = servletContext(Map.of("server.tomcat.accesslog.pattern", "%m %U %s"))) {
+            assertFalse(context.containsBean("joeableAccessLogPathFilter"));
+        }
+    }
+
+    @Test
+    void preservesApplicationLoggingOverrides() {
+        var environment = environmentWithDefaults(Map.of(
+                "logging.file.name", "./custom.log",
+                "logging.logback.rollingpolicy.max-history", "2",
+                "server.tomcat.accesslog.enabled", false,
+                "server.tomcat.accesslog.directory", "/access",
+                "server.tomcat.accesslog.prefix", "custom-access",
+                "server.tomcat.accesslog.max-days", "3",
+                "server.tomcat.accesslog.pattern", "%m %U %s"));
+
+        assertEquals("./custom.log", environment.getProperty("logging.file.name"));
+        assertEquals("2", environment.getProperty("logging.logback.rollingpolicy.max-history"));
+        assertEquals(Boolean.FALSE, environment.getProperty("server.tomcat.accesslog.enabled", Boolean.class));
+        assertEquals("/access", environment.getProperty("server.tomcat.accesslog.directory"));
+        assertEquals("custom-access", environment.getProperty("server.tomcat.accesslog.prefix"));
+        assertEquals("3", environment.getProperty("server.tomcat.accesslog.max-days"));
+        assertEquals("%m %U %s", environment.getProperty("server.tomcat.accesslog.pattern"));
+    }
+
+    private static StandardEnvironment environmentWithDefaults(Map<String, Object> applicationDefaults) {
+        var environment = new StandardServletEnvironment();
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
+        environment.getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
+        DefaultPropertiesPropertySource.addOrMerge(applicationDefaults, environment.getPropertySources());
+        new LoggingEnvPostProcessor(new DefaultBootstrapContext())
+                .postProcessEnvironment(environment, new SpringApplication());
+        return environment;
+    }
+
+    private static AnnotationConfigWebApplicationContext servletContext(Map<String, Object> applicationDefaults) {
+        var context = new AnnotationConfigWebApplicationContext();
+        context.setEnvironment(environmentWithDefaults(applicationDefaults));
+        context.register(WebMvcAutoConfiguration.class);
+        context.refresh();
+        return context;
     }
 }

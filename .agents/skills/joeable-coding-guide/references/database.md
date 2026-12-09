@@ -12,13 +12,23 @@
 
 ### 主键与索引
 
-使用 `PRIMARY KEY` 声明主键，MySQL 主键索引名固定为 `PRIMARY`。普通索引命名为 `idx_<表名>_<字段或用途>`，唯一索引命名为 `uk_<表名>_<约束语义>`。索引按实际筛选、关联和排序设计。新增唯一索引前，确认业务唯一范围并检查已有数据的重复值。涉及逻辑删除时，明确历史记录是否参与约束。 [MySQL 建表与索引](https://dev.mysql.com/doc/refman/8.4/en/create-table.html)
+使用 `PRIMARY KEY` 声明主键，MySQL 主键索引名固定为 `PRIMARY`。普通索引命名为 `idx_<表名>_<字段或用途>`。索引按实际筛选、关联和排序设计。 [MySQL 建表与索引](https://dev.mysql.com/doc/refman/8.4/en/create-table.html)
 
 **正例**　`catalog_item` 使用 `PRIMARY KEY (id)` 和普通索引 `KEY idx_catalog_item_create_time (create_time)`。
 
+### 必填与业务唯一性
+
+- **必填由应用校验。** 新建表仅主键列声明 `NOT NULL`，其余列允许 `NULL`。应用在写入前校验业务必填字段。`version` 和 `deleted` 保留默认值 `0`，由应用保障写入有效值。
+- **业务唯一性由应用保证。** 表使用主键索引和普通索引，禁止新增唯一索引及 `UNIQUE` 约束。应用按业务范围查重。允许复用的业务键只查未删除记录，永久占用的业务键也查逻辑删除记录。
+- **并发查重与写入须串行。** 同一业务键的查重和写入在所有写入实例之间串行执行，直到事务完成。
+
+**正例**　`catalog_item` 的商品编码 `item_code` 可在逻辑删除后复用。应用按 `item_code` 和 `deleted = 0` 查重，使用普通联合索引 `KEY idx_catalog_item_item_code_deleted (item_code, deleted)` 支持查询。
+
+已交付表的约束变更按兼容迁移处理。
+
 ### 布尔与精确数值
 
-布尔字段使用 `BIT(1)`。金额、重量和精确计量数量使用 `DECIMAL(p,s)`，按业务值域选择总位数和小数位数。非负小数可用 `CHECK (列名 >= 0)`，依赖该约束时确认目标 MySQL 版本会执行约束。必填字段另加 `NOT NULL`。无符号整数按业务值域选择，核对 Java 属性能完整承载取值，关联列的类型和符号属性保持一致。 [数值类型](https://dev.mysql.com/doc/refman/8.4/en/numeric-type-syntax.html) · [定点类型](https://dev.mysql.com/doc/refman/8.4/en/fixed-point-types.html) · [CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)
+布尔字段使用 `BIT(1)`。金额、重量和精确计量数量使用 `DECIMAL(p,s)`，按业务值域选择总位数和小数位数。非负小数可用 `CHECK (列名 >= 0)`，依赖该约束时确认目标 MySQL 版本会执行约束。无符号整数按业务值域选择，核对 Java 属性能完整承载取值，关联列的类型和符号属性保持一致。 [数值类型](https://dev.mysql.com/doc/refman/8.4/en/numeric-type-syntax.html) · [定点类型](https://dev.mysql.com/doc/refman/8.4/en/fixed-point-types.html) · [CHECK 约束](https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html)
 
 ### 字符与长文本
 
@@ -34,8 +44,8 @@
 | `create_time` | `DATETIME(3)` | 插入时补缺省值，后续保持原值。 |
 | `update_id` | `CHAR(32)` | 插入时可以为空。带实体更新时优先使用当前操作者，其次使用实体中已设置的值，均缺省时保留库中原值。 |
 | `update_time` | `DATETIME(3)` | 插入时补缺省值，与同次自动填充的 `create_time` 使用同一时刻。带实体更新时刷新。 |
-| `version` | `BIGINT NOT NULL DEFAULT 0` | Java 使用 `Long`。执行乐观锁更新时匹配旧版本并递增。 |
-| `deleted` | `BIT(1) NOT NULL DEFAULT b'0'` | `0` 表示有效，`1` 表示已删除。`CrudEntity` 以 `Integer` 映射 `0` 和 `1`。 |
+| `version` | `BIGINT DEFAULT 0` | Java 使用 `Long`。执行乐观锁更新时匹配旧版本并递增。 |
+| `deleted` | `BIT(1) DEFAULT b'0'` | `0` 表示有效，`1` 表示已删除。`CrudEntity` 以 `Integer` 映射 `0` 和 `1`。 |
 
 ### 持久化映射显式声明表名和列名
 

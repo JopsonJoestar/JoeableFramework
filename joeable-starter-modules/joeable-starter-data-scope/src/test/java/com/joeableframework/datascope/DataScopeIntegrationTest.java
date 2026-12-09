@@ -1,13 +1,17 @@
 package com.joeableframework.datascope;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
-import com.joeableframework.datascope.authorization.DataScopeGrant;
 import com.joeableframework.datascope.authorization.DataScopeProvider;
+import com.joeableframework.datascope.config.DataScopeAutoConfiguration;
+import com.joeableframework.mybatisplus.config.MybatisPlusAutoConfiguration;
+import com.joeableframework.security.principal.LoginUser;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.One;
 import org.apache.ibatis.annotations.Param;
@@ -16,87 +20,160 @@ import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.cursor.Cursor;
+import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.executor.SimpleExecutor;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.session.LocalCacheScope;
+import org.apache.ibatis.session.ResultHandler;
+import org.apache.ibatis.session.RowBounds;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.defaults.DefaultSqlSession;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import javax.sql.DataSource;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DataScopeIntegrationTest {
 
+    @AfterEach
+    void clearLoginUser() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
-    void appliesGrantsAndRestoresNestedRules() {
+    void appliesScopesAndRestoresNestedRules() {
         try (var app = start(ProviderConfiguration.class)) {
-            TestGrant provider = app.getBean(TestGrant.class);
+            TestScopeProvider provider = app.getBean(TestScopeProvider.class);
             OrdersFacade facade = app.getBean(OrdersFacade.class);
             OrdersMapper mapper = app.getBean(OrdersMapper.class);
+            RecordingExecutor recorder = app.getBean(RecordingExecutor.class);
 
-            provider.set(new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A"), null));
-            assertEquals(List.of(1, 2), facade.orders());
+            LoginUser loginUser = login("U_1", "001");
+            provider.set(DataScopeEnum.DEPARTMENT);
+            facade.orders();
             assertEquals(OrdersMapper.class.getName() + ".orders", provider.statementId);
-            assertEquals(List.of(1), facade.originalOr(1));
-            assertEquals(List.of(1, 2), facade.joined());
-            assertEquals(List.of(1, 2), facade.selfJoin());
-            assertEquals(List.of(1, 2), facade.ignoredByMybatisPlus());
-            assertEquals(List.of(1, 2, 3, 4), mapper.ignoredByMybatisPlus());
-            Page<Integer> page = new Page<>(1, 1);
-            assertEquals(List.of(1), facade.page(page));
-            assertEquals(2, page.getTotal());
-            assertEquals(List.of(3), facade.alternate());
-            assertEquals(List.of(List.of(1, 2), List.of(3), List.of(1, 2)), facade.nested());
+            assertSame(loginUser, provider.loginUser);
+            facade.originalOr(1);
+            facade.joined();
+            facade.selfJoin();
+            facade.ignoredByMybatisPlus();
+            mapper.ignoredByMybatisPlus();
+            facade.alternate();
+            assertEquals(List.of(
+                    "SELECT id FROM orders WHERE orders.sys_org_code = '001' ORDER BY id",
+                    "SELECT id FROM orders WHERE (id = ? OR id = 3) AND (orders.sys_org_code = '001') ORDER BY id",
+                    "SELECT o.id FROM orders o LEFT JOIN lookup l ON l.id = o.id"
+                            + " WHERE o.sys_org_code = '001' ORDER BY o.id",
+                    "SELECT root_order.id FROM orders root_order INNER JOIN orders related_order ON related_order.id = 3"
+                            + " WHERE root_order.sys_org_code = '001' ORDER BY root_order.id",
+                    "SELECT id FROM orders WHERE orders.sys_org_code = '001' ORDER BY id",
+                    "SELECT id FROM orders ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.alternate_org = '001' ORDER BY id"), recorder.takeSql());
+
+            facade.nested();
             assertThrows(IllegalStateException.class, facade::fail);
-            assertEquals(List.of(1, 2, 3, 4), mapper.orders());
+            mapper.orders();
+            assertEquals(List.of(
+                    "SELECT id FROM orders WHERE orders.sys_org_code = '001' ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.alternate_org = '001' ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.sys_org_code = '001' ORDER BY id",
+                    "SELECT id FROM orders ORDER BY id"), recorder.takeSql());
 
-            provider.set(new DataScopeGrant(DataScopeEnum.SELF, Set.of(), "U_1"));
-            assertEquals(List.of(2, 4), facade.orders());
-
-            provider.set(new DataScopeGrant(DataScopeEnum.SUBTREE, Set.of("A", "A_01"), null));
-            assertEquals(List.of(1, 2, 4), facade.orders());
-            Page<Integer> subtreePage = new Page<>(1, 1);
-            assertEquals(List.of(1), facade.page(subtreePage));
-            assertEquals(3, subtreePage.getTotal());
-
-            provider.set(new DataScopeGrant(DataScopeEnum.ALL, Set.of(), null));
-            assertEquals(List.of(1, 2, 3, 4), facade.orders());
-
-            provider.set(new DataScopeGrant(DataScopeEnum.SELF, Set.of(), null));
-            assertTrue(facade.orders().isEmpty());
-            provider.set(new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of(), null));
-            Page<Integer> emptyPage = new Page<>(1, 1, 9);
-            assertTrue(facade.page(emptyPage).isEmpty());
-            assertEquals(0, emptyPage.getTotal());
-            provider.set(new DataScopeGrant(DataScopeEnum.SUBTREE, null, null));
-            assertTrue(facade.orders().isEmpty());
-            assertEquals(List.of(1, 2, 3, 4), facade.publicLookup());
-            assertTrue(facade.joinedLookup().isEmpty());
-
-            provider.set(DataScopeEnum.fromValue("unknown")
-                    .map(dataScope -> new DataScopeGrant(dataScope, Set.of(), null))
-                    .orElse(null));
-            assertTrue(facade.orders().isEmpty());
+            provider.set(DataScopeEnum.SELF);
+            facade.orders();
+            provider.set(DataScopeEnum.SUBTREE);
+            facade.orders();
+            login("U_1", "002006");
+            facade.orders();
+            provider.set(DataScopeEnum.ALL);
+            facade.orders();
             assertEquals(1, facade.update(4));
-            assertEquals(1, mapper.changed());
+            assertEquals(List.of(
+                    "SELECT id FROM orders WHERE orders.create_id = 'U_1' ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.sys_org_code LIKE '001%' ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.sys_org_code LIKE '002006%' ORDER BY id",
+                    "SELECT id FROM orders ORDER BY id",
+                    "UPDATE orders SET changed = 1 WHERE id = ?"), recorder.takeSql());
         }
     }
 
     @Test
-    void resolvesScopeCodesAndRejectsInvalidGrants() {
+    void matchesLoginOrganizationCodesInQueriesAndPagination() {
+        try (var app = start(ProviderConfiguration.class)) {
+            TestScopeProvider provider = app.getBean(TestScopeProvider.class);
+            OrdersFacade facade = app.getBean(OrdersFacade.class);
+            RecordingExecutor recorder = app.getBean(RecordingExecutor.class);
+            login("U_1", "Dept-A_1", Set.of("002", "bad code"));
+            provider.set(DataScopeEnum.SELF);
+
+            facade.orders();
+            facade.originalOr(1);
+            Page<Integer> page = new Page<>(2, 1);
+            facade.page(page);
+            assertEquals(3, page.getTotal());
+            String filter = "orders.create_id = 'U_1' OR orders.sys_org_code IN ('002')";
+            var sql = recorder.takeSql();
+            assertEquals(4, sql.size());
+            assertEquals("SELECT id FROM orders WHERE " + filter + " ORDER BY id", sql.get(0));
+            assertEquals("SELECT id FROM orders WHERE (id = ? OR id = 3) AND (" + filter + ") ORDER BY id", sql.get(1));
+            assertEquals("SELECT COUNT(*) AS total FROM orders WHERE " + filter, sql.get(2));
+            assertTrue(sql.get(3).startsWith("SELECT id FROM orders WHERE " + filter + " ORDER BY id LIMIT "));
+
+            provider.statementWithoutExtraOrgCodes = OrdersMapper.class.getName() + ".page";
+            facade.page(new Page<>(1, 1));
+            sql = recorder.takeSql();
+            assertEquals(2, sql.size());
+            assertEquals("SELECT COUNT(*) AS total FROM orders WHERE orders.create_id = 'U_1'", sql.get(0));
+            assertTrue(sql.get(1).startsWith("SELECT id FROM orders WHERE orders.create_id = 'U_1' ORDER BY id LIMIT "));
+
+            provider.set(DataScopeEnum.DEPARTMENT);
+            facade.orders();
+            login("U_1", "001", Set.of("Dept-B_2"));
+            provider.set(DataScopeEnum.SUBTREE);
+            facade.joined();
+            provider.set(DataScopeEnum.ALL);
+            facade.orders();
+            assertEquals(List.of(
+                    "SELECT id FROM orders WHERE orders.sys_org_code = 'Dept-A_1'"
+                            + " OR orders.sys_org_code IN ('002') ORDER BY id",
+                    "SELECT o.id FROM orders o LEFT JOIN lookup l ON l.id = o.id"
+                            + " WHERE o.sys_org_code LIKE '001%' OR o.sys_org_code IN ('Dept-B_2') ORDER BY o.id",
+                    "SELECT id FROM orders ORDER BY id"), recorder.takeSql());
+
+            provider.set(null);
+            assertTrue(facade.orders().isEmpty());
+            provider.set(DataScopeEnum.DEPARTMENT);
+            login("U_1", null, Set.of("002"));
+            Page<Integer> deniedPage = new Page<>(1, 1, 9);
+            assertTrue(facade.page(deniedPage).isEmpty());
+            assertEquals(0, deniedPage.getTotal());
+            SecurityContextHolder.clearContext();
+            assertTrue(facade.orders().isEmpty());
+            assertTrue(recorder.takeSql().isEmpty());
+        }
+    }
+
+    @Test
+    void resolvesScopeCodes() {
         assertEquals(DataScopeEnum.SELF, DataScopeEnum.fromValue("1").orElseThrow());
         assertEquals(DataScopeEnum.DEPARTMENT, DataScopeEnum.fromValue("2").orElseThrow());
         assertEquals(DataScopeEnum.SUBTREE, DataScopeEnum.fromValue("3").orElseThrow());
@@ -106,43 +183,46 @@ class DataScopeIntegrationTest {
         assertTrue(DataScopeEnum.fromValue(null).isEmpty());
         assertTrue(DataScopeEnum.fromValue("").isEmpty());
         assertTrue(DataScopeEnum.fromValue("0").isEmpty());
-
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(null, Set.of(), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.SELF, Set.of("A"), "U_1"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A", "B"), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A"), "U_1"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.SUBTREE, Set.of("A"), "U_1"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.ALL, Set.of("A"), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.ALL, Set.of(), "U_1"));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A B"), null));
-        assertThrows(IllegalArgumentException.class,
-                () -> new DataScopeGrant(DataScopeEnum.SELF, Set.of(), "x".repeat(65)));
     }
 
     @Test
-    void countsAllAuthorizedJoinRowsInPagination() {
+    void deniesQueriesForInvalidPrincipalValues() {
         try (var app = start(ProviderConfiguration.class)) {
-            var jdbc = app.getBean(JdbcTemplate.class);
-            jdbc.execute("CREATE TABLE order_line (id INT PRIMARY KEY, order_id INT NOT NULL)");
-            jdbc.execute("INSERT INTO order_line (id, order_id) VALUES (11, 1), (31, 3), (32, 3), (33, 3)");
-            app.getBean(TestGrant.class).set(new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A_010"), null));
+            TestScopeProvider provider = app.getBean(TestScopeProvider.class);
             OrdersFacade facade = app.getBean(OrdersFacade.class);
 
-            Page<Integer> firstPage = new Page<>(1, 2);
-            assertEquals(List.of(31, 32), facade.pageLines(firstPage));
-            assertEquals(3, firstPage.getTotal());
+            provider.set(DataScopeEnum.SUBTREE);
+            for (String orgCode : List.of("", "00", "0011", "000", "001000", "001%", "001_01", "001".repeat(17))) {
+                login("U_1", orgCode);
+                assertTrue(facade.orders().isEmpty(), () -> "Expected invalid organization code " + orgCode);
+            }
 
-            Page<Integer> secondPage = new Page<>(2, 2);
-            assertEquals(List.of(33), facade.pageLines(secondPage));
-            assertEquals(3, secondPage.getTotal());
+            provider.set(DataScopeEnum.DEPARTMENT);
+            login("U_1", "001%");
+            assertTrue(facade.orders().isEmpty());
+
+            provider.set(DataScopeEnum.SELF);
+            login("x".repeat(65), "001");
+            assertTrue(facade.orders().isEmpty());
+            assertTrue(app.getBean(RecordingExecutor.class).takeSql().isEmpty());
+        }
+    }
+
+    @Test
+    void keepsJoinAndScopeInPaginationCount() {
+        try (var app = start(ProviderConfiguration.class)) {
+            login("U_2", "002");
+            app.getBean(TestScopeProvider.class).set(DataScopeEnum.DEPARTMENT);
+            OrdersFacade facade = app.getBean(OrdersFacade.class);
+
+            Page<Integer> page = new Page<>(2, 2);
+            facade.pageLines(page);
+            assertEquals(3, page.getTotal());
+            var sql = app.getBean(RecordingExecutor.class).takeSql();
+            String from = " FROM orders o LEFT JOIN order_line l ON l.order_id = o.id WHERE o.sys_org_code = '002'";
+            assertEquals(2, sql.size());
+            assertEquals("SELECT COUNT(*) AS total" + from, sql.get(0));
+            assertTrue(sql.get(1).startsWith("SELECT l.id" + from + " ORDER BY l.id LIMIT "));
         }
     }
 
@@ -153,11 +233,14 @@ class DataScopeIntegrationTest {
             var chain = app.getBean(MybatisPlusInterceptor.class).getInterceptors();
             assertEquals(2, chain.size());
             assertEquals(PaginationInnerInterceptor.class, chain.getLast().getClass());
-            app.getBean(TestGrant.class).set(new DataScopeGrant(DataScopeEnum.DEPARTMENT, Set.of("A"), null));
+            login("U_1", "001");
+            app.getBean(TestScopeProvider.class).set(DataScopeEnum.DEPARTMENT);
 
             Page<Integer> page = new Page<>(1, 1);
-            assertEquals(List.of(1), facade.page(page));
-            assertEquals(2, page.getTotal());
+            facade.page(page);
+            var recorder = app.getBean(RecordingExecutor.class);
+            assertEquals("SELECT COUNT(*) AS total FROM orders WHERE orders.sys_org_code = '001'",
+                    recorder.takeSql().getFirst());
 
             page.setCountId("orders");
             rejects("countId", () -> facade.page(page));
@@ -168,22 +251,40 @@ class DataScopeIntegrationTest {
             rejects("Unsupported data-scoped query", facade::rightJoin);
             rejects("require flat result mappings", facade::nestedMapping);
             rejects("did not pass data scope filtering", facade::cursor);
-            assertEquals(List.of(1, 2, 3, 4), app.getBean(OrdersMapper.class).orders());
+            app.getBean(OrdersMapper.class).orders();
+            assertEquals(List.of("SELECT id FROM orders ORDER BY id"), recorder.takeSql());
         }
     }
 
     @Test
     void rejectsAccessWithoutProviderWhileAllowingExplicitPublicTable() {
         try (var app = start()) {
+            login("U_1", "001");
             OrdersFacade facade = app.getBean(OrdersFacade.class);
             assertTrue(facade.orders().isEmpty());
             Page<Integer> page = new Page<>(1, 1, 9);
             assertTrue(facade.page(page).isEmpty());
             assertEquals(0, page.getTotal());
-            assertEquals(List.of(1, 2, 3, 4), facade.publicLookup());
+            assertTrue(facade.joinedLookup().isEmpty());
             assertTrue(facade.qualifiedLookup().isEmpty());
-            assertEquals(List.of(1, 2, 3, 4), facade.qualifiedPublicLookup());
+            facade.publicLookup();
+            facade.qualifiedPublicLookup();
+            assertEquals(List.of("SELECT l.id FROM lookup l ORDER BY l.id", "SELECT id FROM archive.lookup ORDER BY id"),
+                    app.getBean(RecordingExecutor.class).takeSql());
         }
+    }
+
+    private static LoginUser login(String sysUserId, String sysOrgCode) {
+        return login(sysUserId, sysOrgCode, Set.of());
+    }
+
+    private static LoginUser login(String sysUserId, String sysOrgCode, Set<String> sysOrgCodes) {
+        var user = new LoginUser(sysUserId, sysUserId, "Test User", null, sysOrgCode, null, sysOrgCodes,
+                "role-1", "OPERATOR", "Operator", Set.of());
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
+        SecurityContextHolder.setContext(context);
+        return user;
     }
 
     private static void rejects(String message, Executable query) {
@@ -194,35 +295,53 @@ class DataScopeIntegrationTest {
         assertTrue(failure.getMessage().contains(message), failure::toString);
     }
 
-    private static ConfigurableApplicationContext start(Class<?>... additionalSources) {
-        var app = new SpringApplicationBuilder(TestApplication.class)
-                .sources(additionalSources)
-                .web(WebApplicationType.NONE)
-                .properties("spring.main.banner-mode=off", "spring.datasource.url=jdbc:h2:mem:" + UUID.randomUUID(),
-                        "logging.level.root=WARN", "logging.file.path=")
-                .run();
-        var jdbc = app.getBean(JdbcTemplate.class);
-        jdbc.execute("CREATE TABLE orders (id INT PRIMARY KEY, sys_org_code VARCHAR(64), create_id VARCHAR(64), "
-                + "alternate_org VARCHAR(64), changed INT DEFAULT 0)");
-        jdbc.execute("INSERT INTO orders (id, sys_org_code, create_id, alternate_org) VALUES "
-                + "(1, 'A', 'U_2', 'X'), (2, 'A', 'U_1', 'X'), (3, 'A_010', 'U_2', 'A'), (4, 'A_01', 'U_1', 'X')");
-        jdbc.execute("CREATE TABLE lookup (id INT PRIMARY KEY)");
-        jdbc.execute("INSERT INTO lookup VALUES (1), (2), (3), (4)");
+    private static AnnotationConfigApplicationContext start(Class<?>... additionalSources) {
+        var app = new AnnotationConfigApplicationContext();
+        app.registerBean(DataSource.class, () -> new DriverManagerDataSource());
+        for (Class<?> source : additionalSources) {
+            app.register(source);
+        }
+        app.register(TestApplication.class);
+        app.refresh();
         return app;
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableAutoConfiguration
-    @MapperScan(basePackageClasses = DataScopeIntegrationTest.class, annotationClass = Mapper.class)
-    @Import({OrdersFacade.class, AlternateScope.class})
+    @EnableAspectJAutoProxy(proxyTargetClass = true)
+    @Import({DataScopeAutoConfiguration.class, MybatisPlusAutoConfiguration.class, OrdersFacade.class, AlternateScope.class})
     static class TestApplication {
+        @Bean
+        MybatisConfiguration mybatisConfiguration(MybatisPlusInterceptor interceptor) {
+            ((PaginationInnerInterceptor) interceptor.getInterceptors().getLast()).setDbType(DbType.MYSQL);
+            var configuration = new MybatisConfiguration();
+            configuration.setLocalCacheScope(LocalCacheScope.STATEMENT);
+            configuration.addInterceptor(interceptor);
+            configuration.addMapper(OrdersMapper.class);
+            return configuration;
+        }
+
+        @Bean
+        RecordingExecutor recordingExecutor(MybatisConfiguration configuration) {
+            return new RecordingExecutor(configuration);
+        }
+
+        @Bean
+        SqlSession sqlSession(MybatisConfiguration configuration, RecordingExecutor recorder,
+                              MybatisPlusInterceptor interceptor) {
+            return new DefaultSqlSession(configuration, (Executor) interceptor.plugin(recorder), true);
+        }
+
+        @Bean
+        OrdersMapper ordersMapper(SqlSession session) {
+            return session.getMapper(OrdersMapper.class);
+        }
     }
 
     @Configuration(proxyBeanMethods = false)
     static class ProviderConfiguration {
         @Bean
-        TestGrant testGrant() {
-            return new TestGrant();
+        TestScopeProvider testScopeProvider() {
+            return new TestScopeProvider();
         }
     }
 
@@ -236,18 +355,72 @@ class DataScopeIntegrationTest {
         }
     }
 
-    static class TestGrant implements DataScopeProvider {
-        private DataScopeGrant grant;
-        private String statementId;
+    static class RecordingExecutor extends SimpleExecutor {
+        private final List<String> executedSql = new ArrayList<>();
 
-        void set(DataScopeGrant grant) {
-            this.grant = grant;
+        RecordingExecutor(MybatisConfiguration configuration) {
+            super(configuration, null);
         }
 
         @Override
-        public DataScopeGrant resolve(String mappedStatementId) {
+        @SuppressWarnings("unchecked")
+        public <E> List<E> doQuery(MappedStatement statement, Object parameter, RowBounds rowBounds,
+                                   ResultHandler resultHandler, BoundSql boundSql) {
+            String sql = record(statement, parameter, rowBounds, resultHandler, boundSql);
+            // The stub count lets MyBatis-Plus generate the page query.
+            return sql.startsWith("SELECT COUNT(") ? List.of((E) Long.valueOf(3)) : List.of();
+        }
+
+        @Override
+        public int doUpdate(MappedStatement statement, Object parameter) {
+            record(statement, parameter, RowBounds.DEFAULT, null, null);
+            return 1;
+        }
+
+        @Override
+        protected <E> Cursor<E> doQueryCursor(MappedStatement statement, Object parameter, RowBounds rowBounds,
+                                              BoundSql boundSql) {
+            record(statement, parameter, rowBounds, null, boundSql);
+            throw new AssertionError("A data-scoped cursor reached execution");
+        }
+
+        private String record(MappedStatement statement, Object parameter, RowBounds rowBounds,
+                              ResultHandler<?> resultHandler, BoundSql boundSql) {
+            var handler = configuration.newStatementHandler(wrapper, statement, parameter, rowBounds,
+                    resultHandler, boundSql);
+            String sql = handler.getBoundSql().getSql();
+            executedSql.add(sql);
+            return sql;
+        }
+
+        List<String> takeSql() {
+            var sql = List.copyOf(executedSql);
+            executedSql.clear();
+            return sql;
+        }
+    }
+
+    static class TestScopeProvider implements DataScopeProvider {
+        private DataScopeEnum scope;
+        private String statementWithoutExtraOrgCodes;
+        private String statementId;
+        private LoginUser loginUser;
+
+        void set(DataScopeEnum scope) {
+            this.scope = scope;
+        }
+
+        @Override
+        public DataScopeEnum resolve(String mappedStatementId, LoginUser loginUser) {
             statementId = mappedStatementId;
-            return grant;
+            this.loginUser = loginUser;
+            return scope;
+        }
+
+        @Override
+        public Set<String> resolveExtraOrgCodes(String mappedStatementId, LoginUser loginUser) {
+            return mappedStatementId.equals(statementWithoutExtraOrgCodes)
+                    ? Set.of() : DataScopeProvider.super.resolveExtraOrgCodes(mappedStatementId, loginUser);
         }
     }
 
@@ -270,12 +443,11 @@ class DataScopeIntegrationTest {
             return mapper.orders();
         }
 
-        @Transactional
-        public List<List<Integer>> nested() {
-            List<Integer> before = mapper.orders();
-            List<Integer> nested = alternateScope.orders();
+        public void nested() {
+            mapper.orders();
+            alternateScope.orders();
             assertThrows(IllegalStateException.class, alternateScope::fail);
-            return List.of(before, nested, mapper.orders());
+            mapper.orders();
         }
 
         public void fail() {
@@ -310,7 +482,7 @@ class DataScopeIntegrationTest {
             return mapper.qualifiedLookup();
         }
 
-        @DataScope(ignoreTables = "PUBLIC.lookup")
+        @DataScope(ignoreTables = "archive.lookup")
         public List<Integer> qualifiedPublicLookup() {
             return mapper.qualifiedLookup();
         }
@@ -407,7 +579,7 @@ class DataScopeIntegrationTest {
         @Select("SELECT l.id FROM lookup l ORDER BY l.id")
         List<Integer> publicLookup();
 
-        @Select("SELECT id FROM PUBLIC.lookup ORDER BY id")
+        @Select("SELECT id FROM archive.lookup ORDER BY id")
         List<Integer> qualifiedLookup();
 
         @Select("SELECT id FROM orders ORDER BY id")
@@ -444,8 +616,5 @@ class DataScopeIntegrationTest {
 
         @Update("UPDATE orders SET changed = 1 WHERE id = #{id}")
         int update(@Param("id") int id);
-
-        @Select("SELECT changed FROM orders WHERE id = 4")
-        int changed();
     }
 }
