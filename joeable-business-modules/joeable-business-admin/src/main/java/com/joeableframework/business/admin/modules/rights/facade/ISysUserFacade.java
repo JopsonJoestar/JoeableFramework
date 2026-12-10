@@ -9,12 +9,13 @@ import com.joeableframework.business.admin.modules.rights.domain.dto.result.SysU
 import com.joeableframework.business.admin.modules.rights.domain.dto.result.SysUserRow;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
+import org.jspecify.annotations.Nullable;
 
 public interface ISysUserFacade {
 
     PageResult<SysUserRow> doPageGrid(SysUserPageQuery query);
 
-    SysUserDetail doGetById(String sysUserId);
+    @Nullable SysUserDetail doGetById(String sysUserId);
 
     R<String> doCreate(SysUserCreateParam param);
 

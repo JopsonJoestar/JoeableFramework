@@ -16,7 +16,6 @@ import com.joeableframework.business.admin.modules.rights.mapper.SysUserMapper;
 import com.joeableframework.business.admin.modules.rights.service.impl.SysUserService;
 import com.joeableframework.business.admin.modules.rights.support.SysUserAccountLock;
 import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.BusinessException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -96,9 +94,21 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void missingUserReturnsNotFound() {
-        var exception = assertThrows(BusinessException.class, () -> facade.doGetById(USER_ID));
-        assertThat(exception.getCode()).isEqualTo(ResultCode.RESOURCE_NOT_FOUND.getCode());
+    void returnsDetailForStoredUser() {
+        stubStoredUser();
+
+        var detail = facade.doGetById(USER_ID);
+
+        assertThat(detail).isNotNull();
+        assertThat(detail.getSysUserId()).isEqualTo(USER_ID);
+        assertThat(detail.getRemark()).isEqualTo("旧备注");
+        verify(mapper).selectById(USER_ID);
+    }
+
+    @Test
+    void missingUserReturnsNoDetail() {
+        assertThat(facade.doGetById(USER_ID)).isNull();
+        verify(mapper).selectById(USER_ID);
     }
 
     @ParameterizedTest
@@ -212,18 +222,22 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void enabledChangeAndPasswordResetReturnConflictForMissingVersion() {
+    void versionedWritesReturnConflictForMissingVersion() {
         var user = new SysUser();
         user.setSysUserId(USER_ID);
         when(mapper.selectById(USER_ID)).thenReturn(user);
 
+        var updateResult = facade.doUpdateById(profileUpdate());
         var enabledResult = facade.doEnabledById(disableParam());
         var resetResult = facade.doResetPwd(resetPwdParam());
 
+        assertThat(updateResult.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
         assertThat(enabledResult.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
         assertThat(resetResult.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        assertThat(updateResult.getMessage()).isEqualTo("记录版本无效，请检查数据");
         assertThat(enabledResult.getMessage()).isEqualTo("记录版本无效，请检查数据");
         assertThat(resetResult.getMessage()).isEqualTo("记录版本无效，请检查数据");
+        verify(mapper, never()).update(any(SysUser.class), any());
         verify(mapper, never()).updateById(any(SysUser.class));
         verifyNoInteractions(passwordEncoder);
     }

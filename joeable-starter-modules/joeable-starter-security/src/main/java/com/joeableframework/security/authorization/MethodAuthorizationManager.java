@@ -7,6 +7,8 @@ import com.joeableframework.security.annotation.HasRole;
 import com.joeableframework.security.annotation.IsAuthenticated;
 import com.joeableframework.security.constant.SecurityConstant;
 import com.joeableframework.security.principal.LoginUser;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Value;
 import org.aopalliance.intercept.MethodInvocation;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.aop.support.StaticMethodMatcherPointcut;
@@ -61,10 +63,10 @@ public final class MethodAuthorizationManager implements AuthorizationManager<Me
                 .collect(Collectors.toSet());
 
         return new AuthorizationDecision(rules.isProtected()
-                && (rules.permission() == null || hasAnyPermission(authorities, rules.permission().value()))
-                && (rules.anyPermission() == null || hasAnyPermission(authorities, rules.anyPermission().value()))
-                && (rules.role() == null || hasAnyRole(authorities, rules.role().value()))
-                && (rules.anyRole() == null || hasAnyRole(authorities, rules.anyRole().value())));
+                && (rules.getPermission() == null || hasAnyPermission(authorities, rules.getPermission().value()))
+                && (rules.getAnyPermission() == null || hasAnyPermission(authorities, rules.getAnyPermission().value()))
+                && (rules.getRole() == null || hasAnyRole(authorities, rules.getRole().value()))
+                && (rules.getAnyRole() == null || hasAnyRole(authorities, rules.getAnyRole().value())));
     }
 
     private static boolean hasAnyPermission(Set<String> authorities, String... permissions) {
@@ -84,8 +86,24 @@ public final class MethodAuthorizationManager implements AuthorizationManager<Me
                         .noneMatch(value -> value.isBlank() || value.startsWith(SecurityConstant.ROLE_PREFIX));
     }
 
-    private record MethodRules(HasPermission permission, HasAnyPermission anyPermission,
-                               HasRole role, HasAnyRole anyRole, IsAuthenticated authenticated) {
+    @Value
+    @Schema(description = "解析后的方法鉴权规则")
+    private static class MethodRules {
+
+        @Schema(description = "方法要求的权限")
+        HasPermission permission;
+
+        @Schema(description = "方法要求的任一权限")
+        HasAnyPermission anyPermission;
+
+        @Schema(description = "方法要求的角色")
+        HasRole role;
+
+        @Schema(description = "方法要求的任一角色")
+        HasAnyRole anyRole;
+
+        @Schema(description = "方法的登录要求")
+        IsAuthenticated authenticated;
 
         private static MethodRules resolve(Method method, Class<?> targetClass) {
             Method specificMethod = AopUtils.getMostSpecificMethod(method, targetClass);

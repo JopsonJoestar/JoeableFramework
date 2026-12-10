@@ -167,3 +167,5 @@ dromara:
 ## Core Java API 迁移
 
 `PageQuery` 和 `PageResult` 移至 `com.joeableframework.core.domain.page`，`R` 和 `ResultCode` 移至 `com.joeableframework.core.domain.result`。将 `PageResult.items()` 和 `total()` 分别改为 `getItems()` 和 `getTotal()`。使用 `BusinessException(ResultCode)` 的代码也需更新 `ResultCode` 导入。更新后重新编译调用方。
+
+`PageResult.getTotal()` 返回 `Long`，JSON 的 `total` 为整数。构造签名为 `PageResult(List<T>, long)`。传入的记录列表在构造时复制为只读列表，允许列表元素为 `null`。传入 `null` 列表时，`getItems()` 返回 `null`。使用旧版 `long getTotal()` 的 Java 调用方升级后需要重新编译。

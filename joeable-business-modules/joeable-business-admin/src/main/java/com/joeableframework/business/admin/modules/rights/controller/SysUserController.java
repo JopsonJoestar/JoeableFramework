@@ -12,6 +12,7 @@ import com.joeableframework.business.admin.modules.rights.facade.ISysUserFacade;
 import com.joeableframework.core.constant.RequestPathConstant;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
+import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.logging.SysLog;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -38,7 +39,11 @@ public class SysUserController {
 
     @GetMapping(RequestPathConstant.GET_BY_ID)
     public R<SysUserDetail> doGetById(@RequestParam("sysUserId") @NotBlank String sysUserId) {
-        return R.ok(sysUserFacade.doGetById(sysUserId));
+        SysUserDetail detail = sysUserFacade.doGetById(sysUserId);
+        if (detail == null) {
+            return R.fail(ResultCode.RESOURCE_NOT_FOUND);
+        }
+        return R.ok(detail);
     }
 
     @PostMapping(RequestPathConstant.CREATE)

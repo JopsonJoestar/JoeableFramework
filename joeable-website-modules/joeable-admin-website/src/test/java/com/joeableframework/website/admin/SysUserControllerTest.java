@@ -6,7 +6,6 @@ import com.joeableframework.business.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.business.admin.modules.rights.facade.ISysUserFacade;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -214,8 +213,7 @@ class SysUserControllerTest {
     @Test
     void passesUserIdUnchangedAndReturnsResourceNotFound() throws Exception {
         String userId = " missing-user ";
-        var notFound = new BusinessException(ResultCode.RESOURCE_NOT_FOUND);
-        when(sysUserFacade.doGetById(userId)).thenThrow(notFound);
+        when(sysUserFacade.doGetById(userId)).thenReturn(null);
         when(sysUserFacade.doUpdateById(argThat(param -> userId.equals(param.getSysUserId()))))
                 .thenReturn(R.fail(ResultCode.RESOURCE_NOT_FOUND));
         when(sysUserFacade.doEnabledById(argThat(param -> userId.equals(param.getSysUserId())
@@ -227,7 +225,9 @@ class SysUserControllerTest {
 
         mvc.perform(get(USER_PATH + "/get-by-id").param("sysUserId", userId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(3001));
+                .andExpect(jsonPath("$.code").value(3001))
+                .andExpect(jsonPath("$.message").value(ResultCode.RESOURCE_NOT_FOUND.getMessage()));
+        verify(sysUserFacade).doGetById(userId);
         for (var request : WRITE_REQUESTS_BY_ID.entrySet()) {
             var body = new HashMap<String, Object>(request.getValue());
             body.put("sysUserId", userId);

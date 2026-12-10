@@ -44,7 +44,7 @@ Service 接口和实现的自定义方法统一使用小驼峰命名。以数据
 | --- | --- | --- |
 | 单笔查询 | `get*` | `getById`、`getByCode` |
 | 非分页列表 | `list*` | `listByParentId`、`listEnabledByOrgId` |
-| 分页查询 | `page*` | `pageByOrgId` |
+| 分页查询 | 主列表用 `listPage`，按用途或条件扩展为 `listPage*` | `listPage`、`listPageByOrgId` |
 | 计数 | `count*` | `countByRoleId` |
 | 判断是否存在 | `exists*` | `existsByCode` |
 | 插入 | `insert*` | `insertUser`、`insertBatch` |
@@ -52,6 +52,8 @@ Service 接口和实现的自定义方法统一使用小驼峰命名。以数据
 | 删除 | 单主键删除用 `deleteById`，其余用 `delete*` 表达范围 | `deleteByIds`、`deleteByParentId` |
 
 其他数据操作沿用这套命名方式。确实执行行锁的读取可加 `ForUpdate` 后缀，例如 `getByIdForUpdate`。继承的 MyBatis-Plus 方法沿用原 API，满足需求时直接复用。跨层方法各自表达职责，例如 Facade 的 `doResetPwd` 调用 Service 的 `updatePwdHashById`。
+
+**分页查询示例**　`GET /admin/sys-user/page` 经 Controller 和 Facade 的 `doPageGrid` 调用 Service 的 `listPage`。Service 组装筛选和排序条件后调用通用分页方法。
 
 **界面编辑保存示例**　`POST /admin/sys-user/update-by-id` 经 Controller 和 Facade 的 `doUpdateById` 调用 Service 的 `updateEntityById`。Facade 在业务事务内读取有效用户，通过 `toEntity` 将允许编辑的字段映射到 `@MappingTarget` 实体，并处理写入结果。SysUser 查不到有效记录时返回 `3001`，更新零行时返回 `3002`。写入字段和并发处理遵循[更新字段与并发控制](database.md#更新字段与并发控制)。
 
@@ -63,9 +65,11 @@ Service 接口和实现的自定义方法统一使用小驼峰命名。以数据
 
 ### 实体字段转换
 
-每个持久化实体的字段转换使用独立的 MapStruct 接口，命名为 `<实体名>Convert`，放在对应业务域的 `convert` 包。主表和明细实体分别维护各自的 Convert。同一实体的创建入参、编辑入参、列表和详情映射集中在该 Convert。编辑时使用 `@MappingTarget` 更新现有实体，并明确允许写入的字段。字段映射由 Convert 承担，业务校验、密码编码、业务默认值和事务由 Facade 处理。
+每个持久化实体的字段转换使用独立的 MapStruct 接口，命名为 `<实体名>Convert`，放在对应业务域的 `convert` 包。主表和明细实体分别维护各自的 Convert。同一实体的创建入参、编辑入参、列表和详情映射集中在该 Convert。编辑时使用 `@MappingTarget` 更新现有实体，并明确允许写入的字段。业务校验、密码编码和事务由 Facade 处理。
 
-**正例**　`SysUserConvert` 使用 `SysUser toEntity(SysUserCreateParam param)` 创建实体，使用 `void toEntity(SysUserUpdateParam param, @MappingTarget SysUser user)` 编辑已有实体，使用 `toRow` 和 `toDetail` 映射输出。
+创建映射可用 `constant` 设置固定初值，用 `defaultValue` 补充接口约定的缺省值。依赖当前身份、业务状态或配置的默认值由 Facade 决定。主键、审计、版本和逻辑删除标记遵循[数据库编码规范](database.md)中的 Starter 生成和填充规则。
+
+**正例**　`SysUserConvert` 使用 `SysUser toEntity(SysUserCreateParam param)` 创建实体。创建时用 `constant = "0"` 设置 `loginFailCount`，用 `defaultValue = "true"` 设置缺省的 `enabled`，显式传入 `false` 时按原值映射。编辑已有实体使用 `void toEntity(SysUserUpdateParam param, @MappingTarget SysUser user)`，列表和详情输出使用 `toRow` 和 `toDetail`。
 
 ### 数据对象使用 Lombok 类和标准访问器
 
@@ -95,7 +99,7 @@ public record OrderLookupQuery(String orderCode) {}
 
 DO、DTO、VO 和内部数据模型中，可用 Java 基本类型表达的属性使用对应包装类型。RPC 的基本类型参数和返回值也使用对应包装类型。局部计算优先使用基本类型。
 
-必填属性由调用方显式赋值，在构造或入参边界校验。可选属性缺省时保留 `null`，`false` 和 `0` 是有效业务值。接口约定的默认值在绑定或业务入口应用，并与接口文档一致。已有默认值按既有接口契约处理。
+必填属性由调用方显式赋值，在构造或入参边界校验。可选属性缺省时保留 `null`，`false` 和 `0` 是有效业务值。接口约定的默认值在绑定、创建映射或业务入口应用，并与接口文档一致。已有默认值按既有接口契约处理。
 
 **正例**
 

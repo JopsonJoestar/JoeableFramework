@@ -15,8 +15,8 @@ import com.joeableframework.business.admin.modules.rights.support.SysUserAccount
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,10 +43,10 @@ public class SysUserFacade implements ISysUserFacade {
     }
 
     @Override
-    public SysUserDetail doGetById(String sysUserId) {
-        SysUser user = sysUserService.getOptById(sysUserId)
-                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        return sysUserConvert.toDetail(user);
+    public @Nullable SysUserDetail doGetById(String sysUserId) {
+        return sysUserService.getOptById(sysUserId)
+                .map(sysUserConvert::toDetail)
+                .orElse(null);
     }
 
     @Override
@@ -77,6 +77,9 @@ public class SysUserFacade implements ISysUserFacade {
         SysUser user = sysUserService.getOptById(param.getSysUserId()).orElse(null);
         if (user == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
+        }
+        if (user.getVersion() == null) {
+            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), INVALID_VERSION_MESSAGE);
         }
         sysUserConvert.toEntity(param, user);
         if (!sysUserService.updateEntityById(user)) {
