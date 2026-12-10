@@ -77,7 +77,6 @@ ALTER TABLE sys_log
 将下面的类型放到应用的组件和 Mapper 扫描范围内。操作名称、开始时间、耗时和成功标记在构造记录时校验。工作线程使用记录中的操作人 ID 设置创建人。现有 `AuditMetaObjectHandler` 填充创建和更新时间，版本与逻辑删除标志使用数据库默认值。列表通过 MyBatis-Plus 查询有效记录，时间筛选参数使用 UTC。
 
 ```java
-import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -103,7 +102,7 @@ import java.time.temporal.ChronoUnit;
 @TableName(value = "sys_log")
 class SysLogEntity extends CrudEntity {
     @Schema(description = "操作日志主键")
-    @TableId(value = "sys_log_id", type = IdType.ASSIGN_UUID)
+    @TableId(value = "sys_log_id")
     private String sysLogId;
 
     @Schema(description = "业务模块名称")

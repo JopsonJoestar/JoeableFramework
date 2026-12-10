@@ -14,6 +14,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
         <x-file-storage.version>2.3.0</x-file-storage.version>
+        <hutool.version>5.8.48</hutool.version>
     </properties>
 
     <dependencyManagement>
@@ -76,6 +77,11 @@
                 <version>${mybatis-plus.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid-spring-boot-4-starter</artifactId>
+                <version>1.2.28</version>
+            </dependency>
+            <dependency>
                 <groupId>io.swagger.core.v3</groupId>
                 <artifactId>swagger-annotations-jakarta</artifactId>
                 <version>2.2.49</version>
@@ -83,7 +89,12 @@
             <dependency>
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-core</artifactId>
-                <version>5.8.48</version>
+                <version>${hutool.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-crypto</artifactId>
+                <version>${hutool.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.dtflys.forest</groupId>

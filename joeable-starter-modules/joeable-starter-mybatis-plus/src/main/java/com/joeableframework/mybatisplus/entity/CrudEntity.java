@@ -33,12 +33,12 @@ public abstract class CrudEntity extends BaseEntity {
     private LocalDateTime updateTime;
 
     @Schema(description = "乐观锁版本号", example = "0")
-    @TableField(value = "version")
+    @TableField(value = "version", fill = FieldFill.INSERT)
     @Version
     private Long version;
 
     @Schema(description = "逻辑删除状态，0 为有效，1 为已删除", example = "0")
-    @TableField(value = "deleted")
+    @TableField(value = "deleted", fill = FieldFill.INSERT)
     @TableLogic
     private Integer deleted;
 }

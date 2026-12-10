@@ -1,4 +1,4 @@
-package com.joeableframework.business.admin.constant;
+package com.joeableframework.business.admin.common.constant;
 
 public final class AdminConstant {
 

@@ -17,9 +17,61 @@ HTTP 业务调用链为 `Controller → Facade → Service → Mapper`。消息�
 
 修改订单及明细时，Facade 通过主表和明细 Service 读取数据，校验单据归属、明细与主单的关系及当前状态，再在同一业务写事务内调用两个 Service 保存。明细查询接收主单 ID，由明细 Service 构造查询条件。
 
+### Controller 与 Facade 方法命名
+
+Controller 的业务入口、Facade 接口和实现统一采用 `do<动作>[用途或条件]` 命名。`do` 小写，后续词组使用大驼峰。同一业务动作在 Controller 和 Facade 使用相同的方法名。
+
+| 场景 | 命名约定 |
+| --- | --- |
+| 分页列表 | 主列表用 `doPageGrid`。其他分页按用途命名，例如 `doPageGridArchived`。 |
+| 非分页列表 | 使用 `doList*`，例如 `doList`、`doListOptions`、`doListByOrgId`。 |
+| 单笔查询 | 按主键用 `doGetById`，其他查询按条件命名，例如 `doGetByCode`。 |
+| 新增 | `doCreate` |
+| 按主键编辑 | `doUpdateById` |
+| 按主键删除 | `doDeleteById`，按多个主键批量删除用 `doDeleteByIds` |
+| 重置密码 | `doResetPwd` |
+| 按主键启用或停用 | `doEnabledById` |
+| 按主键审核或撤审 | `doAuditById` |
+| 导入、导出、打印 | `doImport`、`doExport`、`doPrint` |
+
+其他业务动作按同一格式命名。需要区分查询用途、筛选条件或操作范围时，再补充能表达业务含义的后缀。
+
+### Service 方法命名
+
+Service 接口和实现的自定义方法统一使用小驼峰命名。以数据操作动词开头，按需补充对象、用途和 `By<条件>`。方法名应体现查询结果的形态或写入的作用范围。
+
+| 场景 | 命名 | 示例 |
+| --- | --- | --- |
+| 单笔查询 | `get*` | `getById`、`getByCode` |
+| 非分页列表 | `list*` | `listByParentId`、`listEnabledByOrgId` |
+| 分页查询 | `page*` | `pageByOrgId` |
+| 计数 | `count*` | `countByRoleId` |
+| 判断是否存在 | `exists*` | `existsByCode` |
+| 插入 | `insert*` | `insertUser`、`insertBatch` |
+| 更新 | 界面按主键编辑保存用 `updateEntityById`，通用主键更新用 `updateById`，专用或条件更新用 `update*` 表达写入内容或条件 | `updateEnabledById`、`updatePwdHashById` |
+| 删除 | 单主键删除用 `deleteById`，其余用 `delete*` 表达范围 | `deleteByIds`、`deleteByParentId` |
+
+其他数据操作沿用这套命名方式。确实执行行锁的读取可加 `ForUpdate` 后缀，例如 `getByIdForUpdate`。继承的 MyBatis-Plus 方法沿用原 API，满足需求时直接复用。跨层方法各自表达职责，例如 Facade 的 `doResetPwd` 调用 Service 的 `updatePwdHashById`。
+
+**界面编辑保存示例**　`POST /admin/sys-user/update-by-id` 经 Controller 和 Facade 的 `doUpdateById` 调用 Service 的 `updateEntityById`。Facade 在业务事务内读取有效用户，通过 `toEntity` 将允许编辑的字段映射到 `@MappingTarget` 实体，并处理写入结果。SysUser 查不到有效记录时返回 `3001`，更新零行时返回 `3002`。写入字段和并发处理遵循[更新字段与并发控制](database.md#更新字段与并发控制)。
+
+### HTTP 接口路径与映射
+
+- 类级 `@RequestMapping` 声明 `/<模块>/<业务对象>`，例如 `/admin/sys-user`。路径统一小写，多词段用短横线连接。
+- 方法级映射引用 `RequestPathConstant` 中的通用动作路径。例如 `@GetMapping(RequestPathConstant.PAGE)` 对应 `GET /admin/sys-user/page`。查询使用 `GET`，写入使用 `POST`。
+- 同一布尔状态共用一条写入接口。`POST /audit` 的必填参数 `audit` 为 `true` 表示审核，`false` 表示撤审。`POST /enabled` 的必填参数 `enabled` 为 `true` 表示启用，`false` 表示停用。DTO 使用 `Boolean` 字段和 `@NotNull` 声明必填，`false` 为合法值。
+
+### 实体字段转换
+
+每个持久化实体的字段转换使用独立的 MapStruct 接口，命名为 `<实体名>Convert`，放在对应业务域的 `convert` 包。主表和明细实体分别维护各自的 Convert。同一实体的创建入参、编辑入参、列表和详情映射集中在该 Convert。编辑时使用 `@MappingTarget` 更新现有实体，并明确允许写入的字段。字段映射由 Convert 承担，业务校验、密码编码、业务默认值和事务由 Facade 处理。
+
+**正例**　`SysUserConvert` 使用 `SysUser toEntity(SysUserCreateParam param)` 创建实体，使用 `void toEntity(SysUserUpdateParam param, @MappingTarget SysUser user)` 编辑已有实体，使用 `toRow` 和 `toDetail` 映射输出。
+
 ### 数据对象使用 Lombok 类和标准访问器
 
 接口 DTO、持久化实体和内部数据模型统一定义为 Lombok 类。可变对象使用 `@Getter` 和 `@Setter`，根据绑定框架的要求提供构造器。不变对象使用 `@Value`，构造校验和集合复制写在显式构造器中。调用方使用标准 JavaBean getter，例如 `getOrderCode()`。现有链式 setter 按既有接口契约处理。
+
+DTO 的单字段 Bean Validation 约束写在字段声明处。继承字段的公共约束写在声明这些字段的基类。输入需要先规范化再校验时，在赋值环节完成处理，例如在账号入参的 setter 去除首尾空白。
 
 **正例**
 
@@ -43,7 +95,7 @@ public record OrderLookupQuery(String orderCode) {}
 
 DO、DTO、VO 和内部数据模型中，可用 Java 基本类型表达的属性使用对应包装类型。RPC 的基本类型参数和返回值也使用对应包装类型。局部计算优先使用基本类型。
 
-必填属性由调用方显式赋值，在构造或入参边界校验。可选属性缺省时保留 `null`，`false` 和 `0` 是有效业务值。接口约定的默认值在绑定或业务入口应用，并与接口文档一致。已有默认值按既有接口契约处理。 [阿里巴巴 P3C 官方规约](https://github.com/alibaba/p3c/blob/master/p3c-pmd/README.md#oop)
+必填属性由调用方显式赋值，在构造或入参边界校验。可选属性缺省时保留 `null`，`false` 和 `0` 是有效业务值。接口约定的默认值在绑定或业务入口应用，并与接口文档一致。已有默认值按既有接口契约处理。
 
 **正例**
 
@@ -114,6 +166,13 @@ DataScopeEnum type;
 | 专用操作 | `<业务名><动作>Param` | `OrderCancelParam` |
 
 非分页查询超过两个筛选参数时，使用专用查询类型，禁止用 `Map` 代替。
+
+### 业务流程控制与事务回滚
+
+- 查询无记录、账号重复、当前状态不允许操作等预期业务分支，在无需回滚时使用返回值和条件判断。遵循阿里巴巴《Java 开发手册》的异常处理要求，禁止通过抛出或捕获异常驱动这些分支。Service 用 `Optional`、`boolean` 等表达数据操作结果，Facade 按接口契约返回业务结果。
+- 业务写事务需要撤销已完成的写入时，可抛出符合回滚规则的异常，并让异常传播出事务边界。Spring 声明式事务默认在 `RuntimeException` 或 `Error` 传播出事务方法时回滚，受检异常可通过 `rollbackFor` 纳入回滚。若在事务内捕获异常并返回失败，先调用 `TransactionAspectSupport.currentTransactionStatus().setRollbackOnly()` 标记回滚。数据库和远程依赖等运行故障沿用统一异常处理。
+
+**正例**　写入前查到账号重复，Facade 直接返回业务失败。主表已写入且明细保存失败时，Facade 抛出符合回滚规则的异常，撤销整笔事务内的写入。
 
 ### 统一日志入口
 

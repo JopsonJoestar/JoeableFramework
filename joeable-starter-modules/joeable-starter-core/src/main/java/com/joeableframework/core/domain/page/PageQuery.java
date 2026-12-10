@@ -1,6 +1,8 @@
 package com.joeableframework.core.domain.page;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -11,9 +13,13 @@ import lombok.Setter;
 @Schema(description = "分页查询参数")
 public class PageQuery {
 
-    @Schema(description = "页码，从 1 开始", defaultValue = "1")
-    private Integer page = 1;
+    @NotNull
+    @Min(1)
+    @Schema(description = "页码，从 1 开始")
+    private Integer page;
 
-    @Schema(description = "每页记录数", defaultValue = "20")
-    private Integer pageSize = 20;
+    @NotNull
+    @Min(1)
+    @Schema(description = "每页记录数")
+    private Integer pageSize;
 }

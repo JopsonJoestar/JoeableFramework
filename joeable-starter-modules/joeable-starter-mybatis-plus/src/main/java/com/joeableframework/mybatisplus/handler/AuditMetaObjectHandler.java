@@ -47,6 +47,12 @@ public final class AuditMetaObjectHandler implements MetaObjectHandler, Intercep
         if (entity.getUpdateTime() == null) {
             entity.setUpdateTime(now);
         }
+        if (entity.getVersion() == null) {
+            entity.setVersion(0L);
+        }
+        if (entity.getDeleted() == null) {
+            entity.setDeleted(0);
+        }
     }
 
     @Override

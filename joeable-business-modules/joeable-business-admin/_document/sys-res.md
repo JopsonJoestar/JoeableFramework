@@ -6,20 +6,20 @@
 
 每个 Website 独立维护资源。同一个 Website 的网页后台和 PDA 共用 `sys_res`，各自从对应的根标识开始组树。
 
-| 枚举项 | 资源树编码 | 首层资源的 `parent_id` |
-| --- | --- | --- |
-| `WEBSITE` | `website` | `d1befa03c79ca0b84ecc488dea96bc68` |
-| `PDA` | `pda` | `e40a1c78080249df994eaedb833d0434` |
+| 枚举项 | 资源树编码 | 显示名称 | 首层资源的 `parent_id` |
+| --- | --- | --- | --- |
+| `WEBSITE` | `website` | 网页后台 | `d1befa03c79ca0b84ecc488dea96bc68` |
+| `PDA` | `pda` | PDA | `e40a1c78080249df994eaedb833d0434` |
 
-- `SysResTreeEnum.getCode()` 提供资源树编码。根标识是该编码 UTF-8 字节的 MD5，以 32 字符的小写十六进制表示，通过 `getRootParentId()` 读取。编码投入使用后固定，新增资源树时增加枚举项。 [资源树枚举](../src/main/java/com/joeableframework/business/admin/enums/SysResTreeEnum.java)
+- `SysResTreeEnum.getCode()` 提供资源树编码，`getLabel()` 提供显示名称。`getId()` 返回编码的 UTF-8 MD5，使用 32 字符的小写十六进制表示。编码投入使用后固定，新增资源树时增加枚举项。 [资源树枚举](../src/main/java/com/joeableframework/business/admin/common/enums/SysResTreeEnum.java)
 - 首层资源的 `parent_id` 填所属树的根标识。子资源的 `parent_id` 填同树父资源的 `sys_res_id`。根标识保留给首层资源作为父级标识。
 - 组树时用根标识匹配 `parent_id` 取首层，再按父子关系逐级展开。查询单条资源时，沿父链回溯到根标识确定所属树。
 - 移动资源时比较原资源和目标父级的根标识。移动到首层时，目标父级直接取根标识。应用拒绝跨树挂载，以及挂到自身或下级形成循环。目录和菜单可以位于首层，按钮须挂在菜单下。
 
 ## 组树示例
 
-- `WEBSITE.getRootParentId()` → 系统管理（目录） → 用户管理（菜单） → 新增用户（按钮）。
-- `PDA.getRootParentId()` → 库存管理（目录） → 库存查询（菜单） → 扫码查询（按钮）。
+- `WEBSITE.getId()` → 系统管理（目录） → 用户管理（菜单） → 新增用户（按钮）。
+- `PDA.getId()` → 库存管理（目录） → 库存查询（菜单） → 扫码查询（按钮）。
 
 ## 类型与授权
 
