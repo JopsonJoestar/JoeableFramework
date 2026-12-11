@@ -53,12 +53,12 @@
             </dependency>
             <dependency>
                 <groupId>com.joeableframework</groupId>
-                <artifactId>joeable-business-admin</artifactId>
+                <artifactId>joeable-logical-admin</artifactId>
                 <version>1.0.0</version>
             </dependency>
             <dependency>
                 <groupId>com.joeableframework</groupId>
-                <artifactId>joeable-business-ecwms</artifactId>
+                <artifactId>joeable-logical-ecwms</artifactId>
                 <version>1.0.0</version>
             </dependency>
             <dependency>

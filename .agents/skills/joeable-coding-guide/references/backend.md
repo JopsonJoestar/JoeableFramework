@@ -53,14 +53,14 @@ Service 接口和实现的自定义方法统一使用小驼峰命名。以数据
 
 其他数据操作沿用这套命名方式。确实执行行锁的读取可加 `ForUpdate` 后缀，例如 `getByIdForUpdate`。继承的 MyBatis-Plus 方法沿用原 API，满足需求时直接复用。跨层方法各自表达职责，例如 Facade 的 `doResetPwd` 调用 Service 的 `updatePwdHashById`。
 
-**分页查询示例**　`GET /admin/sys-user/page` 经 Controller 和 Facade 的 `doPageGrid` 调用 Service 的 `listPage`。Service 组装筛选和排序条件后调用通用分页方法。
+**分页查询示例**　`GET /rights/sys-user/page` 经 Controller 和 Facade 的 `doPageGrid` 调用 Service 的 `listPage`。Service 组装筛选和排序条件后调用通用分页方法。
 
-**界面编辑保存示例**　`POST /admin/sys-user/update-by-id` 经 Controller 和 Facade 的 `doUpdateById` 调用 Service 的 `updateEntityById`。Facade 在业务事务内读取有效用户，通过 `toEntity` 将允许编辑的字段映射到 `@MappingTarget` 实体，并处理写入结果。SysUser 查不到有效记录时返回 `3001`，更新零行时返回 `3002`。写入字段和并发处理遵循[更新字段与并发控制](database.md#更新字段与并发控制)。
+**界面编辑保存示例**　`POST /rights/sys-user/update-by-id` 经 Controller 和 Facade 的 `doUpdateById` 调用 Service 的 `updateEntityById`。Facade 在业务事务内读取有效用户，通过 `toEntity` 将允许编辑的字段映射到 `@MappingTarget` 实体，并处理写入结果。SysUser 查不到有效记录时返回 `3001`，更新零行时返回 `3002`。写入字段和并发处理遵循[更新字段与并发控制](database.md#更新字段与并发控制)。
 
 ### HTTP 接口路径与映射
 
-- 类级 `@RequestMapping` 声明 `/<模块>/<业务对象>`，例如 `/admin/sys-user`。路径统一小写，多词段用短横线连接。
-- 方法级映射引用 `RequestPathConstant` 中的通用动作路径。例如 `@GetMapping(RequestPathConstant.PAGE)` 对应 `GET /admin/sys-user/page`。查询使用 `GET`，写入使用 `POST`。
+- 接口路径采用 `/<业务模块>/<业务对象>/<操作>`。类级 `@RequestMapping` 声明前两段。业务模块取 `modules` 下的领域包名，例如 `modules.rights` 中的 `rights`，系统用户的类级路径为 `/rights/sys-user`。路径统一小写，多词段用短横线连接。
+- 方法级映射声明 `/<操作>`。通用动作引用 `RequestPathConstant`，专用动作直接声明动作路径。例如 `@GetMapping(RequestPathConstant.PAGE)` 对应 `GET /rights/sys-user/page`。查询使用 `GET`，写入使用 `POST`。
 - 同一布尔状态共用一条写入接口。`POST /audit` 的必填参数 `audit` 为 `true` 表示审核，`false` 表示撤审。`POST /enabled` 的必填参数 `enabled` 为 `true` 表示启用，`false` 表示停用。DTO 使用 `Boolean` 字段和 `@NotNull` 声明必填，`false` 为合法值。
 
 ### 实体字段转换
@@ -159,6 +159,8 @@ DataScopeEnum type;
 ```
 
 ### 查询与写入入参命名
+
+Controller 接收一至两个独立的简单非敏感参数时，优先使用 `@RequestParam` 直接声明参数及校验约束。涉及结构化数据、跨字段校验或密码等敏感字段时，使用 `@RequestBody` 接收请求体对象。
 
 输入类型的包结构沿用目标模块，例如 `domain.dto.param`。
 

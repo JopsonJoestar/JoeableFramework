@@ -2,6 +2,47 @@
 
 JoeableFramework 的后台前端，采用 Vben Admin 的 Antdv Next 应用。
 
+## 目录说明
+
+```text
+.
+├── apps/                  # 应用
+│   └── ecwms/             # ECWMS 后台应用
+│       ├── public/        # 静态资源
+│       └── src/           # 应用源码
+│           ├── adapter/   # 组件和表单适配
+│           ├── api/       # 后端接口和请求配置
+│           ├── layouts/   # 应用布局
+│           ├── locales/   # 应用翻译和语言配置
+│           ├── router/    # 路由和导航守卫
+│           ├── store/     # 应用状态
+│           └── views/     # 应用页面
+├── internal/              # 共用工程配置与工具
+│   ├── lint-configs/      # 代码检查和格式化配置
+│   ├── node-utils/        # Node.js 工程工具
+│   ├── tailwind-config/   # Tailwind CSS 配置
+│   ├── tsconfig/          # TypeScript 配置
+│   └── vite-config/       # Vite 配置
+├── packages/              # 框架和跨应用共享包
+│   ├── @core/             # 核心 SDK 和基础 UI 组件
+│   ├── constants/         # 共享常量
+│   ├── effects/           # 权限、通用组件、布局、请求、插件和 hooks
+│   ├── icons/             # 共享图标
+│   ├── locales/           # 框架语言包与国际化加载
+│   ├── preferences/       # 框架偏好设置与应用覆盖接口
+│   ├── stores/            # 会话、用户和标签页等共用状态
+│   ├── styles/            # 共用样式和组件库样式适配
+│   ├── types/             # 共享类型定义
+│   └── utils/             # 共享工具函数
+├── scripts/               # 工作区命令工具
+│   ├── turbo-run/         # Turbo 任务运行入口
+│   └── vsh/               # 代码检查和工作区维护命令
+├── package.json           # 工作区脚本与依赖配置
+├── pnpm-lock.yaml         # 依赖版本锁定
+├── pnpm-workspace.yaml    # 工作区包范围和共享依赖版本
+└── turbo.json             # 任务编排、缓存和构建产物配置
+```
+
 ## 本地开发
 
 使用 Node.js `24.16.0` 和 pnpm `11.16.0`。在本目录通过 PowerShell 7 安装依赖。安装期间临时设定 `CI=true`，跳过外层 Git 仓库的钩子安装。
@@ -32,7 +73,3 @@ pnpm run build:ecwms
 ```
 
 构建目录为 `apps/ecwms/dist/`，压缩包为 `apps/ecwms/dist.zip`。
-
-## 许可证
-
-[MIT 许可证](./LICENSE)
