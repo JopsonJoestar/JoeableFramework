@@ -9,7 +9,7 @@ import com.joeableframework.security.annotation.HasRole;
 import com.joeableframework.security.annotation.IsAuthenticated;
 import com.joeableframework.security.constant.SecurityConstant;
 import com.joeableframework.security.handler.SecurityErrorHandler;
-import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +28,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.core.Authentication;
@@ -56,6 +58,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -72,7 +75,7 @@ class SecurityIntegrationTest {
     @Test
     void mapsOneRoleAndReadsOnlyAuthenticatedLoginUsers() {
         Set<String> permissions = new HashSet<>(Set.of("order:read"));
-        LoginUser user = loginUser("reader", "OPERATOR", permissions);
+        LoginUserDetails user = loginUser("reader", "OPERATOR", permissions);
         permissions.clear();
 
         assertEquals("reader", user.getName());
@@ -110,7 +113,7 @@ class SecurityIntegrationTest {
     @Test
     void roundTripsAuthenticatedLoginUserInSecurityContext() throws Exception {
         var extraOrgCodes = new HashSet<>(Set.of("002"));
-        var user = new LoginUser("1001", "reader", "Reader", "org-1", "001", "Head Office", extraOrgCodes,
+        var user = LoginUserDetails.forSession("1001", "reader", "Reader", "rights-1", "org-1", "001", "Head Office", extraOrgCodes,
                 "role-1", "OPERATOR", "Display Role", Set.of("order:read"));
         extraOrgCodes.clear();
         assertEquals(Set.of("002"), user.getSysOrgCodes());
@@ -127,8 +130,34 @@ class SecurityIntegrationTest {
             var authentication = restored.getAuthentication();
             assertTrue(authentication.isAuthenticated());
             assertEquals(user, authentication.getPrincipal());
-            assertEquals(Set.of("002"), ((LoginUser) authentication.getPrincipal()).getSysOrgCodes());
+            assertEquals(Set.of("002"), ((LoginUserDetails) authentication.getPrincipal()).getSysOrgCodes());
             assertEquals(user.getAuthorities(), authentication.getAuthorities());
+        }
+    }
+
+    @Test
+    void erasesCredentialsAndRejectsPasswordOnlyPrincipalAsSession() throws Exception {
+        try (var app = start(WebApplicationType.NONE)) {
+            var encoder = app.getBean(PasswordEncoder.class);
+            String password = "fixture-login-password";
+            String hash = encoder.encode(password);
+            var user = LoginUserDetails.forPasswordAuthentication("1001", "reader", "Reader", hash, true, true);
+            assertFalse(JsonMapper.builder().build().writeValueAsString(user).contains(hash));
+            assertFalse(user.toString().contains(hash));
+
+            var provider = new DaoAuthenticationProvider(username -> user);
+            provider.setPasswordEncoder(encoder);
+            Authentication authentication = new ProviderManager(provider)
+                    .authenticate(UsernamePasswordAuthenticationToken.unauthenticated("reader", password));
+            assertTrue(authentication.isAuthenticated());
+            assertSame(user, authentication.getPrincipal());
+            assertEquals("reader", authentication.getName());
+            assertNull(authentication.getCredentials());
+            assertNull(user.getPassword());
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            assertTrue(SecurityUtil.getLoginUser().isEmpty());
+            assertThrows(AuthenticationException.class, app.getBean(Orders.class)::identity);
         }
     }
 
@@ -162,7 +191,7 @@ class SecurityIntegrationTest {
 
             assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 401, 2000);
             assertThrows(AuthenticationException.class, orders::identity);
-            LoginUser admin = loginUser("admin", SecurityConstant.ADMINISTRATOR, Set.of());
+            LoginUserDetails admin = loginUser("admin", SecurityConstant.ADMINISTRATOR, Set.of());
             SecurityContextHolder.getContext().setAuthentication(
                     UsernamePasswordAuthenticationToken.authenticated("admin", null, admin.getAuthorities()));
             assertThrows(AuthenticationException.class, orders::read);
@@ -232,7 +261,7 @@ class SecurityIntegrationTest {
 
     @Test
     void createsLoginUserWithoutOrganizationRoleOrPermissions() {
-        var user = new LoginUser("1002", "simple", "Simple User");
+        var user = LoginUserDetails.forSession("1002", "simple", "Simple User");
         assertEquals("1002", user.getSysUserId());
         assertEquals("simple", user.getName());
         assertEquals("Simple User", user.getSysUserName());
@@ -248,12 +277,13 @@ class SecurityIntegrationTest {
     }
 
     @Test
-    void mapsLegacyRoleIdentifierToRoleCode() {
-        var user = new LoginUser("1001", "reader", "Reader", "001", "OPERATOR", Set.of());
+    void mapsRoleCodeAndDisplayName() {
+        var user = LoginUserDetails.forSession("1001", "reader", "Reader", null, null, "001", null, Set.of(),
+                null, "OPERATOR", "Operator", Set.of());
         assertEquals("001", user.getSysOrgCode());
         assertTrue(user.getSysOrgCodes().isEmpty());
         assertEquals("OPERATOR", user.getSysRoleCode());
-        assertEquals("OPERATOR", user.getSysRoleName());
+        assertEquals("Operator", user.getSysRoleName());
         assertEquals("ROLE_OPERATOR", user.getAuthorities().getFirst().getAuthority());
     }
 
@@ -280,12 +310,12 @@ class SecurityIntegrationTest {
         assertTrue(json.path("message").isString());
     }
 
-    private static LoginUser loginUser(String sysUserCode, String sysRoleCode, Set<String> permissions) {
-        return new LoginUser("1001", sysUserCode, "Reader", "org-1", "001", "Head Office",
+    private static LoginUserDetails loginUser(String sysUserCode, String sysRoleCode, Set<String> permissions) {
+        return LoginUserDetails.forSession("1001", sysUserCode, "Reader", "rights-1", "org-1", "001", "Head Office", Set.of(),
                 "role-1", sysRoleCode, "Display Role", permissions);
     }
 
-    private static Authentication authenticated(LoginUser user) {
+    private static Authentication authenticated(LoginUserDetails user) {
         return UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities());
     }
 
@@ -323,7 +353,7 @@ class SecurityIntegrationTest {
                         throw new BadCredentialsException("Bad credentials");
                     }
                     if (code.equals("simple")) {
-                        return authenticated(new LoginUser("1002", code, "Simple User"));
+                        return authenticated(LoginUserDetails.forSession("1002", code, "Simple User"));
                     }
                     Set<String> permissions = code.equals("reader") ? Set.of("order:read") : Set.of();
                     return authenticated(loginUser(code, "OPERATOR", permissions));

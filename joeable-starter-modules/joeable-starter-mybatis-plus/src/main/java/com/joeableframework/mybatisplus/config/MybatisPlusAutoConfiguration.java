@@ -1,5 +1,6 @@
 package com.joeableframework.mybatisplus.config;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusPropertiesCustomizer;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
@@ -65,6 +66,9 @@ public class MybatisPlusAutoConfiguration {
             }
             if (!binder.bind("mybatis-plus.global-config.db-config.logic-delete-field", String.class).isBound()) {
                 dbConfig.setLogicDeleteField("deleted");
+            }
+            if (!binder.bind("mybatis-plus.global-config.db-config.update-strategy", FieldStrategy.class).isBound()) {
+                dbConfig.setUpdateStrategy(FieldStrategy.ALWAYS);
             }
         };
     }

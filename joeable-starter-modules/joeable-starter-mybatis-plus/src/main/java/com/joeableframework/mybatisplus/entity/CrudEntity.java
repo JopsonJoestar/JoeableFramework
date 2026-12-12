@@ -33,7 +33,7 @@ public abstract class CrudEntity extends BaseEntity {
     private LocalDateTime updateTime;
 
     @Schema(description = "乐观锁版本号", example = "0")
-    @TableField(value = "version", fill = FieldFill.INSERT)
+    @TableField(value = "version", fill = FieldFill.INSERT, updateStrategy = FieldStrategy.NOT_NULL)
     @Version
     private Long version;
 

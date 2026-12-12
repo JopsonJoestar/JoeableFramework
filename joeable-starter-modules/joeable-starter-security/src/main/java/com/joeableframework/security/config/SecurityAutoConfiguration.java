@@ -4,7 +4,7 @@ import com.joeableframework.core.security.LoginUserIdProvider;
 import com.joeableframework.security.authorization.MethodAuthorizationManager;
 import com.joeableframework.security.handler.SecurityErrorHandler;
 import com.joeableframework.security.handler.SecurityExceptionHandler;
-import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -25,7 +25,7 @@ public class SecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(LoginUserIdProvider.class)
     LoginUserIdProvider joeableLoginUserIdProvider() {
-        return () -> SecurityUtil.getLoginUser().map(LoginUser::getSysUserId);
+        return () -> SecurityUtil.getLoginUser().map(LoginUserDetails::getSysUserId);
     }
 
     @Bean

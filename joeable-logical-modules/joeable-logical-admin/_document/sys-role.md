@@ -11,7 +11,7 @@
 ## 逐级授权
 
 - 上下级关系确定逐级分配的对象。普通角色使用 `sys_role_auth` 中明确分配给自己的有效资源，只能将本角色已有的有效资源分配给直接下级。 [角色授权规则](sys-role-auth.md)
-- `LoginUser` 使用 `sysRoleCode` 表示当前角色编码，`sysRoleName` 用于显示，权限集合使用当前角色有效资源的权限码。数据范围由当前权限身份决定。 [Joeable 鉴权](../../../joeable-starter-modules/_document/security.md) · [权限身份规则](sys-rights.md)
+- `LoginUserDetails` 使用 `sysRoleCode` 表示当前角色编码，`sysRoleName` 用于显示，权限集合使用当前角色有效资源的权限码。数据范围由当前权限身份决定。 [Joeable 鉴权](../../../joeable-starter-modules/_document/security.md) · [权限身份规则](sys-rights.md)
 
 ## 验收用例
 

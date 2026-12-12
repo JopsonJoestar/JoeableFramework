@@ -11,7 +11,7 @@ import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserRow;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.facade.ISysUserFacade;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
-import com.joeableframework.admin.modules.rights.support.SysUserAccountLock;
+import com.joeableframework.admin.modules.system.session.LoginSessionStore;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
@@ -29,12 +29,11 @@ import java.nio.charset.StandardCharsets;
 public class SysUserFacade implements ISysUserFacade {
 
     private static final String INVALID_PWD_MESSAGE = "密码至少 15 个字符且 UTF-8 编码最多 72 字节";
-    private static final String INVALID_VERSION_MESSAGE = "记录版本无效，请检查数据";
 
     private final ISysUserService sysUserService;
     private final SysUserConvert sysUserConvert;
-    private final SysUserAccountLock accountLock;
     private final PasswordEncoder passwordEncoder;
+    private final LoginSessionStore loginSessionStore;
 
     @Override
     public PageResult<SysUserRow> doPageGrid(SysUserPageQuery query) {
@@ -59,7 +58,6 @@ public class SysUserFacade implements ISysUserFacade {
         SysUser user = sysUserConvert.toEntity(param);
         String pwdHash = passwordEncoder.encode(rawPwd);
 
-        accountLock.acquire();
         if (sysUserService.existsCode(user.getSysUserCode())) {
             return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "登录账号已存在");
         }
@@ -78,11 +76,8 @@ public class SysUserFacade implements ISysUserFacade {
         if (user == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        if (user.getVersion() == null) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), INVALID_VERSION_MESSAGE);
-        }
         sysUserConvert.toEntity(param, user);
-        if (!sysUserService.updateEntityById(user)) {
+        if (!sysUserService.updateById(user)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
         }
         return R.ok(user.getSysUserId());
@@ -95,12 +90,12 @@ public class SysUserFacade implements ISysUserFacade {
         if (user == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        if (user.getVersion() == null) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), INVALID_VERSION_MESSAGE);
-        }
         Boolean enabled = param.getEnabled();
         if (!sysUserService.updateEnabledById(user, enabled)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
+        }
+        if (Boolean.FALSE.equals(enabled)) {
+            loginSessionStore.revokeAllByUserId(user.getSysUserId());
         }
         return R.ok(enabled);
     }
@@ -116,9 +111,6 @@ public class SysUserFacade implements ISysUserFacade {
         if (!isValidPwd(rawPwd)) {
             return R.fail(ResultCode.INVALID_ARGUMENT.getCode(), INVALID_PWD_MESSAGE);
         }
-        if (user.getVersion() == null) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), INVALID_VERSION_MESSAGE);
-        }
         String pwdHash = passwordEncoder.encode(rawPwd);
         if (!sysUserService.updatePwdHashById(user, pwdHash)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
@@ -129,7 +121,6 @@ public class SysUserFacade implements ISysUserFacade {
     @Override
     @Transactional
     public R<Void> doDeleteById(String sysUserId) {
-        accountLock.acquire();
         if (!sysUserService.deleteById(sysUserId)) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }

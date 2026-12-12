@@ -6,7 +6,7 @@ import com.joeableframework.security.annotation.HasPermission;
 import com.joeableframework.security.annotation.HasRole;
 import com.joeableframework.security.annotation.IsAuthenticated;
 import com.joeableframework.security.constant.SecurityConstant;
-import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.principal.LoginUserDetails;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Value;
 import org.aopalliance.intercept.MethodInvocation;
@@ -49,8 +49,9 @@ public final class MethodAuthorizationManager implements AuthorizationManager<Me
     @Override
     public AuthorizationDecision authorize(Supplier<? extends Authentication> authentication, MethodInvocation invocation) {
         Authentication current = authentication.get();
-        if (!TRUST_RESOLVER.isAuthenticated(current) || !(current.getPrincipal() instanceof LoginUser)) {
-            throw new InsufficientAuthenticationException("An authenticated LoginUser is required");
+        if (!TRUST_RESOLVER.isAuthenticated(current)
+                || !(current.getPrincipal() instanceof LoginUserDetails user) || !user.isSessionPrincipal()) {
+            throw new InsufficientAuthenticationException("An authenticated LoginUserDetails is required");
         }
 
         Method method = invocation.getMethod();

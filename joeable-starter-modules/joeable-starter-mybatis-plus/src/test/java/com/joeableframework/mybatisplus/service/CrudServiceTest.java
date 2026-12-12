@@ -1,31 +1,39 @@
 package com.joeableframework.mybatisplus.service;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.exceptions.MybatisPlusException;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
+import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.inner.BlockAttackInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageQuery;
-import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.core.security.LoginUserIdProvider;
 import com.joeableframework.mybatisplus.entity.CrudEntity;
 import com.joeableframework.mybatisplus.mapper.CrudMapper;
+import lombok.Getter;
 import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.apache.ibatis.executor.BatchResult;
 import org.apache.ibatis.session.RowBounds;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -335,35 +343,70 @@ class CrudServiceTest {
     }
 
     @Test
-    void createsUpdateEntityWithMappedIdAndOldVersion() {
+    void writesOnlyExplicitFieldsWithMappedIdVersionAndAudit() {
+        var configuration = new MybatisConfiguration();
+        var globalConfig = GlobalConfigUtils.defaults();
+        globalConfig.getDbConfig().setUpdateStrategy(FieldStrategy.ALWAYS);
+        GlobalConfigUtils.setGlobalConfig(configuration, globalConfig);
+        configuration.addMapper(TestMapper.class);
+        var source = new TestEntity();
+        source.id = "stored-id";
+        source.setVersion(0L);
+        source.setUpdateId("previous-operator");
+        var crudService = new TestService(mapper);
+        ReflectionTestUtils.setField(crudService, "loginUserIdProvider",
+                (LoginUserIdProvider) () -> Optional.of("current-operator"));
+
+        when(mapper.update(isNull(), any())).thenAnswer(invocation -> {
+            LambdaUpdateWrapper<TestEntity> fields = invocation.getArgument(1);
+            String sql = mappedSql(configuration, "update", fields).replaceAll("\\s+", " ");
+            assertThat(sql).contains("SET item_name=?,version=version + 1,update_time=?,update_id=?")
+                    .contains("deleted=0", "id = ?", "version = ?");
+            assertThat(fields.getParamNameValuePairs().values()).contains("stored-id", 0L, null, "current-operator")
+                    .anyMatch(LocalDateTime.class::isInstance);
+            return 1;
+        });
+
+        assertThat(crudService.updateFieldsById(source, fields -> fields.set(TestEntity::getName, null))).isTrue();
+        assertThat(source.getVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void keepsOldVersionOnConflictAndOmitsUpdateIdWithoutSessionUser() {
         new MybatisConfiguration().addMapper(TestMapper.class);
         var source = new TestEntity();
         source.id = "stored-id";
         source.setVersion(4L);
         source.setUpdateId("previous-operator");
-        source.setDeleted(0);
+        when(mapper.update(isNull(), any())).thenAnswer(invocation -> {
+            LambdaUpdateWrapper<TestEntity> fields = invocation.getArgument(1);
+            assertThat(fields.getSqlSet()).doesNotContain("update_id");
+            return 0;
+        });
 
-        var update = new TestService(mapper).newUpdateEntity(source);
-
-        assertThat(update).isNotSameAs(source);
-        assertThat(update.id).isEqualTo("stored-id");
-        assertThat(update.getVersion()).isEqualTo(4L);
-        assertThat(update.getUpdateId()).isNull();
-        assertThat(update.getDeleted()).isNull();
-        verifyNoInteractions(mapper);
+        assertThat(new TestService(mapper).updateFieldsById(source, fields -> fields.set(TestEntity::getName, "")))
+                .isFalse();
+        assertThat(source.getVersion()).isEqualTo(4L);
     }
 
     @Test
-    void rejectsVersionedUpdateEntityWithoutOldVersion() {
+    void missingOldVersionUsesEqualityAndReturnsFalseOnNoMatch() {
+        var configuration = new MybatisConfiguration();
+        configuration.addMapper(TestMapper.class);
         var source = new TestEntity();
         source.id = "stored-id";
         var crudService = new TestService(mapper);
+        when(mapper.update(isNull(), any())).thenAnswer(invocation -> {
+            LambdaUpdateWrapper<TestEntity> fields = invocation.getArgument(1);
+            String sql = mappedSql(configuration, "update", fields).replaceAll("\\s+", " ");
+            assertThat(sql).contains("deleted=0", "id = ?", "version = ?");
+            assertThat(fields.getParamNameValuePairs().values()).contains("stored-id", null, "name");
+            return 0;
+        });
 
-        assertThatThrownBy(() -> crudService.newUpdateEntity(source))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        failure -> assertThat(failure.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode()))
-                .hasMessage("记录版本无效，请检查数据");
-        verifyNoInteractions(mapper);
+        assertThat(crudService.updateFieldsById(source, fields -> fields.set(TestEntity::getName, "name"))).isFalse();
+        assertThat(source.getVersion()).isNull();
+        verify(mapper).update(isNull(), any());
     }
 
     private static String mappedSql(MybatisConfiguration configuration, String method, Wrapper<TestEntity> condition) {
@@ -376,6 +419,10 @@ class CrudServiceTest {
     private static class TestEntity extends CrudEntity {
         @TableId("id")
         private String id;
+
+        @Getter
+        @TableField("item_name")
+        private String name;
     }
 
     private interface TestMapper extends CrudMapper<TestEntity> {

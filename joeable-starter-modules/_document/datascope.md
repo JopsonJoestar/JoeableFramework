@@ -46,7 +46,7 @@ class DemoDataScopeConfiguration {
 }
 ```
 
-为示例业务表添加 `sys_org_code`，或将 `orgColumn` 指向实际的组织编码列。`userColumn` 指定实际的用户列。Starter 从安全上下文取得已认证的 `LoginUser`，应用的 `DataScopeProvider` 根据该主体和 MyBatis 语句选择范围。已有接入迁移为 `DataScopeEnum resolve(String mappedStatementId, LoginUser loginUser)`。
+为示例业务表添加 `sys_org_code`，或将 `orgColumn` 指向实际的组织编码列。`userColumn` 指定实际的用户列。Starter 从安全上下文取得已认证的 `LoginUserDetails`，应用的 `DataScopeProvider` 根据该主体和 MyBatis 语句选择范围。已有接入迁移为 `DataScopeEnum resolve(String mappedStatementId, LoginUserDetails loginUser)`。
 
 | `DataScopeEnum` | 编码 | 主表过滤条件 |
 |---|---|---|
@@ -57,7 +57,7 @@ class DemoDataScopeConfiguration {
 
 `DataScopeEnum.fromValue(...)` 对空编码和未知编码返回 `Optional.empty()`，Provider 可返回 `null` 拒绝访问。缺少已认证的主体、Provider、范围类型，或者该范围所需的值缺失或非法时，受保护查询返回零行，分页总数为 `0`。
 
-`DataScopeProvider.resolveExtraOrgCodes(String mappedStatementId, LoginUser loginUser)` 默认读取 `LoginUser.getSysOrgCodes()`。应用可覆盖该方法，按语句收窄额外组织范围，例如返回空集合。对有效的基础范围，Starter 按登录主体的组织编码原值匹配。仅本部门使用 `=`，额外组织使用 `IN`。查询条件为 `原查询条件 AND（基础范围 OR 额外组织）`，列表和分页计数使用同一条件。
+`DataScopeProvider.resolveExtraOrgCodes(String mappedStatementId, LoginUserDetails loginUser)` 默认读取 `LoginUserDetails.getSysOrgCodes()`。应用可覆盖该方法，按语句收窄额外组织范围，例如返回空集合。对有效的基础范围，Starter 按登录主体的组织编码原值匹配。仅本部门使用 `=`，额外组织使用 `IN`。查询条件为 `原查询条件 AND（基础范围 OR 额外组织）`，列表和分页计数使用同一条件。
 
 本人、仅部门和额外组织的等值匹配接受 1–64 位 ASCII 字母、数字、下划线或连字符。部门及下级的前缀由 1–16 个三位数字段组成，每段为 `001` 至 `999`。业务表记录所属组织的完整编码，归属原路径的历史数据也参与前缀匹配。 [Admin 组织编码规则](../../joeable-logical-modules/joeable-logical-admin/_document/sys-org.md)
 

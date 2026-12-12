@@ -65,6 +65,8 @@ docker compose -p $joeableAdminVerifyProject up -d --build --wait website mysql 
 
 Website 就绪后，先通过分页接口确认连库，再用实际接口执行本次业务用例并核对响应和持久化结果。
 
+登录验收需要测试用户和有效的组织、角色及权限身份。通过登录接口获取令牌或确认权限身份，再调用登出与账号停用并核对 Redis 会话。 [系统登录接口](../../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md#http-接口)
+
 ```powershell
 Invoke-RestMethod 'http://127.0.0.1:18081/rights/sys-user/page?page=1&pageSize=1'
 ```

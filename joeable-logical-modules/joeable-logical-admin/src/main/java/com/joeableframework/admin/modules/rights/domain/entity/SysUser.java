@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -21,7 +22,7 @@ public class SysUser extends CrudEntity {
     @Schema(description = "用户 ID")
     private String sysUserId;
 
-    @TableField(value = "sys_user_code")
+    @TableField(value = "sys_user_code", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "登录账号")
     private String sysUserCode;
 
@@ -30,7 +31,7 @@ public class SysUser extends CrudEntity {
     private String sysUserName;
 
     @JsonIgnore
-    @TableField(value = "sys_user_pwd", select = false)
+    @TableField(value = "sys_user_pwd", select = false, updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "登录密码散列", hidden = true)
     private String sysUserPwd;
 

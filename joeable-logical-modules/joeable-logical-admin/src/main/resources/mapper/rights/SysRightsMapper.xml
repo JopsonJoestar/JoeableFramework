@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.admin.modules.rights.mapper.SysRightsMapper">
+    <resultMap id="sysRightsDetail" type="com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail">
+        <id column="sys_rights_id" property="sysRightsId"/>
+        <result column="sys_user_id" property="sysUserId"/>
+        <result column="sys_user_code" property="sysUserCode"/>
+        <result column="sys_user_name" property="sysUserName"/>
+        <result column="sys_role_id" property="sysRoleId"/>
+        <result column="sys_role_code" property="sysRoleCode"/>
+        <result column="sys_role_name" property="sysRoleName"/>
+        <result column="sys_org_id" property="sysOrgId"/>
+        <result column="sys_org_code" property="sysOrgCode"/>
+        <result column="sys_org_name" property="sysOrgName"/>
+    </resultMap>
+
+    <select id="listBySysUserId" resultMap="sysRightsDetail">
+        SELECT r.sys_rights_id,
+               r.sys_user_id, u.sys_user_code, u.sys_user_name,
+               r.sys_role_id, sr.sys_role_code, sr.sys_role_name,
+               r.sys_org_id, o.sys_org_code, o.sys_org_name
+          FROM sys_rights r
+          JOIN sys_user u ON u.sys_user_id = r.sys_user_id
+          JOIN sys_org o ON o.sys_org_id = r.sys_org_id AND o.enabled = 1 AND o.deleted = 0
+          JOIN sys_role sr ON sr.sys_role_id = r.sys_role_id AND sr.enabled = 1 AND sr.deleted = 0
+         WHERE r.sys_user_id = #{sysUserId} AND r.enabled = 1 AND r.deleted = 0
+         ORDER BY o.sort_no, sr.sort_no, r.sys_rights_id
+    </select>
+</mapper>

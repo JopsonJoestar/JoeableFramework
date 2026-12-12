@@ -1,31 +1,29 @@
 # ECWMS 前端工作区
 
-以下路径均相对于前端工作区根目录。
+以下路径相对于本目录。先按使用范围选择目录，再按[前端编码规范](../../.agents/skills/joeable-coding-guide/references/frontend.md)实现。环境和命令见[工作区 README](README.md)。
 
-## 框架和工程基础
+## ECWMS 专用功能
 
-未经用户对具体变更的明确授权，禁止新增、修改、删除或移动以下目录及其中的文件和子目录。
-
-- `packages/@core/` 提供核心 SDK 和基础 UI。
-- `packages/effects/` 下的 `access/`、`common-ui/`、`layouts/`、`plugins/` 和 `request/` 提供权限、通用界面、布局、插件集成和请求机制。
-- `packages/` 下的 `locales/`、`preferences/` 和 `stores/` 提供框架国际化、偏好设置和全局状态。
-- `internal/` 和 `scripts/` 存放工程配置、构建和命令工具。
+页面、路由、接口、状态和配置覆盖放在 `apps/ecwms/`。业务翻译放在 `apps/ecwms/src/locales/langs/`，偏好通过 `apps/ecwms/src/preferences.ts` 覆盖。
 
 ## 跨应用共享
 
-有明确的跨应用复用需求时，允许按现有包职责扩展以下目录。
+有明确的跨应用复用需求时，按现有职责扩展下列目录。通过包的公开入口导出，保持已有接口和框架默认行为。
 
-| 目录 | 共享内容 |
+| 共享内容 | 目录 |
 | --- | --- |
-| `packages/utils/` | 工具函数 |
-| `packages/types/` | 类型定义 |
-| `packages/constants/` | 常量 |
-| `packages/icons/` | 图标 |
-| `packages/styles/` | 样式 |
-| `packages/effects/hooks/` | Vue 组合式函数 |
+| 工具函数、类型、常量 | `packages/utils/`、`packages/types/`、`packages/constants/` |
+| 图标、样式 | `packages/icons/`、`packages/styles/` |
+| Vue 组合式函数 | `packages/effects/hooks/` |
+| 独立业务包 | 按 [pnpm-workspace.yaml](pnpm-workspace.yaml) 的 `packages/business/*` 约定组织 |
 
-通过各包的公开入口导出共享内容，保持已有接口和框架默认行为。独立的跨应用业务包沿用 `pnpm-workspace.yaml` 的 `packages/business/*` 约定。
+## 框架和工程保护范围
 
-## ECWMS 应用开发
+未经用户对具体变更的明确授权，禁止新增、修改、删除或移动以下目录及其全部内容。
 
-将 ECWMS 专用的页面、路由、接口、状态、业务翻译和配置覆盖放在 `apps/ecwms/` 内。业务翻译使用应用内的 `src/locales/langs/`，偏好设置使用 `src/preferences.ts` 的覆盖入口。
+- `packages/@core/`
+- `packages/effects/` 下的 `access/`、`common-ui/`、`layouts/`、`plugins/`、`request/`
+- `packages/` 下的 `locales/`、`preferences/`、`stores/`
+- `internal/`、`scripts/`
+
+若应用层无法满足需求，说明需要调整的受保护目录及对其他使用方的影响。开发业务页面的授权不包含修改框架。

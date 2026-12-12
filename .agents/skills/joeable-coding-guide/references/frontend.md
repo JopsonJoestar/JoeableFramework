@@ -1,103 +1,49 @@
-# 前端编码规范
+# ECWMS 前端
 
-适用于页面、组件、样式和前端构建。
+## 强制
 
-## 【强制】
+### 页面与接口
 
-### 优先使用 Vben 组件
+- 先按[前端工作区边界](../../../../joeable-frontend-modules/joeable-admin-monorepo/AGENTS.md)确定落点。应用内业务目录与[后端接口](backend.md#接口和命名)的模块、对象两段对应，统一使用小写短横线命名。
+- 以 `apps/ecwms/src/` 为根，在 `views/<模块>/<对象>/` 组织页面和交互组件。对应的 `api/<模块>/<对象>/index.ts` 集中定义接口基础路径，业务请求复用 `requestClient`。`model.ts` 定义查询、写入和响应类型。分页复用 `@vben/types` 的 `PageQuery`、`PageResult`，按请求客户端实际解包结果声明返回类型。
+- 联动时核对 Controller、DTO、响应处理和权限配置。逐项对照 HTTP 方法、路径、参数位置、字段名与类型、缺省值、业务码和权限码。已有模板接口仅作参考，发现差异时明确受影响的调用方。
 
-新增或修改以下场景时，必须优先使用对应的 Vben 组件及项目已有的适配入口。
+### 组件和交互
 
-| 场景 | 组件或方法 | 引入路径 |
+优先使用 Vben 组件和应用适配入口。通过配置、插槽和应用层组合满足业务差异。
+
+| 场景 | 组件或类型 | 引入入口 |
 | --- | --- | --- |
-| 常规业务页面 | `Page` | `@vben/common-ui` |
-| 模态框 | `useVbenModal` | `@vben/common-ui` |
-| 抽屉 | `useVbenDrawer` | `@vben/common-ui` |
-| 表单 | `useVbenForm` | `#/adapter/form` |
-| 数据表格 | `useVbenVxeGrid` | `#/adapter/vxe-table` |
-| 只读详情和描述列表 | `VbenDescriptions` | `@vben/common-ui` |
-| 表格操作列 | `VbenTableAction` | `@vben/common-ui` |
-| 图片裁剪 | `VCropper` | `@vben/common-ui` |
+| 常规页面内容区顶层 | `Page` | `@vben/common-ui` |
+| 模态框、抽屉 | `useVbenModal`、`useVbenDrawer` | `@vben/common-ui` |
+| 表单 | `useVbenForm`、`VbenFormSchema`、`VbenFormProps` | `#/adapter/form` |
+| 表格 | `useVbenVxeGrid`、`VxeTableGridOptions` | `#/adapter/vxe-table` |
+| 详情、表格操作、独立裁剪 | `VbenDescriptions`、`VbenTableAction`、`VCropper` | `@vben/common-ui` |
 
-常规页面以 `Page` 作为内容区顶层容器，复杂布局在其基础上组合。业务差异优先通过组件配置、插槽和应用层组合实现。确有能力缺口时，在应用层补充，涉及受保护目录的调整遵循前端 `AGENTS.md`。
+组件注册、默认设置和渲染器由应用启动流程及适配层维护，页面只声明自己的表单和表格配置。表单内单图上传裁剪复用已注册的 `Upload`，按需设置 `crop`、`aspectRatio`。
 
-#### 业务页面引入
+### 路由和权限
 
-在 `apps/ecwms/` 内按页面所需选择以下入口。
+- 应用在 `preferences.ts` 将 `app.accessMode` 默认设为 `mixed`。`coreRoutes` 承载根布局、登录等基础页面。本地入口用应用权限路由，后台授权的业务页面由菜单下发。同层同名路由合并时以后端字段为准。
+- `WEBSITE` 页面菜单配置路由名、路径和组件。普通页面的 `component` 相对 `src/views/` 填写，以 `/` 开头并省略 `.vue`。布局组件使用应用注册的布局键。
+- 以[资源权限](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-res.md#类型与授权)的 `sys_res.permission` 为准，权限码大小写与后端一致。菜单和按钮分别授权。
+- 前端从权限码接口加载当前权限身份的权限码数组，结合菜单和接口结果控制显示。后端负责接口鉴权及数据范围。
+- 多个页面需要共用同一权限判断时，才在应用适配层统一封装。
 
-```ts
-import {
-  Page,
-  useVbenDrawer,
-  useVbenModal,
-  VbenDescriptions,
-  VbenTableAction,
-  VCropper,
-} from '@vben/common-ui';
-
-import { useVbenForm } from '#/adapter/form';
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
-```
-
-- **表单和表格走应用适配层。** `VbenFormSchema`、`VbenFormProps` 等表单类型也从 `#/adapter/form` 引入，`VxeTableGridOptions` 等表格类型从 `#/adapter/vxe-table` 引入。组件注册和表单配置由启动流程完成，表格默认配置和渲染器由表格适配器统一设置，页面只声明自身的表单和表格配置。
-- **表格操作列接入权限判断。** ECWMS 当前从 `@vben/common-ui` 引入 `VbenTableAction`。配置操作项的 `auth` 时，须通过 `hasPermission` 接入应用的权限码判断。官方 Playground 在自己的表格适配器中统一注入了这个回调，因此它的页面从 `#/adapter/vxe-table` 引入 `VbenTableAction`。ECWMS 多个页面需要共用同一权限规则时，再在应用适配层统一封装。
-- **裁剪按使用场景接入。** 独立裁剪界面使用 `VCropper`。表单中的单图上传裁剪使用 ECWMS 已注册的 `Upload`，按需启用 `crop` 和设置 `aspectRatio`。
-
-### 前端权限使用
-
-#### 路由与业务菜单
-
-- **默认采用 `mixed`。** 接入时在应用 `preferences.ts` 中设置 `app.accessMode` 为 `mixed`。本地权限路由和后端菜单并行生成，同层同名路由合并时以后台字段为准。
-- `coreRoutes` 用于根布局、登录等框架基础页面。由后台授权的业务页通过后台菜单下发，前端维护的入口通过应用本地权限路由注册。
-- `WEBSITE` 页面菜单填写路由名、路由路径和组件路径。普通页面的 `component` 使用 `src/views/` 下的相对路径，以 `/` 开头并省略 `.vue`。例如 `/dashboard/analytics/index` 对应 `src/views/dashboard/analytics/index.vue`。布局型组件使用应用注册的布局键。
-
-#### 权限码与操作显示
-
-以后台 `sys_res.permission` 为准，前端判断与接口鉴权使用相同权限码，包括大小写。菜单和按钮分别授权，前端从权限码接口加载当前权限身份的权限码数组。
-
-| 入口 | 使用规则 |
+| 使用位置 | 判断方式 |
 | --- | --- |
-| 固定模板按钮 | 使用 `v-access:code="permissionCode"`，传入有效的权限码字符串或数组，挂载时判断显示。 |
-| 动态按钮或组合判断 | 使用 `useAccess().hasAccessByCodes`，用于 `v-if`、计算属性或操作配置。多个权限码任一命中即通过。 |
-| 表格操作列 | 使用 ECWMS 的 `VbenTableAction`，通过 `auth` 声明权限码，并传入 `hasPermission` 回调。单个码转为数组后交给 `hasAccessByCodes` 判断。 |
+| 固定模板按钮 | `v-access:code="permissionCode"`，传入权限码字符串或数组，挂载时判断。 |
+| 动态显示或组合条件 | `useAccess().hasAccessByCodes` 接收数组，任一权限码命中即通过。 |
+| 表格操作项 | 配置 `auth` 时同时给 `VbenTableAction` 传入 `hasPermission`，将单个码转为数组后交给 `hasAccessByCodes`。 |
 
-#### 接口权限与数据范围
+## 推荐
 
-后端根据当前登录的权限身份校验接口权限并判定数据范围。前端根据返回的菜单、权限码和接口结果控制入口和操作显示。
+- 同一业务动作在工具栏和行操作中使用一致的中文名称。记录操作用「新增、修改、查看、删除」，检索用「查询、搜索、重置、刷新、重试」，表单用「保存、提交、确认、取消、关闭、返回」。
+- 审批和状态操作用「审核、撤审、停用、启用」，文件操作用「导入、导出、下载、打印」。解除关联用「移除」，保留历史并使记录失效用「作废」，收回已发出的请求用「撤回」。服务运行控制用「启动、停止、重启」。
 
-### 按业务模块和对象组织代码
+## 示例
 
-业务模块取后端 `modules` 下划分的模块名。前端业务目录与后端接口的模块、对象两段保持一致，统一使用小写短横线命名。例如 `/rights/sys-user` 对应模块 `rights` 和对象 `sys-user`。
-
-```text
-src/
-├── views/rights/sys-user/
-│   └── index.vue
-└── api/rights/sys-user/
-    ├── index.ts
-    └── model.ts
-```
-
-- `views/<业务模块>/<业务对象>/` 存放页面和交互组件。页面通过对应 API 模块调用业务接口。
-- `api/<业务模块>/<业务对象>/index.ts` 在模块内部定义接口基础路径，例如 `/rights/sys-user`，并通过统一的 `requestClient` 实现和导出请求函数。
-- `api/<业务模块>/<业务对象>/model.ts` 定义该对象的查询参数、写入参数和响应数据类型。分页类型复用 `@vben/types` 中的 `PageQuery` 和 `PageResult`，响应类型对应解包后的数据。
-
-## 【推荐】
-
-### 统一常用按钮命名
-
-本条适用于本项目基于 Vben 的中文前端。按按钮实际执行的业务动作命名。同一动作在不同页面的工具栏和行操作中优先使用相同名称。
-
-| 场景 | 推荐按钮名称 | 使用口径 |
-| --- | --- | --- |
-| 记录操作 | **新增、修改、查看、删除** | 编辑已有记录用「修改」，打开只读详情用「查看」。 |
-| 列表与检索 | **查询、搜索、重置、刷新、重试** | 应用筛选条件取数用「查询」，关键词检索用「搜索」。恢复默认条件用「重置」，按当前条件重新加载用「刷新」，再次执行失败的操作用「重试」。 |
-| 表单与对话框 | **保存、提交、确认、取消、关闭、返回** | 持久化编辑结果用「保存」，送入下一业务环节用「提交」。通用确认用「确认」，需要说明后果时写出动作，如「确认删除」。放弃当前操作用「取消」，退出弹窗或面板用「关闭」，回到上一层用「返回」。 |
-| 文件操作 | **导入、导出、下载** | 从文件读取业务数据用「导入」，根据业务数据生成文件用「导出」，获取已有文件或模板用「下载」。 |
-| 业务状态 | **审核、撤审、停用、启用** | 撤销已完成的审核用「撤审」，切换业务可用状态用「启用」「停用」。服务运行控制沿用「启动」「停止」「重启」。 |
-
-「移除」用于解除关联，「作废」用于使记录失效并保留历史，「撤回」用于业务允许收回已发出或已发布内容的场景。需要交代对象、范围或结果时，可写「批量审核」「下载模板」「确认出库」。
-
-**正例**　筛选区使用「查询」「重置」，列表加载失败后提供「重试」。
-
-**反例**　两个按钮都打开记录的只读详情，一处写「查看」，另一处写「详情」。
+- **目录**　`/rights/sys-user` 对应 `views/rights/sys-user/index.vue`、`api/rights/sys-user/index.ts` 和 `api/rights/sys-user/model.ts`。
+- **菜单**　`/dashboard/analytics/index` 指向 `src/views/dashboard/analytics/index.vue`。
+- **权限**　若只传 `auth`，表格操作仍可能显示。接入 `hasPermission` 后，用有权限和无权限的身份分别验证。
+- **交互**　两个入口都打开同一个只读详情页时，均可用「查看」。需要区分影响范围时可用「批量审核」。

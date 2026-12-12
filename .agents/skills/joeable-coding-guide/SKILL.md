@@ -1,14 +1,28 @@
 ---
 name: joeable-coding-guide
-description: 维护 JoeableFramework 的项目级编码规范。用于编写或审查后端 Java、前端和数据库变更，以及 Java 工具选型与测试。
+description: 在 JoeableFramework 中设计、编写、修改或审查 Java、SQL、数据库映射、ECWMS 前端和测试时使用。根据改动选择项目约定、框架入口和验证方式。
 ---
 
-- 涉及 Java 后端代码、Controller、Facade 和 Service 方法命名、界面编辑保存、HTTP 接口路径与映射、业务流程控制与事务回滚、前后端接口模型命名或 MapStruct 实体字段转换时，查阅[后端编码规范](references/backend.md)。
-- 涉及页面、组件、样式或前端构建时，查阅[前端编码规范](references/frontend.md)。
-- 涉及表结构、SQL、数据访问、持久化映射、主键策略、新增填充、更新字段策略、乐观锁或批量更新时，查阅[数据库编码规范](references/database.md)。
-- 涉及 Java 工具调用、Hutool Core 选型、工具库及传递依赖、摘要、ID、JSON 或新增工具方法时，先查阅[Java 工具类使用规范](references/tools.md)，确认工具选型与依赖来源。
-- 涉及编写、审查或运行 Java 测试时，查阅[Java 测试规范](references/test.md)。
+# Joeable 编码规范
 
-修改持久化实体时，同时查阅后端和数据库规范。
+按任务选择下表中的规范。一次改动涉及多个环节时组合阅读，范围变化时补读相关部分。
 
-维护本 Skill 时，把适用规则、操作要点和示例写入正文或 `references/`，使用 Skill 内的相对链接。
+| 要做的事 | 查阅 |
+| --- | --- |
+| 所有 Java 后端设计、开发和审查，包括接口、业务流程、对象模型、线程池、日志、常量和配置 | [后端](references/backend.md) |
+| 设计表、查写数据、选择持久化基类或处理事务和并发 | [数据库](references/database.md) |
+| 提取方法、调用工具、选择依赖、处理文本、计时或摘要 | [Java 工具](references/tools.md) |
+| 修改页面、组件、样式、路由、前端接口或构建 | [前端](references/frontend.md) |
+| 设计、编写、运行或审查测试，选择交付验证范围 | [验证](references/test.md) |
+
+## 组合阅读
+
+- Java 后端任务先读后端规范。涉及持久化时同时读数据库规范，结合[后端分层](references/backend.md#业务分层)和[持久化约定](references/database.md#表级继承与映射)确定表的归属和已有入口。
+- 涉及工具调用、方法提取或依赖选择时，同时读[Java 工具规范](references/tools.md)。
+- 前后端联动时，同时查阅[后端接口](references/backend.md#接口和命名)和[前端接口](references/frontend.md#页面与接口)，核对实际请求和响应。
+
+## 维护规则
+
+同一约定只在所属规范定义，其他位置用相对链接引用。维护时逐条对照原文，核对约束等级、适用条件和例外。强制章节中带有「优先」的条款仍属强制。未经用户明确确认，不得升级、降级或扩大适用范围。按[规则和文档验收](references/test.md#规则和文档)检查。
+
+各规范的「强制」约束适用范围内的实现，「推荐」给出可按场景调整的默认选择，「示例」只演示对应决策。

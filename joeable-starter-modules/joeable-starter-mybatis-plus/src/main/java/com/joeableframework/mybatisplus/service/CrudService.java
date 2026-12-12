@@ -3,25 +3,33 @@ package com.joeableframework.mybatisplus.service;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Assert;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.toolkit.SqlHelper;
 import com.joeableframework.core.domain.page.PageQuery;
 import com.joeableframework.core.domain.page.PageResult;
-import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.core.security.LoginUserIdProvider;
 import com.joeableframework.mybatisplus.entity.CrudEntity;
 import com.joeableframework.mybatisplus.mapper.CrudMapper;
 import org.apache.ibatis.executor.BatchResult;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
         extends BaseService<M, T> implements ICrudService<T> {
+
+    @Autowired(required = false)
+    private LoginUserIdProvider loginUserIdProvider;
 
     @Override
     public Optional<T> getOptById(Serializable id) {
@@ -185,16 +193,32 @@ public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
         return super.remove(condition);
     }
 
-    protected T newUpdateEntity(T source) {
-        Long version = Assert.notNull(source.getVersion(),
-                () -> new BusinessException(ResultCode.RESOURCE_CONFLICT.getCode(), "记录版本无效，请检查数据"));
+    protected boolean updateFieldsById(T source, Consumer<LambdaUpdateWrapper<T>> writeFields) {
+        Long oldVersion = source.getVersion();
         TableInfo tableInfo = SqlHelper.table(source.getClass());
         Assert.isTrue(tableInfo.havePK(), "实体缺少主键映射");
+        Object id = Assert.notNull(tableInfo.getPropertyValue(source, tableInfo.getKeyProperty()), "实体主键不能为空");
 
-        String keyProperty = tableInfo.getKeyProperty();
-        T update = tableInfo.newInstance();
-        tableInfo.setPropertyValue(update, keyProperty, tableInfo.getPropertyValue(source, keyProperty));
-        update.setVersion(version);
-        return update;
+        @SuppressWarnings("unchecked")
+        Class<T> entityType = (Class<T>) tableInfo.getEntityType();
+        UpdateWrapper<T> update = Wrappers.<T>update().setEntityClass(entityType);
+        LambdaUpdateWrapper<T> fields = update.lambda();
+        writeFields.accept(fields);
+        Assert.isTrue(fields.getEntity() == null && fields.getSqlSegment().isEmpty(), "局部更新只允许设置待写字段");
+        Assert.notBlank(fields.getSqlSet(), "局部更新至少指定一个待写字段");
+
+        update.eq(tableInfo.getKeyColumn(), id);
+        fields.eq(CrudEntity::getVersion, oldVersion)
+                .setIncrBy(CrudEntity::getVersion, 1)
+                .set(CrudEntity::getUpdateTime, LocalDateTime.now());
+        if (loginUserIdProvider != null) {
+            loginUserIdProvider.getLoginUserId().ifPresent(userId -> fields.set(CrudEntity::getUpdateId, userId));
+        }
+
+        boolean updated = update(fields);
+        if (updated) {
+            source.setVersion(oldVersion + 1);
+        }
+        return updated;
     }
 }

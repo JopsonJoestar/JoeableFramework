@@ -85,10 +85,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.logging.ISysLogRecordService;
 import com.joeableframework.core.logging.SysLogRecord;
 import com.joeableframework.mybatisplus.entity.CrudEntity;
-import com.joeableframework.mybatisplus.mapper.BaseMapper;
+import com.joeableframework.mybatisplus.mapper.CrudMapper;
+import com.joeableframework.mybatisplus.service.CrudService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.apache.ibatis.annotations.Mapper;
 import org.springframework.stereotype.Service;
@@ -163,14 +163,11 @@ class SysLogEntity extends CrudEntity {
 }
 
 @Mapper
-interface SysLogMapper extends BaseMapper<SysLogEntity> {
+interface SysLogMapper extends CrudMapper<SysLogEntity> {
 }
 
 @Service
-@RequiredArgsConstructor
-class SysLogRecordService implements ISysLogRecordService {
-    private final SysLogMapper mapper;
-
+class SysLogRecordService extends CrudService<SysLogMapper, SysLogEntity> implements ISysLogRecordService {
     @Override
     public void save(SysLogRecord record) {
         SysLogEntity entity = new SysLogEntity();
@@ -189,7 +186,7 @@ class SysLogRecordService implements ISysLogRecordService {
         entity.setHttpStatusCode(record.getHttpStatusCode());
         entity.setExceptionType(record.getExceptionType());
         entity.setTraceId(record.getTraceId());
-        if (mapper.insert(entity) != 1) {
+        if (getBaseMapper().insert(entity) != 1) {
             throw new IllegalStateException("操作日志写入失败");
         }
     }
@@ -203,7 +200,7 @@ class SysLogRecordService implements ISysLogRecordService {
                 .eq(moduleName != null, SysLogEntity::getModuleName, moduleName)
                 .eq(success != null, SysLogEntity::getSuccess, success)
                 .orderByDesc(SysLogEntity::getOperationTime, SysLogEntity::getSysLogId);
-        return mapper.selectPage(page, query);
+        return getBaseMapper().selectPage(page, query);
     }
 }
 ```

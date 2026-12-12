@@ -10,8 +10,12 @@ import com.joeableframework.admin.modules.rights.mapper.SysUserMapper;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.mybatisplus.service.CrudService;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
 
 @Service
 public class SysUserService extends CrudService<SysUserMapper, SysUser> implements ISysUserService {
@@ -32,34 +36,41 @@ public class SysUserService extends CrudService<SysUserMapper, SysUser> implemen
 
     @Override
     public boolean existsCode(String sysUserCode) {
-        // A locking read sees the committed account state even inside an existing transaction.
-        return getOneOpt(Wrappers.<SysUser>lambdaQuery()
-                .select(SysUser::getSysUserId)
-                .eq(SysUser::getSysUserCode, sysUserCode)
-                .last("LIMIT 1 FOR UPDATE")).isPresent();
+        return exists(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getSysUserCode, sysUserCode));
     }
 
     @Override
-    public boolean updateEntityById(SysUser user) {
-        return update(newUpdateEntity(user), Wrappers.<SysUser>lambdaUpdate()
-                .eq(SysUser::getSysUserId, user.getSysUserId())
-                .set(SysUser::getSysUserName, user.getSysUserName())
-                .set(SysUser::getSysUserMobile, user.getSysUserMobile())
-                .set(SysUser::getSysUserEmail, user.getSysUserEmail())
-                .set(SysUser::getRemark, user.getRemark()));
+    public Optional<SysUser> getBySysUserCode(String sysUserCode) {
+        return getOneOpt(Wrappers.<SysUser>lambdaQuery()
+                .select(SysUser::getSysUserId, SysUser::getSysUserCode, SysUser::getSysUserName,
+                        SysUser::getSysUserPwd, SysUser::getEnabled, SysUser::getLoginFailCount,
+                        SysUser::getLoginFailStart, SysUser::getLoginLockedUntil, SysUser::getVersion)
+                .eq(SysUser::getSysUserCode, sysUserCode));
+    }
+
+    @Override
+    public boolean updateLoginFailuresById(SysUser user, int loginFailCount, @Nullable LocalDateTime loginFailStart,
+                                          @Nullable LocalDateTime loginLockedUntil) {
+        return updateFieldsById(user, fields -> fields
+                .set(SysUser::getLoginFailCount, loginFailCount)
+                .set(SysUser::getLoginFailStart, loginFailStart)
+                .set(SysUser::getLoginLockedUntil, loginLockedUntil));
+    }
+
+    @Override
+    public boolean updateLastLoginById(SysUser user, LocalDateTime lastLoginTime, String lastLoginIp) {
+        return updateFieldsById(user, fields -> fields
+                .set(SysUser::getLastLoginTime, lastLoginTime)
+                .set(SysUser::getLastLoginIp, lastLoginIp));
     }
 
     @Override
     public boolean updateEnabledById(SysUser user, Boolean enabled) {
-        SysUser update = newUpdateEntity(user);
-        update.setEnabled(enabled);
-        return updateById(update);
+        return updateFieldsById(user, fields -> fields.set(SysUser::getEnabled, enabled));
     }
 
     @Override
     public boolean updatePwdHashById(SysUser user, String pwdHash) {
-        SysUser update = newUpdateEntity(user);
-        update.setSysUserPwd(pwdHash);
-        return updateById(update);
+        return updateFieldsById(user, fields -> fields.set(SysUser::getSysUserPwd, pwdHash));
     }
 }

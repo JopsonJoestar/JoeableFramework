@@ -10,7 +10,7 @@
 ## 数据查询范围
 
 - `data_scope` 使用 `1` 表示仅本人，`2` 表示仅本部门，`3` 表示本部门及下级，`9` 表示全部数据。 [Joeable 数据权限](../../../joeable-starter-modules/_document/datascope.md)
-- 应用在认证时将当前权限身份配置的有效额外组织编码填入 `LoginUser.sysOrgCodes`。`DataScopeProvider.resolve` 提供基础范围，Starter 默认将登录主体的额外组织合并到查询及分页计数中。应用可按语句覆盖 `resolveExtraOrgCodes`，收窄特定查询的额外组织范围。
+- 应用在认证时将当前权限身份配置的有效额外组织编码填入 `LoginUserDetails.sysOrgCodes`。`DataScopeProvider.resolve` 提供基础范围，Starter 默认将登录主体的额外组织合并到查询及分页计数中。应用可按语句覆盖 `resolveExtraOrgCodes`，收窄特定查询的额外组织范围。
 - 记录命中基础范围或当前身份配置的任一有效额外组织，即可通过数据范围筛选。查询原有条件仍同时生效。基础范围为「仅本人」时，额外组织同样参与匹配。
 - 每个额外组织使用其有效 `sys_org_code` 等值匹配。需要查询该组织的下级时，为所需下级逐个配置明细。
 - 例如张三的基础范围为「仅本人」，额外组织配置为 `002`，则可查询张三本人的记录，以及 `sys_org_code = '002'` 的记录。

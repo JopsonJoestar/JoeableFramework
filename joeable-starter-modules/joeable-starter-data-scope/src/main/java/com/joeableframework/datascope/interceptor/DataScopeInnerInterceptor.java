@@ -10,7 +10,7 @@ import com.joeableframework.datascope.aop.DataScopeContext;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
 import com.joeableframework.datascope.authorization.DataScopeProvider;
 import com.joeableframework.mybatisplus.util.MyBatisUtil;
-import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import net.sf.jsqlparser.JSQLParserException;
 import net.sf.jsqlparser.expression.Expression;
@@ -92,7 +92,7 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
     }
 
     private boolean applyScope(PlainSelect select, Table mainTable, DataScope rule, String mappedStatementId) {
-        LoginUser loginUser = SecurityUtil.getLoginUser().orElse(null);
+        LoginUserDetails loginUser = SecurityUtil.getLoginUser().orElse(null);
         if (loginUser == null) {
             return false;
         }
@@ -202,7 +202,7 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
         return false;
     }
 
-    private static Expression scopeFilter(DataScope rule, Table table, DataScopeEnum scope, LoginUser loginUser) {
+    private static Expression scopeFilter(DataScope rule, Table table, DataScopeEnum scope, LoginUserDetails loginUser) {
         String sysUserId = loginUser.getSysUserId();
         String sysOrgCode = loginUser.getSysOrgCode();
         return switch (scope) {

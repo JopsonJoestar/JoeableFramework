@@ -48,14 +48,14 @@ CREATE TABLE catalog_item (
 
 `BaseEntity` 是空的抽象基类。`CrudEntity` 直接继承它，提供 `create_id`、`create_time`、`update_id`、`update_time`、`version` 和 `deleted` 六个列的映射。
 
-| 实体基类 | 业务 Mapper 继承 | 业务 Service 继承 |
-|---|---|---|
-| `BaseEntity` | `BaseMapper<T>` | `BaseService<M, T>` |
-| `CrudEntity` | `CrudMapper<T>` | `CrudService<M, T>` |
+| 实体基类 | 业务 Mapper 继承 | 业务 Service 接口 | Service 实现继承 |
+|---|---|---|---|
+| `BaseEntity` | 项目 `BaseMapper<T>` | 按业务声明方法 | `BaseService<M, T>` |
+| `CrudEntity` | `CrudMapper<T>` | 继承 `ICrudService<T>` | `CrudService<M, T>` |
 
 已有实体接入 Base 层时需要继承 `BaseEntity`，主键仍在具体实体上声明。只需要审计列的表可使用 Base 层，由应用声明字段和填充规则。两层都通过 MyBatis-Plus 的 `CrudRepository` 复用通用操作。把业务类放在应用扫描范围内，Mapper 包也可通过 `@MapperScan` 指定。
 
-业务 Service 接口可以继承 `ICrudService<T>`，由继承 `BaseService<M, T>` 的 `CrudService<M, T>` 提供通用实现。单条查询返回 `Optional<T>`，业务 Facade 负责转换公开响应。
+表级 Mapper 和 Service 按上表配套使用。联表查询定义在主表 Mapper 中，SQL 写入 Mapper XML，按需返回查询投影。单条查询返回 `Optional<T>`，业务 Facade 负责转换公开响应。
 
 | 方法 | 返回值与行为 |
 | --- | --- |
@@ -75,12 +75,12 @@ CREATE TABLE catalog_item (
 | `saveOrUpdateBatch(Collection<T> entities)`、`saveOrUpdateBatch(Collection<T> entities, int batchSize)` | 按主键逐条新增或更新，返回原生 `boolean` 结果。 |
 | `saveOrUpdateBatchResults(Collection<T> entities)` | 按主键逐条判断新增或更新，返回 `List<BatchResult>`，默认批次大小为 `1000`。 |
 | `saveOrUpdateBatchResults(Collection<T> entities, int batchSize)` | 按指定批次大小执行保存或更新并返回明细。 |
-| `updateById(T entity)` | 返回更新是否成功。使用实体字段和版本，更新零行返回 `false`。 |
-| `updateBatchById(Collection<T> entities)`、`updateBatchById(Collection<T> entities, int batchSize)` | 按主键批量更新，返回原生 `boolean` 结果。 |
-| `updateBatchResultsById(Collection<T> entities)` | 按主键批量更新并返回 `List<BatchResult>`，默认批次大小为 `1000`。 |
-| `updateBatchResultsById(Collection<T> entities, int batchSize)` | 按指定批次大小更新并返回明细。 |
-| `update(T entity, Wrapper<T> condition)` | 按条件更新，沿用实体字段策略、版本和审计填充。更新零行返回 `false`。 |
-| `update(Wrapper<T> condition)` | 使用 Wrapper 指定写入字段，所需审计字段由业务 Service 显式设置。更新零行返回 `false`。 |
+| `updateById(T entity)` | 按主键覆盖完整实体的可更新字段，使用实体版本。更新零行返回 `false`。 |
+| `updateBatchById(Collection<T> entities)`、`updateBatchById(Collection<T> entities, int batchSize)` | 按主键批量覆盖完整实体的可更新字段，返回原生 `boolean` 结果。 |
+| `updateBatchResultsById(Collection<T> entities)` | 批量覆盖完整实体并返回 `List<BatchResult>`，默认批次大小为 `1000`。 |
+| `updateBatchResultsById(Collection<T> entities, int batchSize)` | 按指定批次大小覆盖完整实体并返回明细。 |
+| `update(T entity, Wrapper<T> condition)` | 使用完整实体的可更新字段，Wrapper 指定匹配范围。沿用实体版本和审计填充，更新零行返回 `false`。 |
+| `update(Wrapper<T> condition)` | 按 Wrapper 显式指定的条件和列更新，更新零行返回 `false`。 |
 | `deleteById(Serializable id)` | 返回删除是否成功，按实体的逻辑删除配置执行。删除零行返回 `false`。 |
 | `deleteByIds(Collection<? extends Serializable> ids)` | 按 ID 批量删除，沿用逻辑删除和审计填充。空集合或删除零行返回 `false`，至少删除一行返回 `true`。 |
 | `delete(Wrapper<T> condition)` | 委托原生条件删除。`CrudEntity` 的逻辑删除 SQL 写入删除标志，至少删除一行返回 `true`。 |
@@ -105,6 +105,7 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.mybatisplus.entity.CrudEntity;
 import com.joeableframework.mybatisplus.mapper.CrudMapper;
 import com.joeableframework.mybatisplus.service.CrudService;
+import com.joeableframework.mybatisplus.service.ICrudService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -130,8 +131,17 @@ class CatalogItem extends CrudEntity {
 interface CatalogItemMapper extends CrudMapper<CatalogItem> {
 }
 
+interface ICatalogService extends ICrudService<CatalogItem> {
+    String create(String name);
+
+    boolean rename(String id, String name);
+
+    PageResult<CatalogItem> listPage(PageQuery query);
+}
+
 @Service
-class CatalogService extends CrudService<CatalogItemMapper, CatalogItem> {
+class CatalogService extends CrudService<CatalogItemMapper, CatalogItem> implements ICatalogService {
+    @Override
     @Transactional
     public String create(String name) {
         if (name == null) {
@@ -145,17 +155,18 @@ class CatalogService extends CrudService<CatalogItemMapper, CatalogItem> {
         return item.getId();
     }
 
+    @Override
     @Transactional
     public boolean rename(String id, String name) {
         return getOptById(id).map(item -> {
             if (name == null) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT);
             }
-            item.setName(name);
-            return updateById(item);
+            return updateFieldsById(item, fields -> fields.set(CatalogItem::getName, name));
         }).orElse(false);
     }
 
+    @Override
     public PageResult<CatalogItem> listPage(PageQuery query) {
         Integer pageNumber = query.getPage();
         Integer pageSize = query.getPageSize();
@@ -169,13 +180,19 @@ class CatalogService extends CrudService<CatalogItemMapper, CatalogItem> {
 
 控制器可用 `R.ok(catalogService.listPage(query))` 返回分页结果，记录和总数分别位于 `data.items` 和 `data.total`。
 
-Starter 默认使用 `IdType.ASSIGN_UUID` 为 `String` 主键分配 UUID，实体只需用 `@TableId(value = "id")` 声明实际列名。`deleted` 按 `0` 有效、`1` 已删除处理。自定义 Mapper SQL 需要显式写出逻辑删除条件。自增主键表可声明 `@TableId(value = "id", type = IdType.AUTO)`。实体更新沿用 `NOT_NULL`，需要清空字段时用 `LambdaUpdateWrapper.set(..., null)`。
+Starter 默认使用 `IdType.ASSIGN_UUID` 为 `String` 主键分配 UUID，实体只需用 `@TableId(value = "id")` 声明实际列名。`deleted` 按 `0` 有效、`1` 已删除处理。自定义 Mapper SQL 需要显式写出逻辑删除条件。自增主键表可声明 `@TableId(value = "id", type = IdType.AUTO)`。
 
-默认 `AuditMetaObjectHandler` 为 `CrudEntity` 填充审计时间和新增初值。新增时，空的 `createTime` 和 `updateTime` 使用同一时刻，空的 `version` 和 `deleted` 分别填 `0L` 和 `0`，已有值保留。实体更新时刷新 `updateTime`，保留创建信息。仅使用 `UpdateWrapper` 更新时，需要通过 `set` 显式设置 `update_time`。乐观锁冲突时 `updateById` 返回 `false`。
+实体更新默认使用 `ALWAYS`。按主键更新、带实体的条件更新、批量实体更新和保存或更新的更新分支都接收完整的业务状态，普通可更新字段的 `null` 会写入 SQL `NULL`。局部更新使用 `LambdaUpdateWrapper.set(...)` 指定业务列，`.set(字段, null)` 表示清空。
+
+对 `CrudEntity` 的单行局部更新，业务 Service 使用受保护的 `updateFieldsById(source, fields -> fields.set(...))`。纯 Wrapper 按映射主键和旧版本匹配，在同一条 SQL 中写入业务列、通过 `setIncrBy` 递增版本并刷新更新时间。有会话用户时同步写入更新人。Mapper 按逻辑删除配置筛选有效记录。旧版本为空或不匹配时更新零行，返回 `false`。命中后将递增后的版本回写原实体。
+
+升级 Starter 时，已有的稀疏实体更新应与默认策略一起迁移。需要分阶段切换的应用可在 YAML 显式设置 `mybatis-plus.global-config.db-config.update-strategy` 为 `NOT_NULL`。
+
+默认 `AuditMetaObjectHandler` 为 `CrudEntity` 填充审计时间和新增初值。新增时，空的 `createTime` 和 `updateTime` 使用同一时刻，空的 `version` 和 `deleted` 分别填 `0L` 和 `0`，已有值保留。带实体更新由 `@Version` 校验旧版本，审计处理器刷新 `updateTime`。创建字段使用 `NEVER`，`version` 和 `update_id` 的实体更新策略为 `NOT_NULL`。
 
 同时引入 Security 时，默认通过 `LoginUserIdProvider` 获取已登录用户的 `sysUserId`。新增时填入空的 `create_id`，服务端已赋值的创建人会保留，创建请求 DTO 省略该字段。生成的 `INSERT` 会包含 `create_id`，未赋值时写入 `NULL`。依赖数据库列默认值的表需核对该行为。
 
-通过 `updateById(entity)` 或 `update(entity, wrapper)` 更新时，已登录用户的 `sysUserId` 会写入 `update_id`。无登录用户时，使用实体中已有的 `updateId`。实体未赋值时，保留数据库中的更新人。带实体更新时由实体写入更新人。仅传 `UpdateWrapper` 或使用自定义 SQL 时，由业务按需设置更新人。
+通过 `updateById(entity)` 或 `update(entity, wrapper)` 更新时，已登录用户的 `sysUserId` 会写入 `update_id`。无登录用户时，使用实体中已有的 `updateId`。实体未赋值时，保留数据库中的更新人。直接使用纯 Wrapper 或自定义 SQL 的业务入口须显式处理所需审计、版本和逻辑删除语义。
 
 应用声明自己的 `MetaObjectHandler` Bean 后，由该处理器接管填充。生成的 `CrudEntity` 插入语句包含 `version` 和 `deleted`，自定义处理器同样负责填充空的新增初值。
 

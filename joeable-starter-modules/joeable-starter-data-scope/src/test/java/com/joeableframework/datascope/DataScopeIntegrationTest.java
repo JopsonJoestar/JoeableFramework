@@ -11,7 +11,7 @@ import com.joeableframework.datascope.authorization.DataScopeEnum;
 import com.joeableframework.datascope.authorization.DataScopeProvider;
 import com.joeableframework.datascope.config.DataScopeAutoConfiguration;
 import com.joeableframework.mybatisplus.config.MybatisPlusAutoConfiguration;
-import com.joeableframework.security.principal.LoginUser;
+import com.joeableframework.security.principal.LoginUserDetails;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.One;
 import org.apache.ibatis.annotations.Param;
@@ -67,7 +67,7 @@ class DataScopeIntegrationTest {
             OrdersMapper mapper = app.getBean(OrdersMapper.class);
             RecordingExecutor recorder = app.getBean(RecordingExecutor.class);
 
-            LoginUser loginUser = login("U_1", "001");
+            LoginUserDetails loginUser = login("U_1", "001");
             provider.set(DataScopeEnum.DEPARTMENT);
             facade.orders();
             assertEquals(OrdersMapper.class.getName() + ".orders", provider.statementId);
@@ -274,12 +274,12 @@ class DataScopeIntegrationTest {
         }
     }
 
-    private static LoginUser login(String sysUserId, String sysOrgCode) {
+    private static LoginUserDetails login(String sysUserId, String sysOrgCode) {
         return login(sysUserId, sysOrgCode, Set.of());
     }
 
-    private static LoginUser login(String sysUserId, String sysOrgCode, Set<String> sysOrgCodes) {
-        var user = new LoginUser(sysUserId, sysUserId, "Test User", null, sysOrgCode, null, sysOrgCodes,
+    private static LoginUserDetails login(String sysUserId, String sysOrgCode, Set<String> sysOrgCodes) {
+        var user = LoginUserDetails.forSession(sysUserId, sysUserId, "Test User", "rights-1", null, sysOrgCode, null, sysOrgCodes,
                 "role-1", "OPERATOR", "Operator", Set.of());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, user.getAuthorities()));
@@ -404,21 +404,21 @@ class DataScopeIntegrationTest {
         private DataScopeEnum scope;
         private String statementWithoutExtraOrgCodes;
         private String statementId;
-        private LoginUser loginUser;
+        private LoginUserDetails loginUser;
 
         void set(DataScopeEnum scope) {
             this.scope = scope;
         }
 
         @Override
-        public DataScopeEnum resolve(String mappedStatementId, LoginUser loginUser) {
+        public DataScopeEnum resolve(String mappedStatementId, LoginUserDetails loginUser) {
             statementId = mappedStatementId;
             this.loginUser = loginUser;
             return scope;
         }
 
         @Override
-        public Set<String> resolveExtraOrgCodes(String mappedStatementId, LoginUser loginUser) {
+        public Set<String> resolveExtraOrgCodes(String mappedStatementId, LoginUserDetails loginUser) {
             return mappedStatementId.equals(statementWithoutExtraOrgCodes)
                     ? Set.of() : DataScopeProvider.super.resolveExtraOrgCodes(mappedStatementId, loginUser);
         }
