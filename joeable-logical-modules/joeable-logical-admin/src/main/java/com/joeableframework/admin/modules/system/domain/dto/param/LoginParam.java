@@ -20,9 +20,8 @@ public class LoginParam {
     @Schema(description = "登录账号")
     private String sysUserCode;
 
-    @Size(max = 72)
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    @Schema(description = "登录密码", accessMode = Schema.AccessMode.WRITE_ONLY)
+    @Schema(description = "登录密码，UTF-8 编码最多 72 字节", accessMode = Schema.AccessMode.WRITE_ONLY)
     private String sysUserPwd;
 
     @Size(max = 108)
@@ -39,7 +38,7 @@ public class LoginParam {
     public boolean isValidLoginRequest() {
         if (loginTicket == null && sysRightsId == null) {
             return StringUtils.hasText(sysUserCode) && StringUtils.hasText(sysUserPwd)
-                    && sysUserPwd.length() <= 72 && sysUserPwd.getBytes(StandardCharsets.UTF_8).length <= 72;
+                    && sysUserPwd.getBytes(StandardCharsets.UTF_8).length <= 72;
         }
         return sysUserCode == null && sysUserPwd == null
                 && StringUtils.hasText(loginTicket) && StringUtils.hasText(sysRightsId);

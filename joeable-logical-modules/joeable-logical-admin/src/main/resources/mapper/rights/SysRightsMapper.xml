@@ -14,16 +14,25 @@
         <result column="sys_org_name" property="sysOrgName"/>
     </resultMap>
 
-    <select id="listBySysUserId" resultMap="sysRightsDetail">
+    <sql id="activeRightsByUser">
         SELECT r.sys_rights_id,
                r.sys_user_id, u.sys_user_code, u.sys_user_name,
                r.sys_role_id, sr.sys_role_code, sr.sys_role_name,
                r.sys_org_id, o.sys_org_code, o.sys_org_name
           FROM sys_rights r
-          JOIN sys_user u ON u.sys_user_id = r.sys_user_id
+          JOIN sys_user u ON u.sys_user_id = r.sys_user_id AND u.enabled = 1 AND u.deleted = 0
           JOIN sys_org o ON o.sys_org_id = r.sys_org_id AND o.enabled = 1 AND o.deleted = 0
           JOIN sys_role sr ON sr.sys_role_id = r.sys_role_id AND sr.enabled = 1 AND sr.deleted = 0
          WHERE r.sys_user_id = #{sysUserId} AND r.enabled = 1 AND r.deleted = 0
+    </sql>
+
+    <select id="listBySysUserId" resultMap="sysRightsDetail">
+        <include refid="activeRightsByUser"/>
          ORDER BY o.sort_no, sr.sort_no, r.sys_rights_id
+    </select>
+
+    <select id="getBySysUserIdAndSysRightsId" resultMap="sysRightsDetail">
+        <include refid="activeRightsByUser"/>
+           AND r.sys_rights_id = #{sysRightsId}
     </select>
 </mapper>

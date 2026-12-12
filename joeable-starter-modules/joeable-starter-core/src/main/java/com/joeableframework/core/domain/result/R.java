@@ -40,7 +40,11 @@ public class R<T> implements Serializable {
     }
 
     public static <T> R<T> fail(ResultCode resultCode) {
-        return fail(resultCode.getCode(), resultCode.getMessage());
+        return fail(resultCode, resultCode.getMessage());
+    }
+
+    public static <T> R<T> fail(ResultCode resultCode, String message) {
+        return fail(resultCode.getCode(), message);
     }
 
     public static <T> R<T> fail(int code, String message) {

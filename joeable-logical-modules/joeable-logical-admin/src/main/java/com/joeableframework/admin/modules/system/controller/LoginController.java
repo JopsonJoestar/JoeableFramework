@@ -6,52 +6,61 @@ import com.joeableframework.admin.modules.system.facade.ILoginFacade;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/system/login")
 @RequiredArgsConstructor
 public class LoginController {
 
-    private static final String BEARER = "Bearer ";
+    private static final Map<Integer, HttpStatus> HTTP_STATUS = Map.of(
+            ResultCode.UNAUTHENTICATED.getCode(), HttpStatus.UNAUTHORIZED,
+            ResultCode.FORBIDDEN.getCode(), HttpStatus.FORBIDDEN,
+            ResultCode.RESOURCE_CONFLICT.getCode(), HttpStatus.CONFLICT);
 
     private final ILoginFacade loginFacade;
+    private final DefaultBearerTokenResolver tokenResolver = new DefaultBearerTokenResolver();
+    private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
     @PostMapping("/sign-in")
     public ResponseEntity<R<LoginResult>> doLogin(@Valid @RequestBody LoginParam param, HttpServletRequest request) {
-        R<LoginResult> result = loginFacade.doLogin(param, request.getRemoteAddr());
-        HttpStatus status = HttpStatus.OK;
-        if (result.getCode().equals(ResultCode.UNAUTHENTICATED.getCode())) {
-            status = HttpStatus.UNAUTHORIZED;
-        } else if (result.getCode().equals(ResultCode.FORBIDDEN.getCode())) {
-            status = HttpStatus.FORBIDDEN;
-        } else if (result.getCode().equals(ResultCode.RESOURCE_CONFLICT.getCode())) {
-            status = HttpStatus.CONFLICT;
-        }
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(result);
+        return response(loginFacade.doLogin(param, request.getRemoteAddr()));
     }
 
     @PostMapping("/sign-out")
-    public ResponseEntity<R<Void>> doLogout(
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) @Nullable String authorization) {
-        String accessToken = null;
-        if (authorization != null && authorization.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
-            accessToken = authorization.substring(BEARER.length());
+    public ResponseEntity<R<Void>> doLogout(HttpServletRequest request, HttpServletResponse response,
+                                            @Nullable Authentication authentication) {
+        String accessToken;
+        try {
+            accessToken = tokenResolver.resolve(request);
+        } catch (OAuth2AuthenticationException invalid) {
+            return response(R.fail(ResultCode.UNAUTHENTICATED));
         }
         R<Void> result = loginFacade.doLogout(accessToken);
-        HttpStatus status = result.getCode().equals(ResultCode.SUCCESS.getCode())
-                ? HttpStatus.OK : HttpStatus.UNAUTHORIZED;
+        if (result.getCode().equals(ResultCode.SUCCESS.getCode())) {
+            logoutHandler.logout(request, response, authentication);
+        }
+        return response(result);
+    }
+
+    private static <T> ResponseEntity<R<T>> response(R<T> result) {
+        HttpStatus status = HTTP_STATUS.getOrDefault(result.getCode(), HttpStatus.OK);
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(result);
     }
 }

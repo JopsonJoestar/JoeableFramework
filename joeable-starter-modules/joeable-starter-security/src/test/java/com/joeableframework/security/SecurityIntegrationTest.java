@@ -67,6 +67,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 class SecurityIntegrationTest {
 
+    private static final String READ_ORDER = "Example:Sales:Order:Read";
+    private static final String WRITE_ORDER = "Example:Sales:Order:Write";
+
     @AfterEach
     void clearContext() {
         SecurityContextHolder.clearContext();
@@ -74,7 +77,7 @@ class SecurityIntegrationTest {
 
     @Test
     void mapsOneRoleAndReadsOnlyAuthenticatedLoginUsers() {
-        Set<String> permissions = new HashSet<>(Set.of("order:read"));
+        Set<String> permissions = new HashSet<>(Set.of(READ_ORDER));
         LoginUserDetails user = loginUser("reader", "OPERATOR", permissions);
         permissions.clear();
 
@@ -87,8 +90,8 @@ class SecurityIntegrationTest {
         assertEquals("role-1", user.getSysRoleId());
         assertEquals("OPERATOR", user.getSysRoleCode());
         assertEquals("Display Role", user.getSysRoleName());
-        assertEquals(Set.of("order:read"), user.getPermissions());
-        assertEquals(Set.of("ROLE_OPERATOR", "order:read"), user.getAuthorities().stream()
+        assertEquals(Set.of(READ_ORDER), user.getPermissions());
+        assertEquals(Set.of("ROLE_OPERATOR", READ_ORDER), user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority).collect(Collectors.toSet()));
         assertThrows(IllegalArgumentException.class,
                 () -> loginUser("reader", "OPERATOR", Set.of("ROLE_ADMINISTRATOR")));
@@ -114,7 +117,7 @@ class SecurityIntegrationTest {
     void roundTripsAuthenticatedLoginUserInSecurityContext() throws Exception {
         var extraOrgCodes = new HashSet<>(Set.of("002"));
         var user = LoginUserDetails.forSession("1001", "reader", "Reader", "rights-1", "org-1", "001", "Head Office", extraOrgCodes,
-                "role-1", "OPERATOR", "Display Role", Set.of("order:read"));
+                "role-1", "OPERATOR", "Display Role", Set.of(READ_ORDER));
         extraOrgCodes.clear();
         assertEquals(Set.of("002"), user.getSysOrgCodes());
         assertThrows(UnsupportedOperationException.class, () -> user.getSysOrgCodes().add("003"));
@@ -169,7 +172,7 @@ class SecurityIntegrationTest {
             assertTrue(encoder.encode("fixture-password").startsWith("{bcrypt}"));
             var orders = app.getBean(Orders.class);
             assertThrows(AuthenticationException.class, orders::identity);
-            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reader", "OPERATOR", Set.of("order:read"))));
+            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reader", "OPERATOR", Set.of(READ_ORDER))));
             assertEquals("reader", orders.read());
         }
     }
@@ -196,7 +199,7 @@ class SecurityIntegrationTest {
                     UsernamePasswordAuthenticationToken.authenticated("admin", null, admin.getAuthorities()));
             assertThrows(AuthenticationException.class, orders::read);
 
-            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reader", "OPERATOR", Set.of("order:read"))));
+            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reader", "OPERATOR", Set.of(READ_ORDER))));
             assertEquals("reader", orders.identity());
             assertEquals("reader", orders.read());
             assertEquals("reader", orders.readOrWrite());
@@ -205,12 +208,12 @@ class SecurityIntegrationTest {
             assertThrows(AccessDeniedException.class, operatorOrders::list);
             assertThrows(AccessDeniedException.class, orders::administrator);
 
-            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reviewer", "REVIEWER", Set.of("order:write"))));
+            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reviewer", "REVIEWER", Set.of(WRITE_ORDER))));
             assertEquals("reviewer", orders.readOrWrite());
             assertEquals("reviewer", orders.operatorOrReviewer());
             assertThrows(AccessDeniedException.class, orders::read);
 
-            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("viewer", "OPERATOR", Set.of("ORDER:READ"))));
+            SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("viewer", "OPERATOR", Set.of("Example:Sales:Order:READ"))));
             assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 403, 2001);
             assertThrows(AccessDeniedException.class, orders::readOrWrite);
 
@@ -355,7 +358,7 @@ class SecurityIntegrationTest {
                     if (code.equals("simple")) {
                         return authenticated(LoginUserDetails.forSession("1002", code, "Simple User"));
                     }
-                    Set<String> permissions = code.equals("reader") ? Set.of("order:read") : Set.of();
+                    Set<String> permissions = code.equals("reader") ? Set.of(READ_ORDER) : Set.of();
                     return authenticated(loginUser(code, "OPERATOR", permissions));
                 }
 
@@ -379,12 +382,12 @@ class SecurityIntegrationTest {
             return SecurityUtil.requireLoginUser().getSysUserCode();
         }
 
-        @HasPermission("order:read")
+        @HasPermission(READ_ORDER)
         public String read() {
             return SecurityUtil.requireLoginUser().getSysUserCode();
         }
 
-        @HasAnyPermission({"order:read", "order:write"})
+        @HasAnyPermission({READ_ORDER, WRITE_ORDER})
         public String readOrWrite() {
             return SecurityUtil.requireLoginUser().getSysUserCode();
         }
@@ -409,9 +412,9 @@ class SecurityIntegrationTest {
     }
 
     @HasRole("OPERATOR")
-    @HasPermission("order:list")
+    @HasPermission("Example:Sales:Order:List")
     static class OperatorOrders {
-        @HasPermission("order:read")
+        @HasPermission(READ_ORDER)
         public String read() {
             return SecurityUtil.requireLoginUser().getSysUserCode();
         }

@@ -1,4 +1,4 @@
-package com.joeableframework.admin.modules.system.controller;
+package com.joeableframework.admin.modules.system.handler;
 
 import com.joeableframework.admin.modules.system.session.LoginSessionUnavailableException;
 import com.joeableframework.core.domain.result.R;

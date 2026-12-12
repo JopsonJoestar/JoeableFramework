@@ -13,6 +13,7 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.logging.SysLog;
+import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -32,11 +33,13 @@ public class SysUserController {
     private final ISysUserFacade sysUserFacade;
 
     @GetMapping(RequestPathConstant.PAGE)
+    @HasPermission("Admin:Rights:SysUser:Page")
     public R<PageResult<SysUserRow>> doPageGrid(@Valid @ModelAttribute SysUserPageQuery query) {
         return R.ok(sysUserFacade.doPageGrid(query));
     }
 
     @GetMapping(RequestPathConstant.GET_BY_ID)
+    @HasPermission("Admin:Rights:SysUser:GetById")
     public R<SysUserDetail> doGetById(@RequestParam("sysUserId") @NotBlank String sysUserId) {
         SysUserDetail detail = sysUserFacade.doGetById(sysUserId);
         if (detail == null) {
@@ -46,30 +49,35 @@ public class SysUserController {
     }
 
     @PostMapping(RequestPathConstant.CREATE)
+    @HasPermission("Admin:Rights:SysUser:Create")
     @SysLog(value = "新增用户", module = "系统用户")
     public R<String> doCreate(@Valid @RequestBody SysUserCreateParam param) {
         return sysUserFacade.doCreate(param);
     }
 
     @PostMapping(RequestPathConstant.UPDATE_BY_ID)
+    @HasPermission("Admin:Rights:SysUser:UpdateById")
     @SysLog(value = "编辑用户", module = "系统用户")
     public R<String> doUpdateById(@Valid @RequestBody SysUserUpdateParam param) {
         return sysUserFacade.doUpdateById(param);
     }
 
     @PostMapping(RequestPathConstant.ENABLED)
+    @HasPermission("Admin:Rights:SysUser:Enabled")
     @SysLog(value = "启停用户", module = "系统用户")
     public R<Boolean> doEnabledById(@Valid @RequestBody SysUserEnabledParam param) {
         return sysUserFacade.doEnabledById(param);
     }
 
     @PostMapping("/reset-pwd")
+    @HasPermission("Admin:Rights:SysUser:ResetPwd")
     @SysLog(value = "重置用户密码", module = "系统用户")
     public R<Void> doResetPwd(@Valid @RequestBody SysUserResetPwdParam param) {
         return sysUserFacade.doResetPwd(param);
     }
 
     @PostMapping(RequestPathConstant.DELETE_BY_ID)
+    @HasPermission("Admin:Rights:SysUser:DeleteById")
     @SysLog(value = "删除用户", module = "系统用户")
     public R<Void> doDeleteById(@RequestParam("sysUserId") @NotBlank String sysUserId) {
         return sysUserFacade.doDeleteById(sysUserId);

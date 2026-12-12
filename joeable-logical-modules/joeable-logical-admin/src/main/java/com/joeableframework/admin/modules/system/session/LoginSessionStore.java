@@ -61,11 +61,12 @@ public class LoginSessionStore {
     private final AdminLoginProperties properties;
 
     public String issueSession(String sysUserId, String sysRightsId) {
-        String value = jsonMapper.createObjectNode()
-                .put("sysUserId", sysUserId)
-                .put("sysRightsId", sysRightsId)
-                .toString();
+        String value = jsonMapper.writeValueAsString(new LoginSession(sysUserId, sysRightsId));
         return issue(sysUserId, SESSION_FIELD, value, properties.getSessionTtl());
+    }
+
+    public Optional<LoginSession> getSession(String accessToken) {
+        return read(accessToken, SESSION_FIELD, LoginSession.class);
     }
 
     public String issueTicket(String sysUserId, Set<String> sysRightsIds) {
@@ -74,12 +75,16 @@ public class LoginSessionStore {
     }
 
     public Optional<LoginTicket> getTicket(String loginTicket) {
-        TokenReference reference = reference(loginTicket, TICKET_FIELD);
+        return read(loginTicket, TICKET_FIELD, LoginTicket.class);
+    }
+
+    private <T> Optional<T> read(String token, String fieldPrefix, Class<T> type) {
+        TokenReference reference = reference(token, fieldPrefix);
         if (reference == null) {
             return Optional.empty();
         }
         String value = executeRedis(() -> redis.<String, String>opsForHash().get(reference.getKey(), reference.getField()));
-        return Optional.ofNullable(value).map(ticket -> jsonMapper.readValue(ticket, LoginTicket.class));
+        return Optional.ofNullable(value).map(json -> jsonMapper.readValue(json, type));
     }
 
     public boolean consumeTicket(String loginTicket) {
@@ -144,6 +149,24 @@ public class LoginSessionStore {
             return operation.get();
         } catch (DataAccessException failure) {
             throw new LoginSessionUnavailableException(failure);
+        }
+    }
+
+    @Value
+    @Schema(description = "Redis 中已确认身份的登录会话")
+    public static class LoginSession {
+
+        @Schema(description = "用户 ID")
+        String sysUserId;
+
+        @Schema(description = "当前权限身份 ID")
+        String sysRightsId;
+
+        @JsonCreator
+        public LoginSession(@JsonProperty("sysUserId") String sysUserId,
+                            @JsonProperty("sysRightsId") String sysRightsId) {
+            this.sysUserId = sysUserId;
+            this.sysRightsId = sysRightsId;
         }
     }
 

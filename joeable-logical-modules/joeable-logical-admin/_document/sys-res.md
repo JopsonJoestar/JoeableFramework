@@ -29,7 +29,7 @@
 | `MENU` | 页面，必填路由名称和路径。`WEBSITE` 菜单还须填写组件 |
 | `BUTTON` | 菜单下的操作，必填权限码 |
 
-- 菜单可配置页面访问权限码。后端 `@HasPermission` 使用与资源 `permission` 相同的值，例如 `admin:user:create`。菜单和按钮分别授权。 [Joeable 鉴权](../../../joeable-starter-modules/_document/security.md)
+- 菜单可配置页面访问权限码。后端 `@HasPermission`、资源 `permission` 和前端使用相同的四段式权限码，例如 `Admin:Rights:SysUser:Create`。菜单和按钮分别授权。 [权限码命名](../../../.agents/skills/joeable-coding-guide/references/backend.md#功能权限码) · [Joeable 鉴权](../../../joeable-starter-modules/_document/security.md)
 - 应用校验资源名称、类型和各类型的必填字段。路由名称在同树的未删除资源中唯一。查重时按路由名称查询未删除的候选资源，再沿父链比较根标识。
 - 权限码在同一 Website 的所有资源树中查重，包含已删除记录。路由名称和权限码的查重与写入均按业务键串行，直至事务提交。
 - 停用目录或菜单后，其子树停止参与导航组装和权限加载。

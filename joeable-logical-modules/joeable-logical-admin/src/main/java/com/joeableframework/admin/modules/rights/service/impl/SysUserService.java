@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -41,11 +42,14 @@ public class SysUserService extends CrudService<SysUserMapper, SysUser> implemen
 
     @Override
     public Optional<SysUser> getBySysUserCode(String sysUserCode) {
-        return getOneOpt(Wrappers.<SysUser>lambdaQuery()
+        List<SysUser> matches = list(Wrappers.<SysUser>lambdaQuery()
                 .select(SysUser::getSysUserId, SysUser::getSysUserCode, SysUser::getSysUserName,
                         SysUser::getSysUserPwd, SysUser::getEnabled, SysUser::getLoginFailCount,
                         SysUser::getLoginFailStart, SysUser::getLoginLockedUntil, SysUser::getVersion)
-                .eq(SysUser::getSysUserCode, sysUserCode));
+                .eq(SysUser::getSysUserCode, sysUserCode)
+                .last("LIMIT 2"));
+        // 并发创建可能留下同名账号，不能任选一个身份验密。
+        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
     }
 
     @Override

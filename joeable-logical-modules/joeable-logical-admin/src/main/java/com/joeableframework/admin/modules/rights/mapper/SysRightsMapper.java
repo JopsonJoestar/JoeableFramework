@@ -7,9 +7,13 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 @Mapper
 public interface SysRightsMapper extends CrudMapper<SysRights> {
 
     List<SysRightsDetail> listBySysUserId(@Param("sysUserId") String sysUserId);
+
+    Optional<SysRightsDetail> getBySysUserIdAndSysRightsId(@Param("sysUserId") String sysUserId,
+                                                           @Param("sysRightsId") String sysRightsId);
 }

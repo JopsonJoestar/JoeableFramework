@@ -26,7 +26,7 @@
 
 - 应用在 `preferences.ts` 将 `app.accessMode` 默认设为 `mixed`。`coreRoutes` 承载根布局、登录等基础页面。本地入口用应用权限路由，后台授权的业务页面由菜单下发。同层同名路由合并时以后端字段为准。
 - `WEBSITE` 页面菜单配置路由名、路径和组件。普通页面的 `component` 相对 `src/views/` 填写，以 `/` 开头并省略 `.vue`。布局组件使用应用注册的布局键。
-- 以[资源权限](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-res.md#类型与授权)的 `sys_res.permission` 为准，权限码大小写与后端一致。菜单和按钮分别授权。
+- 以[资源权限](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-res.md#类型与授权)的 `sys_res.permission` 为准，命名遵循[功能权限码](backend.md#功能权限码)。菜单和按钮分别授权。
 - 前端从权限码接口加载当前权限身份的权限码数组，结合菜单和接口结果控制显示。后端负责接口鉴权及数据范围。
 - 多个页面需要共用同一权限判断时，才在应用适配层统一封装。
 

@@ -53,13 +53,13 @@ public class SysUserFacade implements ISysUserFacade {
     public R<String> doCreate(SysUserCreateParam param) {
         String rawPwd = param.getSysUserPwd();
         if (!isValidPwd(rawPwd)) {
-            return R.fail(ResultCode.INVALID_ARGUMENT.getCode(), INVALID_PWD_MESSAGE);
+            return R.fail(ResultCode.INVALID_ARGUMENT, INVALID_PWD_MESSAGE);
         }
         SysUser user = sysUserConvert.toEntity(param);
         String pwdHash = passwordEncoder.encode(rawPwd);
 
         if (sysUserService.existsCode(user.getSysUserCode())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "登录账号已存在");
+            return R.fail(ResultCode.RESOURCE_CONFLICT, "登录账号已存在");
         }
 
         user.setSysUserPwd(pwdHash);
@@ -78,7 +78,7 @@ public class SysUserFacade implements ISysUserFacade {
         }
         sysUserConvert.toEntity(param, user);
         if (!sysUserService.updateById(user)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         return R.ok(user.getSysUserId());
     }
@@ -92,7 +92,7 @@ public class SysUserFacade implements ISysUserFacade {
         }
         Boolean enabled = param.getEnabled();
         if (!sysUserService.updateEnabledById(user, enabled)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         if (Boolean.FALSE.equals(enabled)) {
             loginSessionStore.revokeAllByUserId(user.getSysUserId());
@@ -109,12 +109,13 @@ public class SysUserFacade implements ISysUserFacade {
         }
         String rawPwd = param.getSysUserPwd();
         if (!isValidPwd(rawPwd)) {
-            return R.fail(ResultCode.INVALID_ARGUMENT.getCode(), INVALID_PWD_MESSAGE);
+            return R.fail(ResultCode.INVALID_ARGUMENT, INVALID_PWD_MESSAGE);
         }
         String pwdHash = passwordEncoder.encode(rawPwd);
         if (!sysUserService.updatePwdHashById(user, pwdHash)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
+        loginSessionStore.revokeAllByUserId(user.getSysUserId());
         return R.ok();
     }
 
@@ -124,6 +125,7 @@ public class SysUserFacade implements ISysUserFacade {
         if (!sysUserService.deleteById(sysUserId)) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
+        loginSessionStore.revokeAllByUserId(sysUserId);
         return R.ok();
     }
 

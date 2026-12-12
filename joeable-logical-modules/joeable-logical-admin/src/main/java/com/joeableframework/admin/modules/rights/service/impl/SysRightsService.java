@@ -8,6 +8,7 @@ import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class SysRightsService extends CrudService<SysRightsMapper, SysRights> implements ISysRightsService {
@@ -15,5 +16,10 @@ public class SysRightsService extends CrudService<SysRightsMapper, SysRights> im
     @Override
     public List<SysRightsDetail> listBySysUserId(String sysUserId) {
         return getBaseMapper().listBySysUserId(sysUserId);
+    }
+
+    @Override
+    public Optional<SysRightsDetail> getBySysUserIdAndSysRightsId(String sysUserId, String sysRightsId) {
+        return getBaseMapper().getBySysUserIdAndSysRightsId(sysUserId, sysRightsId);
     }
 }

@@ -70,6 +70,18 @@ class SysUserFacadeTest {
     }
 
     @Test
+    void loginRequiresExactlyOneAccountMatchingTheCode() {
+        var first = new SysUser();
+        var second = new SysUser();
+        when(mapper.selectList(any())).thenReturn(List.of(first, second))
+                .thenReturn(List.of(first)).thenReturn(List.of());
+
+        assertThat(service.getBySysUserCode("account")).isEmpty();
+        assertThat(service.getBySysUserCode("account")).containsSame(first);
+        assertThat(service.getBySysUserCode("account")).isEmpty();
+    }
+
+    @Test
     void pageWithoutFiltersReturnsRowsAndTotalInRequestedOrder() {
         stubPage(condition -> {
             assertThat(condition.getSqlSegment().strip()).matches("ORDER BY create_time DESC,\\s*sys_user_id DESC");
@@ -130,6 +142,11 @@ class SysUserFacadeTest {
         assertThat(result.getCode()).isEqualTo(expectedCode);
         assertThat(result.getData()).isNull();
         verify(mapper).deleteById(USER_ID);
+        if (deletedRows > 0) {
+            verify(loginSessionStore).revokeAllByUserId(USER_ID);
+        } else {
+            verifyNoInteractions(loginSessionStore);
+        }
     }
 
     @Test
@@ -300,6 +317,7 @@ class SysUserFacadeTest {
         var result = facade.doResetPwd(resetPwdParam());
 
         assertThat(result.getCode()).isEqualTo(ResultCode.SUCCESS.getCode());
+        verify(loginSessionStore).revokeAllByUserId(USER_ID);
         assertThat(result.getData()).isNull();
         verify(mapper).selectById(USER_ID);
     }
@@ -313,6 +331,7 @@ class SysUserFacadeTest {
         var result = facade.doResetPwd(resetPwdParam());
 
         assertThat(result.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        verifyNoInteractions(loginSessionStore);
         assertThat(result.getMessage()).isEqualTo("用户状态已变化，请刷新后重试");
         verify(mapper).selectById(USER_ID);
         verify(mapper).update(isNull(), any());

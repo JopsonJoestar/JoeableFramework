@@ -27,7 +27,9 @@ public enum ResultCode {
     INVALID_ARGUMENT(1000, "请求参数无效"),
     REQUIRED_ARGUMENT_MISSING(1001, "缺少必填参数"),
 
-    UNAUTHENTICATED(2000, "请先登录"),
+    /** 请求缺少有效的身份凭证，客户端需要重新认证。 */
+    UNAUTHENTICATED(2000, "未登录或登录已失效"),
+    /** 凭证有效，但缺少可用的权限身份或当前操作权限。 */
     FORBIDDEN(2001, "权限不足"),
 
     BUSINESS_RULE_VIOLATION(3000, "当前操作不符合业务规则"),

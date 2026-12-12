@@ -37,6 +37,12 @@ HTTP 业务沿 `Controller → Facade → Service → Mapper` 调用。业务类
 
 计数和存在性查询分别用 `count*`、`exists*`。只有实际使用行锁的查询才可加 `ForUpdate` 后缀。
 
+### 功能权限码
+
+- 功能权限码必须按 `<工程>:<模块名>:<业务对象>:<动作>` 命名。四段均用大驼峰，使用半角冒号分隔，大小写敏感。工程取业务代码所属工程的业务名，例如 `joeable-logical-admin` 取 `Admin`。
+- 接口权限码的后三段按[接口路径](#接口和命名)逐段转换，去掉短横线并将各单词首字母大写。使用实际动作路径，不能直接使用 Java 方法名。菜单和按钮按实际授权动作命名。
+- 后端鉴权注解、`sys_res.permission`、前端权限判断和验收数据必须使用完全相同的权限码。
+
 ### 数据对象与转换
 
 - 接口 DTO、实体和内部数据模型用 Lombok 类和 JavaBean 访问器。可变对象用 `@Getter`、`@Setter`，不变对象用 `@Value`，按需提供构造器处理校验和集合复制。保留既有链式 setter 的接口契约。
@@ -67,6 +73,8 @@ HTTP 业务沿 `Controller → Facade → Service → Mapper` 调用。业务类
 - 实体用业务名。非分页查询用 `<业务名><用途>Query`。输出按用途选 `Row`、`Detail`、`Tree`、`Option`、`Result` 或 `Report`。列表和详情字段契约相同时复用 `Row`。
 
 ## 示例
+
+- **权限码**　`GET /rights/sys-user/page` 对应 `Admin:Rights:SysUser:Page`，`POST /rights/sys-user/reset-pwd` 对应 `Admin:Rights:SysUser:ResetPwd`。禁止使用 `admin:user:page` 或 `Admin:Rights:SysUser:DoPageGrid`。
 
 - **参数绑定**　在 `SysUserController` 的 `/rights/sys-user` 下，`GET /page` 用 `@Valid @ModelAttribute` 绑定 `SysUserPageQuery`，`POST /delete-by-id` 用 `@RequestParam` 接收 `sysUserId`。`POST /enabled` 将 `sysUserId` 和 `enabled` 作为一个 `SysUserEnabledParam`，用 `@Valid @RequestBody` 接收。
 - **权限身份查询**　`LoginFacade` 调用 `ISysRightsService.listBySysUserId`，`SysRightsService` 通过 `getBaseMapper()` 调用 `SysRightsMapper`。以 `sys_rights` 为主表关联用户、组织、角色，返回 `SysRightsDetail`。按登录场景另建 `LoginRightsMapper` 会重复表级职责。

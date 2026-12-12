@@ -6,8 +6,8 @@ import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.controller.LoginController;
-import com.joeableframework.admin.modules.system.controller.LoginExceptionHandler;
 import com.joeableframework.admin.modules.system.facade.impl.LoginFacade;
+import com.joeableframework.admin.modules.system.handler.LoginExceptionHandler;
 import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
 import com.joeableframework.admin.modules.system.session.LoginSessionStore;
 import com.joeableframework.admin.modules.system.session.LoginSessionUnavailableException;
@@ -103,6 +103,7 @@ class LoginControllerTest {
         when(users.updateLoginFailuresById(account, 0, null, null)).thenReturn(true);
         var choices = List.of(rightsDetail("rights-1"), rightsDetail("rights-2"));
         when(rights.listBySysUserId(USER_ID)).thenReturn(choices);
+        when(rights.getBySysUserIdAndSysRightsId(USER_ID, "rights-2")).thenReturn(Optional.of(choices.get(1)));
         when(sessions.issueTicket(USER_ID, Set.of("rights-1", "rights-2"))).thenReturn(TICKET);
         when(sessions.getTicket(TICKET)).thenReturn(Optional.of(
                 new LoginSessionStore.LoginTicket(USER_ID, Set.of("rights-1", "rights-2"))));
@@ -140,7 +141,7 @@ class LoginControllerTest {
         when(users.getOptById(USER_ID)).thenReturn(Optional.of(account));
         when(sessions.getTicket(TICKET)).thenReturn(Optional.of(new LoginSessionStore.LoginTicket(USER_ID, Set.of("rights-1"))));
         when(sessions.consumeTicket(TICKET)).thenReturn(true);
-        when(rights.listBySysUserId(USER_ID)).thenReturn(List.of(rightsDetail("rights-2")));
+        when(rights.getBySysUserIdAndSysRightsId(USER_ID, "rights-1")).thenReturn(Optional.empty());
 
         signIn(Map.of("loginTicket", TICKET, "sysRightsId", "rights-1"))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
@@ -168,7 +169,7 @@ class LoginControllerTest {
         when(users.getOptById(USER_ID)).thenReturn(Optional.of(account));
         when(sessions.getTicket(TICKET)).thenReturn(Optional.of(new LoginSessionStore.LoginTicket(USER_ID, Set.of("rights-1"))));
         when(sessions.consumeTicket(TICKET)).thenReturn(true);
-        when(rights.listBySysUserId(USER_ID)).thenReturn(List.of(rightsDetail("rights-1")));
+        when(rights.getBySysUserIdAndSysRightsId(USER_ID, "rights-1")).thenReturn(Optional.of(rightsDetail("rights-1")));
 
         signIn(Map.of("loginTicket", TICKET, "sysRightsId", "rights-1"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
