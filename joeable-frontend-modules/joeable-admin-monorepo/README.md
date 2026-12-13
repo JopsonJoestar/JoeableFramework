@@ -63,12 +63,15 @@ pnpm run dev:ecwms
 
 默认开发端口为 `5999`。 [本地开发地址](http://localhost:5999)
 
-开发和生产均使用同源 `/api`。登录和权限菜单由兼容的后端提供。
+开发和生产均使用同源 `/api`。开发代理默认转发至 `http://127.0.0.1:8080`，自动移除 `/api` 前缀。使用 [Docker Website](../../joeable-website-modules/joeable-ecwms-website/_docker/README.md) 时，在 `apps/ecwms/.env.development.local` 设置 `VITE_API_PROXY_TARGET=http://127.0.0.1:18081`，再启动前端。
+
+生产网关需移除 `/api` 前缀并转发 `Authorization` 请求头。使用已分配有效身份的账号登录，多身份账号选择组织和角色后进入工作台。详见[系统登录](../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)。
 
 ## 检查与构建
 
 ```powershell
 pnpm run check:type
+pnpm run test:unit apps/ecwms/tests
 pnpm run build:ecwms
 ```
 

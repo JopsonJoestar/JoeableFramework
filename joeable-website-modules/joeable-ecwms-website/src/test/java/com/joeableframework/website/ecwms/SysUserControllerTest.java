@@ -19,8 +19,12 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
@@ -29,6 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -78,6 +83,16 @@ class SysUserControllerTest {
         mvc.perform(get(USER_PATH + "/page").param("page", page).param("pageSize", pageSize))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1000));
+        verifyNoInteractions(sysUserFacade);
+    }
+
+    @Test
+    void rejectsSimultaneousOrgAndUnassignedFilters() throws Exception {
+        mvc.perform(get(USER_PATH + "/page").param("page", "1").param("pageSize", "10")
+                        .param("sysOrgId", "org").param("unassigned", "true"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.data.errors[0].field").value(nullValue()))
+                .andExpect(jsonPath("$.data.errors[0].message").value("不能同时筛选组织和未分配身份"));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -180,6 +195,89 @@ class SysUserControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(1000));
         verifyNoInteractions(sysUserFacade);
+    }
+
+    @Test
+    void reportsAllInvalidFieldsOnceAndKeepsRawValuesPrivate() throws Exception {
+        mvc.perform(jsonPost("/create", Map.of("sysUserCode", "   ", "sysUserName", "名".repeat(101),
+                        "sysUserPwd", "secret", "sysUserEmail", "invalid-email")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(jsonPath("$.message").value("请求参数无效"))
+                .andExpect(jsonPath("$.data.errors.length()").value(4))
+                .andExpect(jsonPath("$.data.errors[0].field").value("sysUserCode"))
+                .andExpect(jsonPath("$.data.errors[0].message").value("登录账号不能为空"))
+                .andExpect(jsonPath("$.data.errors[1].field").value("sysUserEmail"))
+                .andExpect(jsonPath("$.data.errors[2].field").value("sysUserName"))
+                .andExpect(jsonPath("$.data.errors[3].field").value("sysUserPwd"))
+                .andExpect(jsonPath("$.data.errors[3].message").value("密码至少需要8个字符"))
+                .andExpect(content().string(not(containsString("secret"))))
+                .andExpect(content().string(not(containsString("invalid-email"))));
+        verifyNoInteractions(sysUserFacade);
+    }
+
+    @Test
+    void rejectsInvalidPasswordsBeforeCreationOrReset() throws Exception {
+        for (String password : List.of("       ", "        ", "1234567", "😀".repeat(7), "a".repeat(73),
+                "密".repeat(24) + "a", "😀".repeat(19))) {
+            for (var request : List.of(
+                    jsonPost("/create", Map.of("sysUserCode", "test", "sysUserName", "测试", "sysUserPwd", password)),
+                    jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", password)))) {
+                mvc.perform(request).andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value(1000))
+                        .andExpect(jsonPath("$.data.errors.length()").value(1))
+                        .andExpect(jsonPath("$.data.errors[0].field").value("sysUserPwd"))
+                        .andExpect(content().string(not(containsString(password))));
+            }
+        }
+        mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", " ")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors.length()").value(1))
+                .andExpect(jsonPath("$.data.errors[0].message").value("密码不能为空"));
+        mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data.errors[0].message").value("密码不能为空"));
+        verifyNoInteractions(sysUserFacade);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345678", "joeable@123", "汉字密码测试中文", " 123456 "})
+    void acceptsEightCharactersWithoutComplexityOrTrimming(String password) throws Exception {
+        when(sysUserFacade.doCreate(any())).thenReturn(R.ok(USER_ID));
+        when(sysUserFacade.doResetPwd(any())).thenReturn(R.ok());
+
+        mvc.perform(jsonPost("/create", Map.of("sysUserCode", "test", "sysUserName", "测试", "sysUserPwd", password)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", password)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        verify(sysUserFacade).doCreate(argThat(param -> password.equals(param.getSysUserPwd())));
+        verify(sysUserFacade).doResetPwd(argThat(param -> password.equals(param.getSysUserPwd())));
+    }
+
+    @Test
+    void acceptsEightSupplementaryCharactersAndExactlySeventyTwoBytes() throws Exception {
+        when(sysUserFacade.doResetPwd(any())).thenReturn(R.ok());
+        for (String password : List.of("😀".repeat(8), "😀".repeat(18), "密".repeat(24), "a".repeat(72))) {
+            mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", password)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+            verify(sysUserFacade).doResetPwd(argThat(param -> password.equals(param.getSysUserPwd())));
+        }
+    }
+
+    @Test
+    void enforcesIdLengthOnRequestParametersAndBodies() throws Exception {
+        String id = "x".repeat(32);
+        when(sysUserFacade.doEnabledById(any())).thenReturn(R.ok(false));
+        mvc.perform(get(USER_PATH + "/get-by-id").param("sysUserId", id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(3001));
+        mvc.perform(jsonPost("/enabled", Map.of("sysUserId", id, "enabled", false)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        for (var request : List.of(get(USER_PATH + "/get-by-id").param("sysUserId", id + "x"),
+                jsonPost("/enabled", Map.of("sysUserId", id + "x", "enabled", false)))) {
+            mvc.perform(request).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(jsonPath("$.data.errors[0].field").value("sysUserId"))
+                    .andExpect(jsonPath("$.data.errors[0].message").value("ID 最多 32 个字符"));
+        }
     }
 
     @Test

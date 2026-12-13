@@ -1,15 +1,10 @@
 package com.joeableframework.admin.modules.system.domain.dto.param;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.util.StringUtils;
-
-import java.nio.charset.StandardCharsets;
 
 @Getter
 @Setter
@@ -32,15 +27,4 @@ public class LoginParam {
     @Size(max = 32)
     @Schema(description = "选中的权限身份 ID")
     private String sysRightsId;
-
-    @JsonIgnore
-    @AssertTrue(message = "请提交账号和密码，或提交登录票据和权限身份")
-    public boolean isValidLoginRequest() {
-        if (loginTicket == null && sysRightsId == null) {
-            return StringUtils.hasText(sysUserCode) && StringUtils.hasText(sysUserPwd)
-                    && sysUserPwd.getBytes(StandardCharsets.UTF_8).length <= 72;
-        }
-        return sysUserCode == null && sysUserPwd == null
-                && StringUtils.hasText(loginTicket) && StringUtils.hasText(sysRightsId);
-    }
 }

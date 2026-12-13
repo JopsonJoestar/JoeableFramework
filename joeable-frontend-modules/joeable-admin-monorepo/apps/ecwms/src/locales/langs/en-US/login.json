@@ -1,0 +1,21 @@
+{
+  "product": "ECWMS Warehouse Management",
+  "description": "Sign in to access your organization’s workspace",
+  "title": "Sign in to ECWMS",
+  "subtitle": "Enter your account and password",
+  "username": "Account",
+  "realName": "Name",
+  "sysOrgName": "Organization",
+  "sysRoleName": "Current role",
+  "password": "Password",
+  "accountInvalid": "Enter a non-blank account of up to 50 characters",
+  "passwordInvalid": "Enter a non-blank password of up to 72 UTF-8 bytes",
+  "select": "Choose your organization and role",
+  "confirm": "Continue",
+  "back": "Use a different account",
+  "unavailable": "Service unavailable. Please try again later.",
+  "logoutUnconfirmed": "Signed out locally. Server session revocation could not be confirmed.",
+  "retry": "Retry",
+  "loadFailed": "Unable to load your account",
+  "ticketRetry": "Your selection could not be confirmed. Please sign in again."
+}

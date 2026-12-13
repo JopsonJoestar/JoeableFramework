@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.controller;
 
+import com.joeableframework.admin.common.validation.RequiredId;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserEnabledParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserPageQuery;
@@ -12,10 +13,10 @@ import com.joeableframework.core.constant.RequestPathConstant;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.exception.InvalidArgumentException;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -35,12 +36,15 @@ public class SysUserController {
     @GetMapping(RequestPathConstant.PAGE)
     @HasPermission("Admin:Rights:SysUser:Page")
     public R<PageResult<SysUserRow>> doPageGrid(@Valid @ModelAttribute SysUserPageQuery query) {
+        if (query.getSysOrgId() != null && Boolean.TRUE.equals(query.getUnassigned())) {
+            throw new InvalidArgumentException(null, "不能同时筛选组织和未分配身份");
+        }
         return R.ok(sysUserFacade.doPageGrid(query));
     }
 
     @GetMapping(RequestPathConstant.GET_BY_ID)
     @HasPermission("Admin:Rights:SysUser:GetById")
-    public R<SysUserDetail> doGetById(@RequestParam("sysUserId") @NotBlank String sysUserId) {
+    public R<SysUserDetail> doGetById(@RequestParam("sysUserId") @RequiredId String sysUserId) {
         SysUserDetail detail = sysUserFacade.doGetById(sysUserId);
         if (detail == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
@@ -79,7 +83,7 @@ public class SysUserController {
     @PostMapping(RequestPathConstant.DELETE_BY_ID)
     @HasPermission("Admin:Rights:SysUser:DeleteById")
     @SysLog(value = "删除用户", module = "系统用户")
-    public R<Void> doDeleteById(@RequestParam("sysUserId") @NotBlank String sysUserId) {
+    public R<Void> doDeleteById(@RequestParam("sysUserId") @RequiredId String sysUserId) {
         return sysUserFacade.doDeleteById(sysUserId);
     }
 }

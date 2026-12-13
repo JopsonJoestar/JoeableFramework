@@ -29,9 +29,9 @@ public interface SysUserConvert {
     @Mapping(target = "sysUserMobile", source = "sysUserMobile")
     @Mapping(target = "sysUserEmail", source = "sysUserEmail")
     @Mapping(target = "remark", source = "remark")
-    void toEntity(SysUserUpdateParam param, @MappingTarget SysUser user);
+    void toEntity(SysUserUpdateParam param, @MappingTarget SysUser sysUser);
 
-    SysUserRow toRow(SysUser user);
+    SysUserRow toRow(SysUser sysUser);
 
-    SysUserDetail toDetail(SysUser user);
+    SysUserDetail toDetail(SysUser sysUser);
 }

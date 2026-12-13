@@ -12,4 +12,14 @@ public interface ISysRightsService extends ICrudService<SysRights> {
     List<SysRightsDetail> listBySysUserId(String sysUserId);
 
     Optional<SysRightsDetail> getBySysUserIdAndSysRightsId(String sysUserId, String sysRightsId);
+
+    List<SysRights> listAssignmentsBySysUserId(String sysUserId);
+
+    boolean existsByLogicalKey(String sysUserId, String sysOrgId, String sysRoleId);
+
+    boolean existsBySysOrgId(String sysOrgId);
+
+    boolean existsBySysRoleId(String sysRoleId);
+
+    boolean updateEnabledById(SysRights sysRights, Boolean enabled);
 }

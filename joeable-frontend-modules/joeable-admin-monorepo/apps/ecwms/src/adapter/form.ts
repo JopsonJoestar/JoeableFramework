@@ -1,10 +1,17 @@
+import type { ComponentPublicInstance } from 'vue';
+
 import type {
+  ExtendedFormApi,
   VbenFormProps as FormProps,
   VbenFormSchema as FormSchema,
   FormValues,
 } from '@vben/common-ui';
 
+import type { ValidationError, ValidationRequestConfig } from '#/api/request';
+
 import type { ComponentPropsMap, ComponentType } from './component';
+
+import { nextTick } from 'vue';
 
 import { setupVbenForm, useVbenForm as useForm, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
@@ -59,6 +66,80 @@ function useVbenForm<
   return useForm<TFormValues, ComponentType, ComponentPropsMap, TSubmitValues>(
     options,
   );
+}
+
+type ValidationForm = Pick<
+  ExtendedFormApi,
+  'form' | 'getFieldComponentRef' | 'isMounted' | 'scrollToFirstError'
+>;
+
+// 仅按表单实例记录提交次序。不同抽屉互不影响，卸载后不保留表单。
+const latestSubmission = new WeakMap<ValidationForm, symbol>();
+
+export function formValidation(
+  api: ValidationForm,
+  aliases: Record<string, string> = {},
+): ValidationRequestConfig {
+  const submission = Symbol('formValidation');
+  latestSubmission.set(api, submission);
+  const { form } = api;
+  const submittedValues = form.values;
+  const fieldNames = new Map(Object.entries(aliases));
+  const isCurrent = () =>
+    api.isMounted &&
+    api.form === form &&
+    latestSubmission.get(api) === submission &&
+    form.values === submittedValues;
+
+  return {
+    onValidationError(errors) {
+      if (!isCurrent()) return [];
+
+      const remaining: ValidationError[] = [];
+      const messages = new Map<string, Set<string>>();
+      for (const error of errors) {
+        const { field } = error;
+        if (!field) {
+          remaining.push(error);
+          continue;
+        }
+        const name = fieldNames.get(field) ?? field.replace(/\[\d+\]$/, '');
+        const control = api.getFieldComponentRef<
+          ComponentPublicInstance<{ disabled?: boolean }> | HTMLElement
+        >(name);
+        // Select、IconPicker 等复合控件可能以 Vue 片段渲染，$el 是占位节点。
+        const root: Node | undefined =
+          control instanceof HTMLElement ? control : control?.$el;
+        const element =
+          root instanceof HTMLElement ? root : root?.parentElement;
+        if (
+          !element?.isConnected ||
+          !(element.checkVisibility?.({ checkVisibilityCSS: true }) ?? true) ||
+          element.matches(':disabled, [aria-disabled="true"]') ||
+          (control &&
+            !(control instanceof HTMLElement) &&
+            (control.$props?.disabled || control.$attrs?.disabled))
+        ) {
+          remaining.push(error);
+          continue;
+        }
+        const fieldMessages = messages.get(name) ?? new Set<string>();
+        fieldMessages.add(error.message);
+        messages.set(name, fieldMessages);
+      }
+
+      for (const [name, details] of messages) {
+        form.setFieldError(name, [...details].join(' · '));
+      }
+      const first = messages.keys().next().value;
+      if (first) {
+        void nextTick(() => {
+          if (isCurrent()) api.scrollToFirstError(first);
+        });
+      }
+      return remaining;
+    },
+  };
 }
 
 export { initSetupVbenForm, useVbenForm, z };

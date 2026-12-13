@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.admin.modules.rights.mapper.SysOrgMapper">
+    <!-- 编码分配包含历史记录，逻辑删除后不可复用。 -->
+    <select id="getMaxSysOrgCodeByParentId" resultType="string">
+        SELECT MAX(sys_org_code) FROM sys_org
+        <choose>
+            <when test="parentId == null">WHERE parent_id IS NULL</when>
+            <otherwise>WHERE parent_id = #{parentId}</otherwise>
+        </choose>
+    </select>
+</mapper>

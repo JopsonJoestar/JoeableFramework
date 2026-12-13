@@ -1,0 +1,26 @@
+import type { ResourceTreeCode, SysResTreeOption } from '../sys-res/model';
+import type { SysRoleAuthTree } from './model';
+
+import { requestClient } from '#/api/request';
+const base = '/rights/sys-role-auth';
+
+export function getTreeOptions() {
+  return requestClient.get<SysResTreeOption[]>(`${base}/tree-options`);
+}
+
+export function getGrantTree(sysRoleId: string, treeCode: ResourceTreeCode) {
+  return requestClient.get<SysRoleAuthTree>(`${base}/tree`, {
+    params: { sysRoleId, treeCode },
+  });
+}
+export function saveGrants(
+  sysRoleId: string,
+  treeCode: ResourceTreeCode,
+  sysResIds: string[],
+) {
+  return requestClient.post<null>(`${base}/save`, {
+    sysRoleId,
+    treeCode,
+    sysResIds,
+  });
+}

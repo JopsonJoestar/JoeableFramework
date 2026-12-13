@@ -1,0 +1,197 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "权限管理",
+      "sysResType": "FOLDER",
+      "routeName": "Rights",
+      "routePath": "/rights",
+      "routeMeta": {
+        "icon": "lucide:shield-user"
+      },
+      "sortNo": 10,
+      "children": [
+        {
+          "sysResName": "用户管理",
+          "sysResType": "MENU",
+          "routeName": "SysUser",
+          "routePath": "/rights/sys-user",
+          "component": "/rights/sys-user/index",
+          "permission": "Admin:Rights:SysUser:Page",
+          "routeMeta": {
+            "icon": "lucide:users"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "重置密码",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:ResetPwd",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "权限身份",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRights:List",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "新增身份",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRights:Create",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "修改身份",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRights:UpdateById",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "启停身份",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRights:Enabled",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "删除身份",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRights:DeleteById",
+              "sortNo": 110
+            }
+          ]
+        },
+        {
+          "sysResName": "角色管理",
+          "sysResType": "MENU",
+          "routeName": "SysRole",
+          "routePath": "/rights/sys-role",
+          "component": "/rights/sys-role/index",
+          "permission": "Admin:Rights:SysRole:Tree",
+          "routeMeta": {
+            "icon": "lucide:shield-check"
+          },
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRole:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRole:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRole:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRole:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRole:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "查看授权",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRoleAuth:Tree",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "保存授权",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysRoleAuth:Save",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "组织管理",
+          "sysResType": "MENU",
+          "routeName": "SysOrg",
+          "routePath": "/rights/sys-org",
+          "component": "/rights/sys-org/index",
+          "permission": "Admin:Rights:SysOrg:Tree",
+          "routeMeta": {
+            "icon": "lucide:network"
+          },
+          "sortNo": 30,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysOrg:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysOrg:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysOrg:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysOrg:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysOrg:DeleteById",
+              "sortNo": 50
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

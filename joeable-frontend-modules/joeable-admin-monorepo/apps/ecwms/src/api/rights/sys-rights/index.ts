@@ -1,0 +1,32 @@
+import type { ValidationRequestConfig } from '#/api/request';
+
+import type { SysRightsOptions, SysRightsSave } from './model';
+
+import { requestClient } from '#/api/request';
+const base = '/rights/sys-rights';
+export function listRights(sysUserId: string) {
+  return requestClient.get<SysRightsOptions>(`${base}/list`, {
+    params: { sysUserId },
+  });
+}
+export function saveRights(
+  data: SysRightsSave,
+  config?: ValidationRequestConfig,
+) {
+  return requestClient.post<string>(
+    `${base}/${'sysRightsId' in data ? 'update-by-id' : 'create'}`,
+    data,
+    config,
+  );
+}
+export function setRightsEnabled(sysRightsId: string, enabled: boolean) {
+  return requestClient.post<boolean>(`${base}/enabled`, {
+    sysRightsId,
+    enabled,
+  });
+}
+export function deleteRights(sysRightsId: string) {
+  return requestClient.post<null>(`${base}/delete-by-id`, undefined, {
+    params: { sysRightsId },
+  });
+}

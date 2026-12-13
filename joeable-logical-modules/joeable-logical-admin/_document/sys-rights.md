@@ -9,7 +9,7 @@
 
 ## 数据查询范围
 
-- `data_scope` 使用 `1` 表示仅本人，`2` 表示仅本部门，`3` 表示本部门及下级，`9` 表示全部数据。 [Joeable 数据权限](../../../joeable-starter-modules/_document/datascope.md)
+- `dataScope` 和 `data_scope` 共用 `DataScopeEnum` 的字符串编码。使用 `1` 表示仅本人，`2` 表示仅本部门，`3` 表示本部门及下级，`9` 表示全部数据。 [Joeable 数据权限](../../../joeable-starter-modules/_document/datascope.md)
 - 应用在认证时将当前权限身份配置的有效额外组织编码填入 `LoginUserDetails.sysOrgCodes`。`DataScopeProvider.resolve` 提供基础范围，Starter 默认将登录主体的额外组织合并到查询及分页计数中。应用可按语句覆盖 `resolveExtraOrgCodes`，收窄特定查询的额外组织范围。
 - 记录命中基础范围或当前身份配置的任一有效额外组织，即可通过数据范围筛选。查询原有条件仍同时生效。基础范围为「仅本人」时，额外组织同样参与匹配。
 - 每个额外组织使用其有效 `sys_org_code` 等值匹配。需要查询该组织的下级时，为所需下级逐个配置明细。
@@ -17,6 +17,15 @@
 
 ## 配置维护
 
+- 新增时省略 `enabled` 默认启用，省略 `extraOrgIds` 默认不配置额外组织。任一字段显式传 `null` 均校验失败。
 - 应用校验必填字段、范围编码和关联记录的状态。加载权限时，使用已启用且未删除的身份及其用户、所属组织和角色。额外授权使用未删除的明细及其已启用且未删除的组织。
 - 同一用户、所属组织和角色的未删除身份保持唯一。同一身份和额外组织的未删除明细保持唯一。应用按业务键串行完成查重与写入，直至事务提交。
 - 身份和额外组织的关联变更使用同一个写事务。删除权限身份时，在同一事务内逻辑删除其额外组织明细。
+
+## 用户管理中的权限身份
+
+`GET /rights/sys-rights/list?sysUserId=…` 返回账号身份、可选组织、可分配角色及当前身份可授予的数据范围。管理列表包含停用身份，登录候选列表只显示有效身份。新增使用 `POST /create`，完整范围编辑使用 `POST /update-by-id`，启停使用 `POST /enabled`，删除使用 `POST /delete-by-id?sysRightsId=…`，均在 `/rights/sys-rights` 下。
+
+- 身份创建后固定账号、组织和角色。更换任一关联时删除原身份并新增，使原身份令牌不能转为新身份。范围编辑提交完整的 `dataScope` 和 `extraOrgIds`，空数组表示清除额外组织。
+- 普通管理员须先通过[账号管理范围](sys-user.md#管理范围)校验。新增或启用身份只可分配直接下级角色、当前组织或下级。基础范围和额外组织不能超出当前身份的数据授权。额外组织只按组织编码等值生效，不能借此扩大管理层级。
+- 对应接口分别使用 `Admin:Rights:SysRights:List`、`Create`、`UpdateById`、`Enabled` 和 `DeleteById` 动作。权限变更后服务端在下一次受保护请求核对授权。

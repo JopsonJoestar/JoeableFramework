@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -18,11 +19,11 @@ public class SysRightsExtra extends CrudEntity {
     @Schema(description = "明细 ID")
     private String sysRightsExtraId;
 
-    @TableField(value = "sys_rights_id")
+    @TableField(value = "sys_rights_id", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "权限身份 ID")
     private String sysRightsId;
 
-    @TableField(value = "sys_org_id")
+    @TableField(value = "sys_org_id", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "额外组织 ID")
     private String sysOrgId;
 }

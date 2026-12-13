@@ -8,10 +8,14 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserResetPw
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserDetail;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserRow;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRights;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRightsExtra;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.facade.ISysUserFacade;
+import com.joeableframework.admin.modules.rights.service.ISysRightsExtraService;
+import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
-import com.joeableframework.admin.modules.system.session.LoginSessionStore;
+import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
@@ -19,21 +23,19 @@ import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
-import java.nio.charset.StandardCharsets;
 
 @Service
 @RequiredArgsConstructor
 public class SysUserFacade implements ISysUserFacade {
 
-    private static final String INVALID_PWD_MESSAGE = "密码至少 15 个字符且 UTF-8 编码最多 72 字节";
-
     private final ISysUserService sysUserService;
     private final SysUserConvert sysUserConvert;
     private final PasswordEncoder passwordEncoder;
-    private final LoginSessionStore loginSessionStore;
+    private final LoginCredentialStore loginCredentialStore;
+    private final ISysRightsService sysRightsService;
+    private final ISysRightsExtraService sysRightsExtraService;
 
     @Override
     public PageResult<SysUserRow> doPageGrid(SysUserPageQuery query) {
@@ -43,6 +45,7 @@ public class SysUserFacade implements ISysUserFacade {
 
     @Override
     public @Nullable SysUserDetail doGetById(String sysUserId) {
+        sysUserService.requireUserManagementAccess(sysUserId);
         return sysUserService.getOptById(sysUserId)
                 .map(sysUserConvert::toDetail)
                 .orElse(null);
@@ -51,86 +54,93 @@ public class SysUserFacade implements ISysUserFacade {
     @Override
     @Transactional
     public R<String> doCreate(SysUserCreateParam param) {
-        String rawPwd = param.getSysUserPwd();
-        if (!isValidPwd(rawPwd)) {
-            return R.fail(ResultCode.INVALID_ARGUMENT, INVALID_PWD_MESSAGE);
-        }
-        SysUser user = sysUserConvert.toEntity(param);
-        String pwdHash = passwordEncoder.encode(rawPwd);
+        SysUser sysUser = sysUserConvert.toEntity(param);
+        String pwdHash = passwordEncoder.encode(param.getSysUserPwd());
 
-        if (sysUserService.existsCode(user.getSysUserCode())) {
+        if (sysUserService.existsBySysUserCode(sysUser.getSysUserCode())) {
             return R.fail(ResultCode.RESOURCE_CONFLICT, "登录账号已存在");
         }
 
-        user.setSysUserPwd(pwdHash);
-        if (!sysUserService.save(user)) {
+        sysUser.setSysUserPwd(pwdHash);
+        if (!sysUserService.save(sysUser)) {
             return R.fail(ResultCode.INTERNAL_ERROR);
         }
-        return R.ok(user.getSysUserId());
+        return R.ok(sysUser.getSysUserId());
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doUpdateById(SysUserUpdateParam param) {
-        SysUser user = sysUserService.getOptById(param.getSysUserId()).orElse(null);
-        if (user == null) {
+        sysUserService.requireUserManagementAccess(param.getSysUserId());
+        SysUser sysUser = sysUserService.getOptById(param.getSysUserId()).orElse(null);
+        if (sysUser == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        sysUserConvert.toEntity(param, user);
-        if (!sysUserService.updateById(user)) {
+        sysUserConvert.toEntity(param, sysUser);
+        if (!sysUserService.updateById(sysUser)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
-        return R.ok(user.getSysUserId());
+        return R.ok(sysUser.getSysUserId());
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Boolean> doEnabledById(SysUserEnabledParam param) {
-        SysUser user = sysUserService.getOptById(param.getSysUserId()).orElse(null);
-        if (user == null) {
+        sysUserService.requireUserManagementAccess(param.getSysUserId());
+        SysUser sysUser = sysUserService.getOptById(param.getSysUserId()).orElse(null);
+        if (sysUser == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         Boolean enabled = param.getEnabled();
-        if (!sysUserService.updateEnabledById(user, enabled)) {
+        if (!sysUserService.updateEnabledById(sysUser, enabled)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         if (Boolean.FALSE.equals(enabled)) {
-            loginSessionStore.revokeAllByUserId(user.getSysUserId());
+            loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());
         }
         return R.ok(enabled);
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Void> doResetPwd(SysUserResetPwdParam param) {
-        SysUser user = sysUserService.getOptById(param.getSysUserId()).orElse(null);
-        if (user == null) {
+        sysUserService.requireUserManagementAccess(param.getSysUserId());
+        SysUser sysUser = sysUserService.getOptById(param.getSysUserId()).orElse(null);
+        if (sysUser == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        String rawPwd = param.getSysUserPwd();
-        if (!isValidPwd(rawPwd)) {
-            return R.fail(ResultCode.INVALID_ARGUMENT, INVALID_PWD_MESSAGE);
-        }
-        String pwdHash = passwordEncoder.encode(rawPwd);
-        if (!sysUserService.updatePwdHashById(user, pwdHash)) {
+        String pwdHash = passwordEncoder.encode(param.getSysUserPwd());
+        if (!sysUserService.updatePwdHashById(sysUser, pwdHash)) {
             return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
         }
-        loginSessionStore.revokeAllByUserId(user.getSysUserId());
+        loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());
         return R.ok();
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Void> doDeleteById(String sysUserId) {
-        if (!sysUserService.deleteById(sysUserId)) {
+        sysUserService.requireUserManagementAccess(sysUserId);
+        SysUser sysUser = sysUserService.getOptById(sysUserId).orElse(null);
+        if (sysUser == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        loginSessionStore.revokeAllByUserId(sysUserId);
+        if (!sysUserService.deleteById(sysUser.getSysUserId())) {
+            return R.fail(ResultCode.RESOURCE_NOT_FOUND);
+        }
+        var sysRightsIds = sysRightsService.listAssignmentsBySysUserId(sysUser.getSysUserId()).stream()
+                .map(SysRights::getSysRightsId).toList();
+        for (SysRightsExtra extra : sysRightsExtraService.listBySysRightsIds(sysRightsIds)) {
+            if (!sysRightsExtraService.deleteById(extra.getSysRightsExtraId())) {
+                throw new IllegalStateException("删除额外组织失败");
+            }
+        }
+        for (String id : sysRightsIds) {
+            if (!sysRightsService.deleteById(id)) {
+                throw new IllegalStateException("删除权限身份失败");
+            }
+        }
+        loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());
         return R.ok();
-    }
-
-    private static boolean isValidPwd(String rawPwd) {
-        return StringUtils.hasText(rawPwd) && rawPwd.codePointCount(0, rawPwd.length()) >= 15
-                && rawPwd.getBytes(StandardCharsets.UTF_8).length <= 72;
     }
 }

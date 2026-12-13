@@ -1,13 +1,9 @@
-/**
- * 该文件可自行根据业务逻辑进行调整
- */
-import type { RequestClientOptions } from '@vben/request';
+import type { HttpResponse, RequestClientConfig } from '@vben/request';
 
 import { useAppConfig } from '@vben/hooks';
 import { i18n } from '@vben/locales';
 import { preferences } from '@vben/preferences';
 import {
-  authenticateResponseInterceptor,
   defaultResponseInterceptor,
   errorMessageResponseInterceptor,
   RequestClient,
@@ -16,100 +12,132 @@ import { useAccessStore } from '@vben/stores';
 
 import { message } from 'antdv-next';
 
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
-import { refreshTokenApi } from './core';
+import { loginPath } from './system/login';
+
+export interface ValidationError {
+  field: null | string;
+  message: string;
+}
+
+export interface ValidationResult {
+  errors: ValidationError[];
+}
+
+export interface ValidationRequestConfig extends RequestClientConfig {
+  /** 返回无法在当前表单显示的错误，由请求层合并提示。 */
+  onValidationError?: (errors: ValidationError[]) => ValidationError[];
+}
 
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
 
-function createRequestClient(baseURL: string, options?: RequestClientOptions) {
-  const client = new RequestClient({
-    ...options,
-    baseURL,
-  });
-
-  /**
-   * 重新认证逻辑
-   */
-  async function doReAuthenticate() {
-    console.warn('Access token or refresh token is invalid or expired. ');
-    const accessStore = useAccessStore();
-    const authStore = useAuthStore();
-    accessStore.setAccessToken(null);
-    if (
-      preferences.app.loginExpiredMode === 'modal' &&
-      accessStore.isAccessChecked
-    ) {
-      accessStore.setLoginExpired(true);
-    } else {
-      await authStore.logout();
-    }
-  }
-
-  /**
-   * 刷新token逻辑
-   */
-  async function doRefreshToken() {
-    const accessStore = useAccessStore();
-    const resp = await refreshTokenApi();
-    const newToken = resp.data;
-    accessStore.setAccessToken(newToken);
-    return newToken;
-  }
-
-  function formatToken(token: null | string) {
-    return token ? `Bearer ${token}` : null;
-  }
-
-  // 请求头处理
-  client.addRequestInterceptor({
-    fulfilled: async (config) => {
-      const accessStore = useAccessStore();
-
-      config.headers.Authorization = formatToken(accessStore.accessToken);
-      config.headers['Accept-Language'] =
-        i18n.global.locale.value || preferences.app.locale;
-      return config;
-    },
-  });
-
-  // 处理返回的响应数据格式
-  client.addResponseInterceptor(
-    defaultResponseInterceptor({
-      codeField: 'code',
-      dataField: 'data',
-      successCode: 0,
-    }),
-  );
-
-  // token过期的处理
-  client.addResponseInterceptor(
-    authenticateResponseInterceptor({
-      client,
-      doReAuthenticate,
-      doRefreshToken,
-      enableRefreshToken: preferences.app.enableRefreshToken,
-      formatToken,
-    }),
-  );
-
-  // 通用的错误处理,如果没有进入上面的错误处理逻辑，就会进入这里
-  client.addResponseInterceptor(
-    errorMessageResponseInterceptor((msg: string, error) => {
-      // 这里可以根据业务进行定制,你可以拿到 error 内的信息进行定制化处理，根据不同的 code 做不同的提示，而不是直接使用 message.error 提示 msg
-      // 当前mock接口返回的错误字段是 error 或者 message
-      const responseData = error?.response?.data ?? {};
-      const errorMessage = responseData?.error ?? responseData?.message ?? '';
-      // 如果没有错误信息，则会根据状态码进行提示
-      message.error(errorMessage || msg);
-    }),
-  );
-
-  return client;
-}
-
-export const requestClient = createRequestClient(apiURL, {
+export const requestClient = new RequestClient({
+  baseURL: apiURL,
   responseReturn: 'data',
 });
 
-export const baseRequestClient = new RequestClient({ baseURL: apiURL });
+requestClient.addRequestInterceptor({
+  fulfilled(config) {
+    const token = useAccessStore().accessToken;
+    config.headers.Authorization =
+      token && config.url !== `${loginPath}/sign-in` ? `Bearer ${token}` : null;
+    config.headers['Accept-Language'] =
+      i18n.global.locale.value || preferences.app.locale;
+    return config;
+  },
+});
+
+requestClient.addResponseInterceptor({
+  fulfilled(response) {
+    const authorization = response.config.headers?.Authorization;
+    if (
+      authorization &&
+      authorization !== `Bearer ${useAccessStore().accessToken}`
+    ) {
+      throw new DOMException('Session changed', 'AbortError');
+    }
+    return response;
+  },
+});
+
+requestClient.addResponseInterceptor(
+  defaultResponseInterceptor({
+    codeField: 'code',
+    dataField: 'data',
+    successCode: 0,
+  }),
+);
+
+requestClient.addResponseInterceptor(
+  errorMessageResponseInterceptor((fallback, error) => {
+    const { config, response } = error;
+    const authorization = config?.headers?.Authorization;
+    if (
+      error.name === 'AbortError' ||
+      config?.url === `${loginPath}/sign-out` ||
+      (authorization &&
+        authorization !== `Bearer ${useAccessStore().accessToken}`)
+    ) {
+      return;
+    }
+    const body: HttpResponse<ValidationResult> | undefined = response?.data;
+    if (
+      response?.status === 400 &&
+      (body?.code === 1000 || body?.code === 1001) &&
+      Array.isArray(body.data?.errors)
+    ) {
+      const errors = body.data.errors.filter(
+        (item) =>
+          item &&
+          (item.field === null || typeof item.field === 'string') &&
+          typeof item.message === 'string' &&
+          item.message.trim(),
+      );
+      if (errors.length > 0) {
+        const options: ValidationRequestConfig | undefined = config;
+        const remaining = options?.onValidationError?.(errors) ?? errors;
+        if (remaining.length > 0) {
+          message.error(
+            [...new Set(remaining.map((item) => item.message))].join(' · '),
+          );
+        }
+        return;
+      }
+    }
+
+    message.error({
+      content:
+        response?.status === 503
+          ? $t('login.unavailable')
+          : body?.message || fallback,
+      key: response?.status === 403 ? 'access-denied' : undefined,
+    });
+  }),
+);
+
+requestClient.addResponseInterceptor({
+  async rejected(error) {
+    const { config, response } = error;
+    const token = useAccessStore().accessToken;
+    // 登录、身份确认和登出由页面处理。上下文失效时也不递归加载。
+    if (
+      token &&
+      config?.headers?.Authorization === `Bearer ${token}` &&
+      config.url !== `${loginPath}/sign-out`
+    ) {
+      const auth = useAuthStore();
+      if (response?.status === 401) {
+        await auth.expire();
+      } else if (
+        response?.status === 403 &&
+        config.url !== `${loginPath}/context` &&
+        useAccessStore().isAccessChecked
+      ) {
+        await auth.initialize();
+      }
+    }
+    throw error;
+  },
+});

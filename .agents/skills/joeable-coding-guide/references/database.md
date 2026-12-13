@@ -28,6 +28,23 @@
 - 仅在业务明确要求并发唯一时，按业务键设计覆盖所有写入实例的串行方案，范围包含查重、写入直至事务完成。已有的并发约定以对应业务文档为准。
 - 单表 CRUD、筛选、排序、分页和条件更新复用表级 Mapper 和 Lambda Wrapper。联表查询写在主表 Mapper XML 中，聚合、复杂动态查询和批量合并等现有能力无法直接表达的 SQL 也放入 XML。值用 `#{...}` 绑定，JDBC 使用参数化 SQL，禁止拼接外部值或 SQL 片段。
 
+按实际需要的结果选择方法。项目 [CrudService](../../../../joeable-starter-modules/joeable-starter-mybatis-plus/src/main/java/com/joeableframework/mybatisplus/service/CrudService.java) 已覆盖查询范围、逻辑删除和返回值约定时，必须优先使用下列入口。写入范围见[更新字段与并发控制](#更新字段与并发控制)。
+
+| 实际需求 | 强制优先使用 | 禁止的重复实现 |
+| --- | --- | --- |
+| 按主键查单条 | `getOptById` | 手写主键条件查列表后取首条 |
+| 按条件查询预期唯一的记录 | `getOneOpt` | 用 `list`、`LIMIT 2` 和数量判断自行处理唯一性 |
+| 只判断记录是否存在 | `exists` | 读取实体或列表后判空，或用 `count > 0` |
+| 只查询记录数 | `count` | 加载完整列表后调用 `size()` |
+| 按主键批量查询 | `listByIds` | 为返回空列表而重复判断 `null` 或空集合 |
+| 按主键保存完整实体 | `updateById` | 新增只转调该方法的更新入口 |
+| 按主键局部更新单条 `CrudEntity` | 表级 Service 调用 `updateFieldsById` | 手工重复维护主键条件、版本和审计 |
+
+- 约定结果唯一时，`getOneOpt(condition)` 无匹配返回 `Optional.empty()`，多条匹配抛出 `TooManyResultsException`。禁止取首条、返回空值或用 `getOneOpt(condition, false)` 掩盖重复数据。业务明确要求按排序取首条时，按约定排序取首条。
+- 表级 Service 可以封装具体查询条件。复合业务键明确时，可用 `existsByLogicalKey`，由参数明确各组成字段，例如 `existsByLogicalKey(String sysUserId, String sysOrgId, String sysRoleId)`。
+- `listByIds` 的空集合处理仅适用于按主键查询。用外键构造 `IN` 条件时，须按业务约定处理空集合，避免漏掉筛选条件。
+- 业务已需要并取得同一范围的完整列表时，直接使用列表判断数量或是否为空，避免额外查询。
+
 ### 审计与新增
 
 `CrudEntity` 的公共字段由基类映射。新增时由 `AuditMetaObjectHandler` 补齐缺省值，保留服务端已设置的值。Facade 和 Service 无需手工初始化版本和删除标记。自定义处理器接管填充时保持相同契约。
@@ -53,6 +70,7 @@ Starter 默认 `ALWAYS`，应用的 `mybatis-plus.global-config.db-config.update
 - 局部写入每列只赋值一次。省略列保留原值，`.set(字段, null)` 清空，`false` 和空字符串原样写入。
 - 业务层不为版本重复判空或补零。`updateFieldsById` 在旧版本缺失或冲突时返回 `false`，按业务契约处理未命中。历史记录的版本为 `NULL` 时，实体 `updateById` 会跳过乐观锁。
 - 批量更新的布尔结果不能证明逐条命中。需要逐条判断时用 `updateBatchResultsById`，按组对应 `getParameterObjects()` 和 `getUpdateCounts()`。`0` 表示未命中，`Statement.SUCCESS_NO_INFO` 表示执行成功但行数未知。要求整批成功时由 Facade 在同一事务中检查结果并在失败时回滚。
+- 要求逐条写入成功时，必须核对每条结果。批量接口不能证明逐条成功时，保留逐条写入校验和事务回滚。例如 `deleteByIds` 至少删除一行就返回 `true`，不能据此认定所有目标均已删除。
 
 ### 事务与回滚
 
@@ -71,6 +89,47 @@ Starter 默认 `ALWAYS`，应用的 `mybatis-plus.global-config.db-config.update
 - **选表**　`SysRights extends CrudEntity`，`SysRightsMapper extends CrudMapper<SysRights>`，`ISysRightsService extends ICrudService<SysRights>`，`SysRightsService extends CrudService<SysRightsMapper, SysRights> implements ISysRightsService`。四表查询按身份返回一行，见 [SysRightsMapper.xml](../../../../joeable-logical-modules/joeable-logical-admin/src/main/resources/mapper/rights/SysRightsMapper.xml)。
 - **查重**　[账号](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-user.md#账号维护)普通查重包含停用账号，逻辑删除后可重建。[角色编码](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-role.md)、[权限身份](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-rights.md)按各自业务键串行，[组织](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-org.md)按父级串行分配序号。
 - **隔离级别**　账号创建使用普通 `@Transactional`。[密码登录](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)遇到版本冲突后要在同一事务中重新读到已提交的新版本，使用 `READ_COMMITTED`。
+
+### 唯一记录查询
+
+**正例**　按账号查询普通用户资料，多条匹配由框架抛出异常。登录验密还需显式选择密码散列等认证字段。
+
+```java
+return getOneOpt(Wrappers.<SysUser>lambdaQuery()
+        .eq(SysUser::getSysUserCode, sysUserCode));
+```
+
+**反例**　手工判断条数，把重复账号当作查无记录。
+
+```java
+List<SysUser> users = list(Wrappers.<SysUser>lambdaQuery()
+        .eq(SysUser::getSysUserCode, sysUserCode)
+        .last("LIMIT 2"));
+
+return users.size() == 1
+        ? Optional.of(users.getFirst())
+        : Optional.empty();
+```
+
+### 存在性查询
+
+**正例**　删除角色前，检查授权依赖只需判断授权记录是否存在。下级角色和关联身份另行检查。
+
+```java
+if (sysRoleAuthService.existsBySysRoleId(sysRoleId)) {
+    return R.fail(ResultCode.RESOURCE_CONFLICT);
+}
+```
+
+**反例**　为判断是否有授权而加载全部明细。
+
+```java
+if (!sysRoleAuthService.listBySysRoleId(sysRoleId).isEmpty()) {
+    return R.fail(ResultCode.RESOURCE_CONFLICT);
+}
+```
+
+### 完整更新与局部更新
 
 **正例**　资料编辑先合并字段，再保存完整状态。`sys_user_pwd` 普通查询不读取，实体更新用 `NEVER` 保护。启停和密码重置分别通过局部更新指定要写的列。
 

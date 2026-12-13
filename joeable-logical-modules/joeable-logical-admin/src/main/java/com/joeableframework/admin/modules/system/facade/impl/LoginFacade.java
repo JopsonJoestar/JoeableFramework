@@ -1,18 +1,22 @@
 package com.joeableframework.admin.modules.system.facade.impl;
 
 import com.joeableframework.admin.common.constant.AdminLoginProperties;
+import com.joeableframework.admin.modules.rights.convert.SysRightsConvert;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
+import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.domain.dto.param.LoginParam;
+import com.joeableframework.admin.modules.system.domain.dto.result.LoginContextResult;
 import com.joeableframework.admin.modules.system.domain.dto.result.LoginResult;
+import com.joeableframework.admin.modules.system.domain.session.LoginTicket;
 import com.joeableframework.admin.modules.system.facade.ILoginFacade;
-import com.joeableframework.admin.modules.system.session.LoginSessionStore;
-import com.joeableframework.admin.modules.system.session.LoginSessionStore.LoginTicket;
+import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.security.principal.LoginUserDetails;
+import com.joeableframework.security.util.SecurityUtil;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.AccountStatusException;
@@ -20,6 +24,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -31,6 +36,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Service
 public class LoginFacade implements ILoginFacade {
 
     private static final int MAX_LOGIN_WRITE_ATTEMPTS = 5;
@@ -41,16 +47,21 @@ public class LoginFacade implements ILoginFacade {
     private final AuthenticationManager loginAuthenticationManager;
     private final ISysUserService sysUserService;
     private final ISysRightsService sysRightsService;
-    private final LoginSessionStore loginSessionStore;
+    private final ISysResService sysResService;
+    private final SysRightsConvert sysRightsConvert;
+    private final LoginCredentialStore loginCredentialStore;
     private final AdminLoginProperties properties;
 
     public LoginFacade(@Qualifier("loginAuthenticationManager") AuthenticationManager loginAuthenticationManager,
                        ISysUserService sysUserService, ISysRightsService sysRightsService,
-                       LoginSessionStore loginSessionStore, AdminLoginProperties properties) {
+                       ISysResService sysResService, SysRightsConvert sysRightsConvert,
+                       LoginCredentialStore loginCredentialStore, AdminLoginProperties properties) {
         this.loginAuthenticationManager = loginAuthenticationManager;
         this.sysUserService = sysUserService;
         this.sysRightsService = sysRightsService;
-        this.loginSessionStore = loginSessionStore;
+        this.sysResService = sysResService;
+        this.sysRightsConvert = sysRightsConvert;
+        this.loginCredentialStore = loginCredentialStore;
         this.properties = properties;
     }
 
@@ -64,13 +75,13 @@ public class LoginFacade implements ILoginFacade {
         String sysUserCode = param.getSysUserCode();
         for (int attempt = 0; attempt < MAX_LOGIN_WRITE_ATTEMPTS; attempt++) {
             // Use the version read before authentication to guard the subsequent write.
-            SysUser user = sysUserService.getBySysUserCode(sysUserCode).orElse(null);
+            SysUser sysUser = sysUserService.getBySysUserCode(sysUserCode).orElse(null);
             Authentication authentication;
             try {
                 authentication = loginAuthenticationManager.authenticate(
                         UsernamePasswordAuthenticationToken.unauthenticated(sysUserCode, param.getSysUserPwd()));
             } catch (BadCredentialsException failure) {
-                if (recordPasswordFailure(user)) {
+                if (recordPasswordFailure(sysUser)) {
                     return R.fail(ResultCode.UNAUTHENTICATED, INVALID_CREDENTIALS);
                 }
                 continue;
@@ -78,48 +89,55 @@ public class LoginFacade implements ILoginFacade {
                 return R.fail(ResultCode.UNAUTHENTICATED, INVALID_CREDENTIALS);
             }
 
-            LoginUserDetails authenticatedUser = (LoginUserDetails) authentication.getPrincipal();
-            if (user != null && authenticatedUser.getSysUserId().equals(user.getSysUserId())
-                    && sysUserService.updateLoginFailuresById(user, 0, null, null)) {
-                return completePasswordLogin(user, loginIp);
+            LoginUserDetails loginUser = (LoginUserDetails) authentication.getPrincipal();
+            if (sysUser != null && loginUser.getSysUserId().equals(sysUser.getSysUserId())
+                    && sysUserService.updateLoginFailuresById(sysUser, 0, null, null)) {
+                return completePasswordLogin(sysUser, loginIp);
             }
         }
         return R.fail(ResultCode.RESOURCE_CONFLICT);
     }
 
     @Override
-    public R<Void> doLogout(@Nullable String accessToken) {
-        return loginSessionStore.revokeSession(accessToken) ? R.ok() : R.fail(ResultCode.UNAUTHENTICATED);
+    public R<LoginContextResult> doGetContext() {
+        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
+        return R.ok(new LoginContextResult(sysRightsConvert.toDetail(loginUser), loginUser.getPermissions(),
+                sysResService.listWebsiteMenusBySysRoleId(loginUser.getSysRoleId(), loginUser.getSysRoleCode())));
     }
 
-    private R<LoginResult> completePasswordLogin(SysUser user, String loginIp) {
-        String sysUserId = user.getSysUserId();
+    @Override
+    public R<Void> doLogout(@Nullable String accessToken) {
+        return loginCredentialStore.revokeSession(accessToken) ? R.ok() : R.fail(ResultCode.UNAUTHENTICATED);
+    }
+
+    private R<LoginResult> completePasswordLogin(SysUser sysUser, String loginIp) {
+        String sysUserId = sysUser.getSysUserId();
         List<SysRightsDetail> rights = sysRightsService.listBySysUserId(sysUserId);
         if (rights.isEmpty()) {
             return R.fail(ResultCode.FORBIDDEN, NO_LOGIN_RIGHTS);
         }
         if (rights.size() == 1) {
-            if (!sysUserService.updateLastLoginById(user, LocalDateTime.now(ZoneOffset.UTC), loginIp)) {
+            if (!sysUserService.updateLastLoginById(sysUser, LocalDateTime.now(ZoneOffset.UTC), loginIp)) {
                 return R.fail(ResultCode.RESOURCE_CONFLICT);
             }
             return issueSession(sysUserId, rights.getFirst().getSysRightsId());
         }
         Set<String> sysRightsIds = rights.stream().map(SysRightsDetail::getSysRightsId).collect(Collectors.toSet());
-        String loginTicket = loginSessionStore.issueTicket(sysUserId, sysRightsIds);
+        String loginTicket = loginCredentialStore.issueTicket(sysUserId, sysRightsIds);
         return R.ok(LoginResult.selectRights(loginTicket, rights));
     }
 
     private R<LoginResult> confirmRights(String loginTicket, String sysRightsId, String loginIp) {
-        LoginTicket ticket = loginSessionStore.getTicket(loginTicket).orElse(null);
+        LoginTicket ticket = loginCredentialStore.getTicket(loginTicket).orElse(null);
         if (ticket == null) {
             return R.fail(ResultCode.UNAUTHENTICATED, INVALID_TICKET);
         }
         String sysUserId = ticket.getSysUserId();
-        SysUser user = sysUserService.getOptById(sysUserId).orElse(null);
-        if (!loginSessionStore.consumeTicket(loginTicket) || user == null || !Boolean.TRUE.equals(user.getEnabled())) {
+        SysUser sysUser = sysUserService.getOptById(sysUserId).orElse(null);
+        if (!loginCredentialStore.consumeTicket(loginTicket) || sysUser == null || !Boolean.TRUE.equals(sysUser.getEnabled())) {
             return R.fail(ResultCode.UNAUTHENTICATED, INVALID_TICKET);
         }
-        LocalDateTime loginLockedUntil = user.getLoginLockedUntil();
+        LocalDateTime loginLockedUntil = sysUser.getLoginLockedUntil();
         if (loginLockedUntil != null && loginLockedUntil.isAfter(LocalDateTime.now(ZoneOffset.UTC))) {
             return R.fail(ResultCode.UNAUTHENTICATED, INVALID_TICKET);
         }
@@ -127,33 +145,33 @@ public class LoginFacade implements ILoginFacade {
                 || sysRightsService.getBySysUserIdAndSysRightsId(sysUserId, sysRightsId).isEmpty()) {
             return R.fail(ResultCode.FORBIDDEN, NO_LOGIN_RIGHTS);
         }
-        if (!sysUserService.updateLastLoginById(user, LocalDateTime.now(ZoneOffset.UTC), loginIp)) {
+        if (!sysUserService.updateLastLoginById(sysUser, LocalDateTime.now(ZoneOffset.UTC), loginIp)) {
             return R.fail(ResultCode.UNAUTHENTICATED, INVALID_TICKET);
         }
         return issueSession(sysUserId, sysRightsId);
     }
 
-    private boolean recordPasswordFailure(@Nullable SysUser user) {
-        if (user == null || !Boolean.TRUE.equals(user.getEnabled()) || !StringUtils.hasText(user.getSysUserPwd())) {
+    private boolean recordPasswordFailure(@Nullable SysUser sysUser) {
+        if (sysUser == null || !Boolean.TRUE.equals(sysUser.getEnabled()) || !StringUtils.hasText(sysUser.getSysUserPwd())) {
             return true;
         }
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        LocalDateTime loginLockedUntil = user.getLoginLockedUntil();
+        LocalDateTime loginLockedUntil = sysUser.getLoginLockedUntil();
         if (loginLockedUntil != null && loginLockedUntil.isAfter(now)) {
             return true;
         }
-        LocalDateTime start = user.getLoginFailStart();
+        LocalDateTime start = sysUser.getLoginFailStart();
         boolean sameWindow = loginLockedUntil == null && start != null
                 && start.plus(properties.getFailureWindow()).isAfter(now);
-        int previousFailures = sameWindow ? Math.max(0, Objects.requireNonNullElse(user.getLoginFailCount(), 0)) : 0;
+        int previousFailures = sameWindow ? Math.max(0, Objects.requireNonNullElse(sysUser.getLoginFailCount(), 0)) : 0;
         int threshold = properties.getFailureThreshold();
         int failureCount = (int) Math.min(previousFailures + 1L, threshold);
         LocalDateTime lockedUntil = failureCount >= threshold ? now.plus(properties.getLockDuration()) : null;
-        return sysUserService.updateLoginFailuresById(user, failureCount, sameWindow ? start : now, lockedUntil);
+        return sysUserService.updateLoginFailuresById(sysUser, failureCount, sameWindow ? start : now, lockedUntil);
     }
 
     private R<LoginResult> issueSession(String sysUserId, String sysRightsId) {
-        String accessToken = loginSessionStore.issueSession(sysUserId, sysRightsId);
+        String accessToken = loginCredentialStore.issueSession(sysUserId, sysRightsId);
         return R.ok(LoginResult.authenticated(accessToken, properties.getSessionTtl().toSeconds()));
     }
 }

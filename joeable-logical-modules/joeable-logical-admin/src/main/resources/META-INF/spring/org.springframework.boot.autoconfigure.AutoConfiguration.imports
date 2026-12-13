@@ -1,1 +1,2 @@
 com.joeableframework.admin.common.config.AdminAutoConfiguration
+com.joeableframework.admin.common.config.AdminSecurityAutoConfiguration

@@ -13,13 +13,11 @@ const logoDark = computed(() => preferences.logo.sourceDark);
 
 <template>
   <AuthPageLayout
+    :copyright="false"
     :app-name="appName"
     :logo="logo"
     :logo-dark="logoDark"
-    :page-description="$t('authentication.pageDesc')"
-    :page-title="$t('authentication.pageTitle')"
-  >
-    <!-- 自定义工具栏 -->
-    <!-- <template #toolbar></template> -->
-  </AuthPageLayout>
+    :page-description="$t('login.description')"
+    :page-title="$t('login.product')"
+  />
 </template>

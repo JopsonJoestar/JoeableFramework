@@ -2,24 +2,34 @@
 
 用户表结构见 [Admin 建表 SQL](../_database/joeable-admin-schema.sql)。
 
+## 管理范围
+
+用户管理页左侧组织树通过 `GET /rights/sys-org/options` 获取，使用用户分页权限。选择组织时传 `sysOrgId`，查询该组织及下级的账号。选择「未分配身份」时传 `unassigned=true`，两项互斥。分页以账号为单位，多个身份只计一行。
+
+- 超级管理员可管理所有账号。普通管理员须有对应操作权限，不能管理自己。目标账号的每一个未删除身份都须属于当前组织或下级、当前角色的后代，且基础数据范围和额外组织不超出授予范围。停用身份同样参与检查。越界账号不出现在分页结果中，直接操作返回 `403 / 2001`。
+- 没有未删除身份的账号只对超级管理员和具备相应权限的创建人可见。新增成功后可在[权限身份](sys-rights.md)抽屉分配组织、角色及数据范围。
+- 修改资料、启停、重置密码和删除账号与身份维护使用相同的 `SERIALIZABLE` 隔离级别。管理范围校验、账号写入和关联数据处理在同一事务内完成。锁竞争返回业务码 `3002`，不自动重试。创建账号使用默认隔离级别，登录保留 `READ_COMMITTED`。
+- 删除账号时先校验管理范围，再按请求 ID 查询账号。未找到时返回 `3001`。使用查询返回的账号主键逻辑删除账号、查找关联身份并撤销凭证，避免请求 ID 的大小写差异导致 Redis 撤销遗漏。关联身份及额外组织明细在同一事务内逻辑删除。
+
 ## 账号维护
 
 - 应用在写入前校验登录账号、显示名称和密码散列等必填字段。
 - 创建时按账号列的比较规则检查未删除记录（`deleted = 0`），包含停用账号。逻辑删除后允许用同一账号重建，原用户记录保留。两个同名请求并发查重且均未发现已有记录时，可能各自插入一条记录。
 - `enabled` 表示管理员设置的启停状态。
-- 停用、重置密码、逻辑删除均在数据库写入成功后、事务提交前撤销该账号的全部 Redis 登录令牌和待确认票据。Redis 清理失败时回滚对应操作，返回 HTTP `503` 和业务码 `5001`。更新未命中时保留已有会话。 [系统登录](sys-login.md)
+- 停用、重置密码、逻辑删除均在数据库写入成功后、事务提交前撤销该账号的全部 Redis 登录令牌和待确认票据。Redis 清理失败时数据库事务回滚，返回 HTTP `503` 和业务码 `5001`。如果撤销请求已发出但等待响应超时，Redis 仍可能执行删除。此时账号数据保留，旧凭证失效后需重新登录。账号写入未命中时不会发起撤销。 [系统登录](sys-login.md)
 - `sysUserCode` 创建后固定。账号去除首尾空白后保存，保留原大小写。
 
 ### 写入规则
 
-- 新增和重置密码接收只写的 `sysUserPwd`。密码至少 15 个字符，UTF-8 编码至多 72 字节。Facade 通过现有 `PasswordEncoder` 编码，`sys_user_pwd` 保存散列。
+- 新增和重置密码时，通过 `@Password` 校验只写字段 `sysUserPwd`。密码至少 8 个 Unicode 码点，UTF-8 编码最多 72 字节，不能为纯空白。保留首尾空白，不要求字母、数字或符号组合。校验通过后 Facade 使用 `PasswordEncoder` 编码，`sys_user_pwd` 仅保存散列。
 - 新增时由 Starter 生成 UUID 主键，并填充空的 `version=0`、`deleted=0` 和审计字段。`SysUserConvert` 设置 `loginFailCount=0`，并将缺省的 `enabled` 映射为 `true`。
 - 资料编辑合并字段后直接调用 `updateById`，由 MyBatis-Plus 的 `@Version` 匹配服务端读取的旧版本并递增。历史记录的 `version` 为 `NULL` 时，`updateById` 跳过乐观锁。
 - 启停和重置密码由 `updateFieldsById` 按旧版本匹配并递增版本。旧版本缺失时更新零行，接口按更新冲突返回 `3002`。
 - 完整编辑允许修改显示名称、手机号、邮箱和备注。新增和编辑时，手机号、邮箱和备注按请求原值保存，省略或传 `null` 时保存为 `NULL`。启停和重置密码分别更新状态和密码散列。
 - 新增和编辑的邮箱均可选。空字符串 `""` 按原值保存。纯空格或其他格式错误的邮箱返回 HTTP `400`。
 - 删除请求只传 `sysUserId`，通过 MyBatis-Plus 按 ID 逻辑删除，更新时间沿用删除填充。已删除用户从列表和详情排除，同名重建使用新用户 ID。
-- 密码不符合策略时返回 `1000`，账号重复及更新零行返回 `3002`。查不到有效用户或删除零行返回 `3001`，新增零行返回 `5000`。业务失败通过 HTTP `200` 和 `R.code` 表达。参数绑定及 Bean Validation 错误返回 HTTP `400`。
+- 密码不符合策略、字段校验失败或分页筛选条件互斥时，接口在调用 Facade 前返回 `400 / 1000`，字段提示见 [Core 参数校验](../../../joeable-starter-modules/_document/core.md#参数校验)。
+- 以下业务失败使用 HTTP `200`。账号重复及更新零行返回 `3002`，查不到有效用户或删除零行返回 `3001`，新增零行返回 `5000`。
 
 ## 接口契约
 
@@ -29,7 +39,7 @@
 
 | 接口 | 请求 | 成功响应 | 权限码 |
 | --- | --- | --- | --- |
-| `GET /rights/sys-user/page` | 必填 `page`、`pageSize`，可选 `sysUserCode`、`sysUserName`、`enabled` | `R<PageResult<SysUserRow>>` | `Admin:Rights:SysUser:Page` |
+| `GET /rights/sys-user/page` | 必填 `page`、`pageSize`，可选 `sysUserCode`、`sysUserName`、`enabled`、`sysOrgId`、`unassigned` | `R<PageResult<SysUserRow>>` | `Admin:Rights:SysUser:Page` |
 | `GET /rights/sys-user/get-by-id` | 查询参数 `sysUserId` | `R<SysUserDetail>`，用户详情 | `Admin:Rights:SysUser:GetById` |
 | `POST /rights/sys-user/create` | `sysUserCode`、`sysUserName`、`sysUserPwd`，可选手机号、邮箱、备注和启用状态 | `R<String>`，保存后回填的 `sysUserId` | `Admin:Rights:SysUser:Create` |
 | `POST /rights/sys-user/update-by-id` | `sysUserId`、`sysUserName`，完整更新手机号、邮箱和备注 | `R<String>`，已编辑用户的 `sysUserId` | `Admin:Rights:SysUser:UpdateById` |
@@ -37,7 +47,7 @@
 | `POST /rights/sys-user/reset-pwd` | `sysUserId`、新的 `sysUserPwd` | `R<Void>`，`code=0` 且 `data` 为空 | `Admin:Rights:SysUser:ResetPwd` |
 | `POST /rights/sys-user/delete-by-id` | 查询参数 `sysUserId` | `R<Void>`，`code=0` 且 `data` 为空 | `Admin:Rights:SysUser:DeleteById` |
 
-按 ID 操作时，`sysUserId` 为必填的非空白字符串，服务端按传入值查找有效用户。
+按 ID 操作时，`sysUserId` 必填且不能为纯空白，最多 32 个字符，无 UUID 格式限制。缺失必填查询参数返回 `400 / 1001`，提交空白或超长 ID 返回 `400 / 1000`。
 
 删除调用示例为 `POST /rights/sys-user/delete-by-id?sysUserId=<用户ID>`。
 
@@ -49,10 +59,10 @@
 - HTTP 入口命名为 `SysUserController`。Facade 与 Service 分别使用 `ISysUserFacade`、`ISysUserService` 和同名职责实现。Entity 使用 `SysUser`，Mapper 使用 `SysUserMapper`，持久化条件由 Service 封装。
 - Controller 和 Facade 对同一动作使用同名方法。分页、详情、新增、编辑、删除、重置密码和启停分别使用 `doPageGrid`、`doGetById`、`doCreate`、`doUpdateById`、`doDeleteById`、`doResetPwd` 和 `doEnabledById`。
 - `ISysUserService` 继承 `ICrudService<SysUser>`，复用 `getOptById`、`save`、`updateById` 和 `deleteById`。单笔查询返回 `Optional<SysUser>`，分页返回 `PageResult<SysUser>`，写入返回 `boolean`。界面编辑将资料字段合并到查询所得实体，再由 Facade 调用 `updateById` 并处理写入结果。
-- `SysUserService.listPage(SysUserPageQuery)` 组装账号、名称、启停和排序条件，再调用通用分页方法。启停和重置密码复用 `updateFieldsById`，由 Wrapper 逐列设置允许写入的值。账号代码和密码散列的实体更新策略为 `NEVER`。密码散列配置为 `select = false`，由登录查询显式读取，重置时使用 Wrapper 写入。
+- `SysUserService.listPage(SysUserPageQuery)` 使用 [SysUserMapper.xml](../src/main/resources/mapper/rights/SysUserMapper.xml) 的分页查询。分页和按 ID 管理共用范围条件。启停和重置密码复用 `updateFieldsById`，由 Wrapper 逐列设置允许写入的值。账号代码和密码散列的实体更新策略为 `NEVER`。密码散列配置为 `select = false`，由登录查询显式读取，重置时使用 Wrapper 写入。
 - 输入放 `domain.dto.param`，命名为 `SysUserPageQuery`、`SysUserCreateParam`、`SysUserUpdateParam` 或具体动作加 `Param`。输出放 `domain.dto.result`，列表使用 `SysUserRow`，详情使用 `SysUserDetail`。
 - `modules.rights.convert` 下的 `SysUserConvert` 使用 MapStruct 映射创建、编辑、列表和详情字段。创建和编辑分别声明允许写入的字段。Facade 负责密码编码和写入编排。
-- Website 配置数据源并引入 Admin 后，由 `AdminAutoConfiguration` 自动注册业务组件和 HTTP 路由。
+- Servlet Website 配置数据源和 Redis 并引入 Admin 后，用户管理组件及 HTTP 路由自动注册。扫描范围和两种 `@Mapper` 的用法见 [Admin 组件注册](../../../joeable-starter-modules/_document/security.md#admin-组件注册)。
 
 ## 本地验收
 

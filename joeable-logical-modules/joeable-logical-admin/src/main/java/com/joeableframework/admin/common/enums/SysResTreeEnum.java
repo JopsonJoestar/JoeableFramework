@@ -1,14 +1,19 @@
 package com.joeableframework.admin.common.enums;
 
+import cn.hutool.core.lang.Assert;
+import cn.hutool.core.util.EnumUtil;
 import cn.hutool.crypto.digest.DigestUtil;
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.Getter;
 
 @Getter
 public enum SysResTreeEnum {
 
-    WEBSITE("website", "网页后台"),
-    PDA("pda", "PDA");
+    SYS_RES_WEB_ROOT("SYS_RES_WEB_TREE", "网页后台"),
+    SYS_RES_PDA_ROOT("SYS_RES_PDA_TREE", "手持终端");
 
+    @JsonValue
     private final String code;
     private final String label;
     private final String id;
@@ -17,5 +22,10 @@ public enum SysResTreeEnum {
         this.code = code;
         this.label = label;
         this.id = DigestUtil.md5Hex(code);
+    }
+
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static SysResTreeEnum fromCode(String code) {
+        return Assert.notNull(EnumUtil.getBy(SysResTreeEnum.class, SysResTreeEnum::getCode, code), "未知资源树编码");
     }
 }

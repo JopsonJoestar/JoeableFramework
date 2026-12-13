@@ -2,6 +2,33 @@
 
 `joeable-starter-core` 提供 Forest、XFile、dom4j、MapStruct 和 TransmittableThreadLocal。版本由 `joeable-dependencies` 管理。
 
+## 参数校验
+
+默认 [GlobalExceptionHandler](../joeable-starter-core/src/main/java/com/joeableframework/core/handler/GlobalExceptionHandler.java) 将 Spring MVC 的请求参数错误放在 `R.data.errors`。缺失必填的 `@RequestParam`、请求头或文件分段返回 `400 / 1001`。DTO 字段缺失、方法参数校验失败、类型转换失败和无法读取的 JSON 返回 `400 / 1000`。
+
+```json
+{
+  "code": 1000,
+  "message": "请求参数无效",
+  "data": {
+    "errors": [
+      { "field": "sysUserCode", "message": "登录账号不能为空" },
+      { "field": "sysUserPwd", "message": "密码至少需要8个字符" }
+    ]
+  }
+}
+```
+
+- 每个字段保留一条提示。路径支持 `routeMeta.icon` 和 `extraOrgIds[1]`。表单级错误和无法定位到字段的请求体错误使用 `field: null`。
+- JSON 反序列化失败时只返回能定位到的绑定错误，后续字段校验尚未执行。方法返回值校验失败按服务端错误处理。
+- 跨字段规则可主动抛出 [InvalidArgumentException](../joeable-starter-core/src/main/java/com/joeableframework/core/exception/InvalidArgumentException.java)，例如 `throw new InvalidArgumentException(null, "不能同时提交两种筛选条件");`。能定位到字段时第一个参数传字段路径。主动异常和注解的固定提示会展示给客户端，禁止拼入请求原值、正则或底层异常。
+
+## 服务暂不可用
+
+Servlet 应用使用默认 [GlobalExceptionHandler](../joeable-starter-core/src/main/java/com/joeableframework/core/handler/GlobalExceptionHandler.java) 时，可在明确无法提供服务的操作边界抛出 [ServiceUnavailableException](../joeable-starter-core/src/main/java/com/joeableframework/core/exception/ServiceUnavailableException.java)。有原始异常时用带 `cause` 的构造器保留故障原因。处理器记录告警，响应为 HTTP `503`、业务码 `5001` 和固定提示「服务暂不可用」，附带 `Cache-Control: no-store`。内部异常信息仅用于诊断。
+
+仅显式抛出的该异常使用上述映射。`BusinessException` 保持 HTTP `200` 和指定业务码，Spring MVC 按状态处理的其他 5xx 异常保留原 HTTP 状态和业务码 `5000`，未识别异常返回 `500 / 9000`。
+
 ## Forest HTTP 客户端
 
 用 `@ForestScan(basePackageClasses = CatalogClient.class)` 指定客户端接口所在的包，在 `forest.variables.catalogBaseUrl` 配置服务地址。注入客户端后即可调用远程接口，JSON 请求和响应复用应用的 Jackson 3 `JsonMapper`。应用可以声明自己的 `ForestJsonConverter` Bean，或用 `forest.converters.json.type` 指定转换器类。

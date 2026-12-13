@@ -1,8 +1,10 @@
 package com.joeableframework.admin.modules.rights.domain.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.mybatisplus.entity.CrudEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
@@ -26,9 +28,9 @@ public class SysRes extends CrudEntity {
     @Schema(description = "资源名称")
     private String sysResName;
 
-    @TableField(value = "sys_res_type")
+    @TableField(value = "sys_res_type", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "资源类型")
-    private String sysResType;
+    private SysResTypeEnum sysResType;
 
     @TableField(value = "route_name")
     @Schema(description = "路由名称")

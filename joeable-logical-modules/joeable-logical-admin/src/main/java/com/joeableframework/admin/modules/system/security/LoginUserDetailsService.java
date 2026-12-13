@@ -6,11 +6,13 @@ import com.joeableframework.security.principal.LoginUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
+@Service
 @RequiredArgsConstructor
 public class LoginUserDetailsService implements UserDetailsService {
 
@@ -18,12 +20,12 @@ public class LoginUserDetailsService implements UserDetailsService {
 
     @Override
     public LoginUserDetails loadUserByUsername(String sysUserCode) {
-        SysUser user = sysUserService.getBySysUserCode(sysUserCode)
+        SysUser sysUser = sysUserService.getBySysUserCode(sysUserCode)
                 .filter(account -> StringUtils.hasText(account.getSysUserPwd()))
                 .orElseThrow(() -> new UsernameNotFoundException("Login credentials are unavailable"));
-        LocalDateTime loginLockedUntil = user.getLoginLockedUntil();
+        LocalDateTime loginLockedUntil = sysUser.getLoginLockedUntil();
         boolean accountNonLocked = loginLockedUntil == null || !loginLockedUntil.isAfter(LocalDateTime.now(ZoneOffset.UTC));
-        return LoginUserDetails.forPasswordAuthentication(user.getSysUserId(), user.getSysUserCode(),
-                user.getSysUserName(), user.getSysUserPwd(), Boolean.TRUE.equals(user.getEnabled()), accountNonLocked);
+        return LoginUserDetails.forPasswordAuthentication(sysUser.getSysUserId(), sysUser.getSysUserCode(),
+                sysUser.getSysUserName(), sysUser.getSysUserPwd(), Boolean.TRUE.equals(sysUser.getEnabled()), accountNonLocked);
     }
 }

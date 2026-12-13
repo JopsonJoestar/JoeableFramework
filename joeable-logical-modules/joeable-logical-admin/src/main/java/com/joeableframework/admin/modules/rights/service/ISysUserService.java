@@ -13,16 +13,20 @@ public interface ISysUserService extends ICrudService<SysUser> {
 
     PageResult<SysUser> listPage(SysUserPageQuery query);
 
-    boolean existsCode(String sysUserCode);
+    void requireUserManagementAccess(String sysUserId);
+
+    boolean existsBySysUserId(String sysUserId);
+
+    boolean existsBySysUserCode(String sysUserCode);
 
     Optional<SysUser> getBySysUserCode(String sysUserCode);
 
-    boolean updateLoginFailuresById(SysUser user, int loginFailCount, @Nullable LocalDateTime loginFailStart,
+    boolean updateLoginFailuresById(SysUser sysUser, int loginFailCount, @Nullable LocalDateTime loginFailStart,
                                    @Nullable LocalDateTime loginLockedUntil);
 
-    boolean updateLastLoginById(SysUser user, LocalDateTime lastLoginTime, String lastLoginIp);
+    boolean updateLastLoginById(SysUser sysUser, LocalDateTime lastLoginTime, String lastLoginIp);
 
-    boolean updateEnabledById(SysUser user, Boolean enabled);
+    boolean updateEnabledById(SysUser sysUser, Boolean enabled);
 
-    boolean updatePwdHashById(SysUser user, String pwdHash);
+    boolean updatePwdHashById(SysUser sysUser, String pwdHash);
 }

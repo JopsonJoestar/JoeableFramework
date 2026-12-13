@@ -1,42 +1,73 @@
-import type {
-  ComponentRecordType,
-  GenerateMenuAndRoutesOptions,
-} from '@vben/types';
+import type { Router } from 'vue-router';
+
+import type { ComponentRecordType } from '@vben/types';
+
+import type { LoginContextResult } from '#/api/system/login/model';
 
 import { generateAccessible } from '@vben/access';
 import { preferences } from '@vben/preferences';
+import { cloneDeep, resetStaticRoutes } from '@vben/utils';
 
-import { message } from 'antdv-next';
+import { BasicLayout } from '#/layouts';
 
-import { getAllMenusApi } from '#/api';
-import { BasicLayout, IFrameView } from '#/layouts';
-import { $t } from '#/locales';
+import { toMenuRoutes } from './menu';
+import { accessRoutes, coreRouteNames, routes } from './routes';
 
-const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
+const pageMap: ComponentRecordType = import.meta.glob([
+  '../views/**/*.vue',
+  '!../views/_core/**',
+  '!../views/rights/**/components/**',
+  '!../views/rights/sys-res/**',
+]);
 
-async function generateAccess(options: GenerateMenuAndRoutesOptions) {
-  const pageMap: ComponentRecordType = import.meta.glob('../views/**/*.vue');
+export const businessViews = Object.keys(pageMap).map((file) =>
+  file.slice('../views'.length, -'.vue'.length),
+);
 
-  const layoutMap: ComponentRecordType = {
-    BasicLayout,
-    IFrameView,
-  };
+businessViews.sort();
 
-  return await generateAccessible(preferences.app.accessMode, {
-    ...options,
-    fetchMenuListAsync: async () => {
-      message.loading({
-        content: `${$t('common.loadingMenu')}...`,
-        duration: 1.5,
-      });
-      return await getAllMenusApi();
-    },
-    // 可以指定没有权限跳转403页面
-    forbiddenComponent,
-    // 如果 route.meta.menuVisibleWithForbidden = true
-    layoutMap,
+export function resetRoutes(router: Router) {
+  resetStaticRoutes(router, routes);
+  // generateAccessible 会修改根路由的 children，重新注册干净的根布局。
+  const root = routes.find((route) => route.name === 'Root');
+  if (root) router.addRoute(cloneDeep(root));
+}
+
+export function generateAccess(router: Router, context: LoginContextResult) {
+  const reserved = new Set([
+    ...coreRouteNames.map(String),
+    'Dashboard',
+    'FallbackNotFound',
+    'SuperAdminOps',
+    'SysRes',
+    'Workspace',
+  ]);
+  const menus = toMenuRoutes(context.menus, pageMap, reserved);
+  return generateAccessible(preferences.app.accessMode, {
+    fetchMenuListAsync: async () => menus,
+    forbiddenComponent: () => import('#/views/_core/fallback/forbidden.vue'),
+    layoutMap: { BasicLayout },
     pageMap,
+    roles: [context.currentRights.sysRoleCode],
+    router,
+    routes: accessRoutes,
   });
 }
 
-export { generateAccess };
+export function authorizedPath(router: Router, target: unknown) {
+  if (
+    typeof target === 'string' &&
+    /^\/(?!\/)/.test(target) &&
+    !target.includes('\\')
+  ) {
+    const route = router.resolve(target);
+    if (
+      route.name &&
+      route.name !== 'FallbackNotFound' &&
+      !coreRouteNames.includes(route.name)
+    ) {
+      return route.fullPath;
+    }
+  }
+  return preferences.app.defaultHomePath;
+}

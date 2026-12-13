@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.domain.dto.param;
 
+import com.joeableframework.admin.common.validation.RequiredId;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -12,12 +13,12 @@ import lombok.Setter;
 @Schema(description = "编辑系统用户资料")
 public class SysUserUpdateParam {
 
-    @NotBlank
+    @RequiredId
     @Schema(description = "用户 ID", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserId;
 
-    @NotBlank
-    @Size(max = 100)
+    @NotBlank(message = "显示名称不能为空")
+    @Size(max = 100, message = "显示名称最多 100 个字符")
     @Schema(description = "显示名称", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserName;
 
@@ -25,7 +26,7 @@ public class SysUserUpdateParam {
     @Schema(description = "手机号")
     private String sysUserMobile;
 
-    @Email
+    @Email(message = "邮箱格式不正确")
     @Size(max = 254)
     @Schema(description = "邮箱")
     private String sysUserEmail;

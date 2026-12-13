@@ -9,17 +9,19 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SysUserConvertTest {
 
-    private final SysUserConvert convert = Mappers.getMapper(SysUserConvert.class);
+    private final SysUserConvert sysUserConvert = Mappers.getMapper(SysUserConvert.class);
 
     @Test
     void mapsOnlyAllowedCreateFields() {
-        var param = new SysUserCreateParam();
-        param.setSysUserCode("  alice  ");
+        var param = JsonMapper.builder().build().readValue("""
+                {"sysUserCode":"  alice  "}
+                """, SysUserCreateParam.class);
         param.setSysUserName("测试用户");
         param.setSysUserPwd("create-test-password");
         param.setEnabled(false);
@@ -27,19 +29,19 @@ class SysUserConvertTest {
         param.setSysUserEmail("alice@example.test");
         param.setRemark("新增备注");
 
-        SysUser user = convert.toEntity(param);
+        SysUser sysUser = sysUserConvert.toEntity(param);
 
-        assertThat(user.getSysUserCode()).isEqualTo("alice");
-        assertThat(user.getSysUserName()).isEqualTo("测试用户");
-        assertThat(user.getEnabled()).isFalse();
-        assertThat(user.getLoginFailCount()).isZero();
-        assertThat(user.getSysUserMobile()).isEqualTo("12345");
-        assertThat(user.getSysUserEmail()).isEqualTo("alice@example.test");
-        assertThat(user.getRemark()).isEqualTo("新增备注");
-        assertThat(user.getSysUserId()).isNull();
-        assertThat(user.getSysUserPwd()).isNull();
-        assertThat(user.getVersion()).isNull();
-        assertThat(user.getDeleted()).isNull();
+        assertThat(sysUser.getSysUserCode()).isEqualTo("alice");
+        assertThat(sysUser.getSysUserName()).isEqualTo("测试用户");
+        assertThat(sysUser.getEnabled()).isFalse();
+        assertThat(sysUser.getLoginFailCount()).isZero();
+        assertThat(sysUser.getSysUserMobile()).isEqualTo("12345");
+        assertThat(sysUser.getSysUserEmail()).isEqualTo("alice@example.test");
+        assertThat(sysUser.getRemark()).isEqualTo("新增备注");
+        assertThat(sysUser.getSysUserId()).isNull();
+        assertThat(sysUser.getSysUserPwd()).isNull();
+        assertThat(sysUser.getVersion()).isNull();
+        assertThat(sysUser.getDeleted()).isNull();
     }
 
     @ParameterizedTest
@@ -53,30 +55,30 @@ class SysUserConvertTest {
         param.setSysUserEmail(value);
         param.setRemark(value);
 
-        SysUser user = convert.toEntity(param);
+        SysUser sysUser = sysUserConvert.toEntity(param);
 
-        assertThat(user.getEnabled()).isTrue();
-        assertThat(user.getLoginFailCount()).isZero();
-        assertThat(user.getSysUserMobile()).isEqualTo(value);
-        assertThat(user.getSysUserEmail()).isEqualTo(value);
-        assertThat(user.getRemark()).isEqualTo(value);
+        assertThat(sysUser.getEnabled()).isTrue();
+        assertThat(sysUser.getLoginFailCount()).isZero();
+        assertThat(sysUser.getSysUserMobile()).isEqualTo(value);
+        assertThat(sysUser.getSysUserEmail()).isEqualTo(value);
+        assertThat(sysUser.getRemark()).isEqualTo(value);
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" \t "})
     void replacesProfileFieldsAndKeepsIdentityAndPersistenceState(String value) {
-        var user = new SysUser();
-        user.setSysUserId("stored-id");
-        user.setSysUserCode("alice");
-        user.setSysUserMobile("12345");
-        user.setSysUserEmail("alice@example.test");
-        user.setRemark("旧备注");
-        user.setSysUserPwd("stored-hash");
-        user.setEnabled(false);
-        user.setLoginFailCount(4);
-        user.setVersion(8L);
-        user.setDeleted(0);
+        var sysUser = new SysUser();
+        sysUser.setSysUserId("stored-id");
+        sysUser.setSysUserCode("alice");
+        sysUser.setSysUserMobile("12345");
+        sysUser.setSysUserEmail("alice@example.test");
+        sysUser.setRemark("旧备注");
+        sysUser.setSysUserPwd("stored-hash");
+        sysUser.setEnabled(false);
+        sysUser.setLoginFailCount(4);
+        sysUser.setVersion(8L);
+        sysUser.setDeleted(0);
         var param = new SysUserUpdateParam();
         param.setSysUserId("request-id");
         param.setSysUserName("新名称");
@@ -84,32 +86,32 @@ class SysUserConvertTest {
         param.setSysUserEmail(value);
         param.setRemark(value);
 
-        convert.toEntity(param, user);
+        sysUserConvert.toEntity(param, sysUser);
 
-        assertThat(user.getSysUserName()).isEqualTo("新名称");
-        assertThat(user.getSysUserMobile()).isEqualTo(value);
-        assertThat(user.getSysUserEmail()).isEqualTo(value);
-        assertThat(user.getRemark()).isEqualTo(value);
-        assertThat(user.getSysUserId()).isEqualTo("stored-id");
-        assertThat(user.getSysUserCode()).isEqualTo("alice");
-        assertThat(user.getSysUserPwd()).isEqualTo("stored-hash");
-        assertThat(user.getEnabled()).isFalse();
-        assertThat(user.getLoginFailCount()).isEqualTo(4);
-        assertThat(user.getVersion()).isEqualTo(8L);
-        assertThat(user.getDeleted()).isZero();
+        assertThat(sysUser.getSysUserName()).isEqualTo("新名称");
+        assertThat(sysUser.getSysUserMobile()).isEqualTo(value);
+        assertThat(sysUser.getSysUserEmail()).isEqualTo(value);
+        assertThat(sysUser.getRemark()).isEqualTo(value);
+        assertThat(sysUser.getSysUserId()).isEqualTo("stored-id");
+        assertThat(sysUser.getSysUserCode()).isEqualTo("alice");
+        assertThat(sysUser.getSysUserPwd()).isEqualTo("stored-hash");
+        assertThat(sysUser.getEnabled()).isFalse();
+        assertThat(sysUser.getLoginFailCount()).isEqualTo(4);
+        assertThat(sysUser.getVersion()).isEqualTo(8L);
+        assertThat(sysUser.getDeleted()).isZero();
     }
 
     @Test
     void mapsListAndDetailFields() {
-        var user = new SysUser();
-        user.setSysUserId("user-id");
-        user.setSysUserName("测试用户");
-        user.setEnabled(true);
-        user.setRemark("用户详情备注");
-        user.setUpdateId("operator-id");
+        var sysUser = new SysUser();
+        sysUser.setSysUserId("user-id");
+        sysUser.setSysUserName("测试用户");
+        sysUser.setEnabled(true);
+        sysUser.setRemark("用户详情备注");
+        sysUser.setUpdateId("operator-id");
 
-        var row = convert.toRow(user);
-        var detail = convert.toDetail(user);
+        var row = sysUserConvert.toRow(sysUser);
+        var detail = sysUserConvert.toDetail(sysUser);
 
         assertThat(row.getSysUserId()).isEqualTo("user-id");
         assertThat(row.getSysUserName()).isEqualTo("测试用户");

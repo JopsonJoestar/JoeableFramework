@@ -1,6 +1,99 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.joeableframework.admin.modules.rights.mapper.SysResMapper">
+    <!-- 管理视图保留停用节点、空目录及按钮，和授权导航分开查询。 -->
+    <select id="listByRootId" resultType="com.joeableframework.admin.modules.rights.domain.dto.result.SysResNode">
+        WITH RECURSIVE tree AS (
+            SELECT sys_res_id FROM sys_res WHERE parent_id = #{rootId} AND deleted = 0
+            UNION ALL
+            SELECT r.sys_res_id FROM tree t JOIN sys_res r ON r.parent_id = t.sys_res_id AND r.deleted = 0
+        )
+        SELECT r.sys_res_id AS sysResId, r.parent_id AS parentId, r.sys_res_name AS sysResName,
+               r.sys_res_type AS sysResType, r.route_name AS routeName, r.route_path AS routePath,
+               r.permission, r.sort_no AS sortNo, r.enabled
+          FROM tree t JOIN sys_res r ON r.sys_res_id = t.sys_res_id
+         ORDER BY r.sort_no, r.sys_res_id
+    </select>
+
+    <select id="listSelfAndAncestorsBySysResId" resultType="com.joeableframework.admin.modules.rights.domain.dto.result.SysResRow">
+        WITH RECURSIVE ancestors AS (
+            SELECT sys_res_id, parent_id, sys_res_type FROM sys_res WHERE sys_res_id = #{sysResId} AND deleted = 0
+            UNION DISTINCT
+            SELECT r.sys_res_id, r.parent_id, r.sys_res_type
+              FROM ancestors a JOIN sys_res r ON r.sys_res_id = a.parent_id AND r.deleted = 0
+        )
+        SELECT sys_res_id AS sysResId, parent_id AS parentId, sys_res_type AS sysResType FROM ancestors
+    </select>
+
+    <select id="listDuplicateRouteNameIndexes" resultType="java.lang.Integer">
+        SELECT ord - 1
+        FROM (
+            SELECT jt.ord, ROW_NUMBER() OVER (
+                PARTITION BY jt.route_name COLLATE utf8mb4_0900_ai_ci ORDER BY jt.ord
+            ) AS occurrence_no
+            FROM JSON_TABLE(#{routeNamesJson}, '$[*]' COLUMNS (
+                ord FOR ORDINALITY,
+                route_name VARCHAR(100) CHARACTER SET utf8mb4 PATH '$'
+            )) AS jt
+        ) AS ranked
+        WHERE occurrence_no > 1
+        ORDER BY ord
+    </select>
+
+    <select id="existsByRootIdAndRouteName" resultType="boolean">
+        WITH RECURSIVE candidates AS (
+            SELECT parent_id FROM sys_res WHERE route_name = #{routeName} AND deleted = 0
+            <if test="excludeId != null">AND sys_res_id != #{excludeId}</if>
+            UNION DISTINCT
+            SELECT r.parent_id FROM candidates c JOIN sys_res r ON r.sys_res_id = c.parent_id AND r.deleted = 0
+        )
+        SELECT EXISTS (SELECT 1 FROM candidates WHERE parent_id = #{rootId})
+    </select>
+
+    <!-- 权限码包含已逻辑删除的资源。 -->
+    <select id="existsByPermission" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM sys_res WHERE permission = #{permission}
+            <if test="excludeId != null">AND sys_res_id != #{excludeId}</if>
+        )
+    </select>
+
+    <select id="existsRoleAuthBySysResId" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM sys_res r JOIN sys_role_auth a ON a.sys_res_id = r.sys_res_id AND a.deleted = 0
+             WHERE r.sys_res_id = #{sysResId} AND r.deleted = 0
+        )
+    </select>
+
+    <select id="listWebsiteMenusBySysRoleId" resultType="com.joeableframework.admin.modules.rights.domain.dto.result.SysResMenu">
+        <bind name="folderType" value="@com.joeableframework.admin.common.enums.SysResTypeEnum@FOLDER.getCode()"/>
+        <bind name="menuType" value="@com.joeableframework.admin.common.enums.SysResTypeEnum@MENU.getCode()"/>
+        WITH RECURSIVE website_res AS (
+            SELECT r.sys_res_id, r.sys_res_type
+              FROM sys_res r
+             WHERE r.parent_id = #{websiteRoot} AND r.sys_res_type IN (#{folderType}, #{menuType})
+               AND r.enabled = 1 AND r.deleted = 0
+            UNION ALL
+            SELECT r.sys_res_id, r.sys_res_type
+              FROM website_res p
+              JOIN sys_res r ON r.parent_id = p.sys_res_id
+             WHERE p.sys_res_type = #{folderType} AND r.sys_res_type IN (#{folderType}, #{menuType})
+               AND r.enabled = 1 AND r.deleted = 0
+        )
+        SELECT r.sys_res_id AS sysResId, r.parent_id AS parentId, r.sys_res_name AS sysResName,
+               r.sys_res_type AS sysResType, r.route_name AS routeName, r.route_path AS routePath,
+               r.component, r.route_meta AS routeMeta
+          FROM website_res w
+          JOIN sys_res r ON r.sys_res_id = w.sys_res_id
+        <if test="!administrator">
+         WHERE w.sys_res_type = #{folderType} OR EXISTS (
+                 SELECT 1 FROM sys_role_auth a
+                  WHERE a.sys_role_id = #{sysRoleId} AND a.sys_res_id = w.sys_res_id AND a.deleted = 0
+               )
+        </if>
+         ORDER BY r.sort_no, r.sys_res_id
+    </select>
+
     <select id="listPermissionsBySysRoleId" resultType="java.lang.String">
         <!-- 只沿候选资源的父链回溯。每一级都有效且最终到达约定根标识，才返回原资源的权限码。 -->
         WITH RECURSIVE res_path AS (
@@ -19,6 +112,9 @@
         )
         SELECT permission
           FROM res_path
-         WHERE parent_id IN (#{websiteRoot}, #{pdaRoot})
+         WHERE parent_id IN
+        <foreach collection="rootIds" item="rootId" open="(" separator="," close=")">
+            #{rootId}
+        </foreach>
     </select>
 </mapper>

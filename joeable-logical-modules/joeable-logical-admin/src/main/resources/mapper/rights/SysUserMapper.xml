@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.admin.modules.rights.mapper.SysUserMapper">
+
+    <!-- 分页和按 ID 操作共用账号级边界。停用身份也必须检查，任何越界身份都会排除整个账号。 -->
+    <sql id="managementScope">
+        <bind name="scopeSelf" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SELF.getValue()"/>
+        <bind name="scopeDepartment" value="@com.joeableframework.datascope.authorization.DataScopeEnum@DEPARTMENT.getValue()"/>
+        <bind name="scopeSubtree" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SUBTREE.getValue()"/>
+        <bind name="scopeAll" value="@com.joeableframework.datascope.authorization.DataScopeEnum@ALL.getValue()"/>
+        AND u.sys_user_id != #{loginUser.sysUserId}
+        AND (u.create_id = #{loginUser.sysUserId} OR EXISTS (
+            SELECT 1 FROM sys_rights i WHERE i.sys_user_id = u.sys_user_id AND i.deleted = 0
+        ))
+        AND NOT EXISTS (
+            WITH RECURSIVE subroles AS (
+                SELECT sys_role_id FROM sys_role WHERE parent_id = #{loginUser.sysRoleId} AND deleted = 0
+                UNION DISTINCT
+                SELECT r.sys_role_id FROM sys_role r JOIN subroles s ON r.parent_id = s.sys_role_id
+                 WHERE r.deleted = 0
+            ), allowed_orgs AS (
+                SELECT o.sys_org_id FROM sys_org o
+                JOIN sys_rights a ON a.sys_rights_id = #{loginUser.sysRightsId} AND a.deleted = 0
+                WHERE o.deleted = 0 AND o.sys_org_code LIKE CONCAT(#{loginUser.sysOrgCode}, '%')
+                  AND (a.data_scope IN (#{scopeSubtree},#{scopeAll}) OR (a.data_scope = #{scopeDepartment} AND o.sys_org_id = a.sys_org_id)
+                       OR EXISTS (SELECT 1 FROM sys_rights_extra x WHERE x.sys_rights_id = a.sys_rights_id
+                                   AND x.deleted = 0 AND x.sys_org_id = o.sys_org_id AND o.enabled = 1))
+            )
+            SELECT 1 FROM sys_rights i
+              LEFT JOIN subroles s ON s.sys_role_id = i.sys_role_id
+              LEFT JOIN sys_org o ON i.sys_org_id = o.sys_org_id AND o.deleted = 0
+              LEFT JOIN sys_rights a ON a.sys_rights_id = #{loginUser.sysRightsId} AND a.deleted = 0
+             WHERE i.sys_user_id = u.sys_user_id AND i.deleted = 0
+               AND (s.sys_role_id IS NULL OR i.sys_role_id = #{loginUser.sysRoleId} OR o.sys_org_code IS NULL
+                    OR o.sys_org_code NOT LIKE CONCAT(#{loginUser.sysOrgCode}, '%')
+                    OR a.data_scope IS NULL OR a.data_scope NOT IN (#{scopeSelf},#{scopeDepartment},#{scopeSubtree},#{scopeAll})
+                    OR i.data_scope IS NULL OR i.data_scope NOT IN (#{scopeSelf},#{scopeDepartment},#{scopeSubtree},#{scopeAll})
+                    OR (i.data_scope = #{scopeAll} AND a.data_scope != #{scopeAll})
+                    OR (i.data_scope = #{scopeSubtree} AND a.data_scope NOT IN (#{scopeSubtree},#{scopeAll}))
+                    OR (i.data_scope = #{scopeDepartment} AND NOT EXISTS (SELECT 1 FROM allowed_orgs b WHERE b.sys_org_id = i.sys_org_id))
+                    OR EXISTS (SELECT 1 FROM sys_rights_extra e LEFT JOIN allowed_orgs b ON b.sys_org_id = e.sys_org_id
+                                WHERE e.sys_rights_id = i.sys_rights_id AND e.deleted = 0 AND b.sys_org_id IS NULL))
+        )
+    </sql>
+
+    <select id="existsManageableUserBySysUserId" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_user u WHERE u.sys_user_id = #{sysUserId} AND u.deleted = 0
+            <include refid="managementScope"/>
+        )
+    </select>
+
+    <select id="listManageablePage" resultType="com.joeableframework.admin.modules.rights.domain.entity.SysUser">
+        SELECT u.sys_user_id AS sysUserId, u.sys_user_code AS sysUserCode, u.sys_user_name AS sysUserName,
+               u.sys_user_mobile AS sysUserMobile, u.sys_user_email AS sysUserEmail, u.enabled,
+               u.avatar_file_id AS avatarFileId, u.last_login_time AS lastLoginTime, u.create_time AS createTime
+          FROM sys_user u
+         WHERE u.deleted = 0
+        <if test="loginUser != null">
+            <include refid="managementScope"/>
+        </if>
+        <if test="@org.springframework.util.StringUtils@hasText(query.sysUserCode)">
+            AND u.sys_user_code = #{query.sysUserCode}
+        </if>
+        <if test="@org.springframework.util.StringUtils@hasText(query.sysUserName)">
+            AND u.sys_user_name LIKE CONCAT('%', #{query.sysUserName}, '%')
+        </if>
+        <if test="query.enabled != null">
+            AND u.enabled = #{query.enabled}
+        </if>
+        <if test="query.unassigned == true">
+            AND NOT EXISTS (SELECT 1 FROM sys_rights i WHERE i.sys_user_id = u.sys_user_id AND i.deleted = 0)
+        </if>
+        <if test="query.sysOrgId != null">
+            AND EXISTS (
+                SELECT 1 FROM sys_rights i JOIN sys_org o ON o.sys_org_id = i.sys_org_id
+                JOIN sys_org root ON root.sys_org_id = #{query.sysOrgId} AND root.deleted = 0
+                WHERE i.sys_user_id = u.sys_user_id AND i.deleted = 0 AND o.deleted = 0
+                  AND o.sys_org_code LIKE CONCAT(root.sys_org_code, '%')
+                <if test="loginUser != null">
+                    AND root.sys_org_code LIKE CONCAT(#{loginUser.sysOrgCode}, '%')
+                </if>
+            )
+        </if>
+        ORDER BY u.create_time DESC, u.sys_user_id DESC
+    </select>
+</mapper>
