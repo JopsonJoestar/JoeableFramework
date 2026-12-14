@@ -2,6 +2,17 @@ package com.joeableframework.website.ecwms;
 
 import com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure;
 import com.joeableframework.admin.common.constant.AdminLoginProperties;
+import com.joeableframework.admin.modules.basedata.controller.SysDictController;
+import com.joeableframework.admin.modules.basedata.controller.SysDictItemController;
+import com.joeableframework.admin.modules.basedata.convert.SysDictConvert;
+import com.joeableframework.admin.modules.basedata.convert.SysDictItemConvert;
+import com.joeableframework.admin.modules.basedata.dict.SysDictEnumRegistry;
+import com.joeableframework.admin.modules.basedata.facade.ISysDictFacade;
+import com.joeableframework.admin.modules.basedata.facade.ISysDictItemFacade;
+import com.joeableframework.admin.modules.basedata.mapper.SysDictItemMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysDictMapper;
+import com.joeableframework.admin.modules.basedata.service.ISysDictItemService;
+import com.joeableframework.admin.modules.basedata.service.ISysDictService;
 import com.joeableframework.admin.modules.rights.controller.SysOrgController;
 import com.joeableframework.admin.modules.rights.controller.SysResController;
 import com.joeableframework.admin.modules.rights.controller.SysRightsController;
@@ -81,7 +92,9 @@ class AdminAutoConfigurationTest {
 
     @Test
     void discoversAdminComponentsOnce(@Autowired ApplicationContext context) {
-        for (Class<?> type : List.of(AdminLoginProperties.class, LoginController.class, ILoginFacade.class,
+        for (Class<?> type : List.of(SysDictController.class, SysDictItemController.class, SysDictEnumRegistry.class,
+                ISysDictFacade.class, ISysDictItemFacade.class, ISysDictService.class, ISysDictItemService.class,
+                AdminLoginProperties.class, LoginController.class, ILoginFacade.class,
                 LoginUserDetailsService.class, LoginCredentialStore.class, GlobalExceptionHandler.class,
                 RightsExceptionHandler.class, ISysRightsExtraService.class,
                 SysUserController.class, ISysUserFacade.class, ISysUserService.class,
@@ -112,14 +125,16 @@ class AdminAutoConfigurationTest {
     void separatesMyBatisMappersFromMapStructConverters(@Autowired ApplicationContext context,
                                                        @Autowired SqlSessionFactory sqlSessionFactory) {
         var configuration = sqlSessionFactory.getConfiguration();
-        for (Class<?> type : List.of(SysOrgMapper.class, SysResMapper.class, SysRightsExtraMapper.class,
+        for (Class<?> type : List.of(SysDictMapper.class, SysDictItemMapper.class,
+                SysOrgMapper.class, SysResMapper.class, SysRightsExtraMapper.class,
                 SysRightsMapper.class, SysRoleAuthMapper.class, SysRoleMapper.class, SysUserMapper.class)) {
             String[] names = context.getBeanNamesForType(type);
             assertThat(names).as(type.getSimpleName()).hasSize(1);
             assertThat(context.getBean("&" + names[0])).isInstanceOf(MapperFactoryBean.class);
             assertThat(configuration.hasMapper(type)).as(type.getSimpleName()).isTrue();
         }
-        for (Class<?> type : List.of(SysOrgConvert.class, SysResConvert.class, SysRightsConvert.class,
+        for (Class<?> type : List.of(SysDictConvert.class, SysDictItemConvert.class,
+                SysOrgConvert.class, SysResConvert.class, SysRightsConvert.class,
                 SysRoleConvert.class, SysUserConvert.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).hasSize(1);
             assertThat(context.getBean(type).getClass()).hasAnnotation(Component.class);

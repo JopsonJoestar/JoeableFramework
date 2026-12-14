@@ -71,16 +71,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public @Nullable ResponseEntity<Object> handleBusinessException(BusinessException exception, WebRequest request) {
-        return super.handleExceptionInternal(exception, R.fail(exception.getCode(), exception.getMessage()),
+        return super.handleExceptionInternal(exception, R.fail(exception.getResultCode(), exception.getMessage()),
                 HttpHeaders.EMPTY, HttpStatus.OK, request);
     }
 
     @ExceptionHandler(ServiceUnavailableException.class)
-    public ResponseEntity<R<Void>> handleServiceUnavailableException(ServiceUnavailableException exception) {
+    public @Nullable ResponseEntity<Object> handleServiceUnavailableException(ServiceUnavailableException exception,
+                                                                              WebRequest request) {
         logger.warn("Service unavailable", exception);
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .cacheControl(CacheControl.noStore())
-                .body(R.fail(ResultCode.SERVICE_UNAVAILABLE));
+        return super.handleExceptionInternal(exception, R.fail(ResultCode.SERVICE_UNAVAILABLE), HttpHeaders.EMPTY,
+                HttpStatus.SERVICE_UNAVAILABLE, request);
     }
 
     @ExceptionHandler(Exception.class)
@@ -107,26 +107,32 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(Exception exception, @Nullable Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        Object responseBody = body;
-        if (status.isError()) {
-            R<ValidationResult> failure = R.fail(resolveResultCode(exception, status));
-            if (status.value() == HttpStatus.BAD_REQUEST.value()) {
-                List<ValidationError> errors = requestErrors(exception);
-                if (!errors.isEmpty()) {
-                    failure.setData(new ValidationResult(errors));
-                }
+        // 内容协商失败时保留 HTTP 406，不能再写入标准 JSON 响应。
+        if (!status.isError() || status.value() == HttpStatus.NOT_ACCEPTABLE.value()) {
+            return super.handleExceptionInternal(exception, body, headers, status, request);
+        }
+
+        R<ValidationResult> failure = R.fail(resolveResultCode(exception, status));
+        if (status.value() == HttpStatus.BAD_REQUEST.value()) {
+            List<ValidationError> errors = requestErrors(exception);
+            if (!errors.isEmpty()) {
+                failure.setData(new ValidationResult(errors));
             }
-            responseBody = failure;
         }
-        ResponseEntity<Object> response = super.handleExceptionInternal(exception, responseBody, headers, status, request);
-        if (response != null && exception instanceof InvalidArgumentException) {
-            return ResponseEntity.status(status).headers(response.getHeaders()).cacheControl(CacheControl.noStore())
-                    .body(responseBody);
+        return super.handleExceptionInternal(exception, failure, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(@Nullable Object body, HttpHeaders headers,
+                                                          HttpStatusCode status, WebRequest request) {
+        // 保留 MVC 对原始异常的分类、已提交响应检查和 5xx 观测，只在写出标准响应时使用 200。
+        if (status.value() == HttpStatus.NOT_ACCEPTABLE.value()) {
+            return ResponseEntity.status(status).headers(headers).build();
         }
-        if (response != null && status.value() == HttpStatus.NOT_ACCEPTABLE.value()) {
-            return ResponseEntity.status(status).headers(response.getHeaders()).build();
+        if (body instanceof R<?>) {
+            return ResponseEntity.ok().headers(headers).cacheControl(CacheControl.noStore()).body(body);
         }
-        return response;
+        return super.createResponseEntity(body, headers, status, request);
     }
 
     private static List<ValidationError> requestErrors(Exception exception) {
@@ -244,18 +250,47 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private static ResultCode resolveResultCode(Exception exception, HttpStatusCode status) {
-        if (status.is5xxServerError()) {
-            return ResultCode.INTERNAL_ERROR;
-        }
         return switch (status.value()) {
             case 400 -> exception instanceof MissingRequestValueException
                     || exception instanceof MissingServletRequestPartException
                     ? ResultCode.REQUIRED_ARGUMENT_MISSING : ResultCode.INVALID_ARGUMENT;
             case 401 -> ResultCode.UNAUTHENTICATED;
+            case 402 -> ResultCode.PAYMENT_REQUIRED;
             case 403 -> ResultCode.FORBIDDEN;
             case 404 -> ResultCode.RESOURCE_NOT_FOUND;
+            case 405 -> ResultCode.METHOD_NOT_ALLOWED;
+            case 407 -> ResultCode.PROXY_AUTHENTICATION_REQUIRED;
+            case 408 -> ResultCode.REQUEST_TIMEOUT;
             case 409 -> ResultCode.RESOURCE_CONFLICT;
-            default -> ResultCode.INVALID_ARGUMENT;
+            case 410 -> ResultCode.RESOURCE_GONE;
+            case 411 -> ResultCode.LENGTH_REQUIRED;
+            case 412 -> ResultCode.PRECONDITION_FAILED;
+            case 413 -> ResultCode.CONTENT_TOO_LARGE;
+            case 414 -> ResultCode.URI_TOO_LONG;
+            case 415 -> ResultCode.UNSUPPORTED_MEDIA_TYPE;
+            case 416 -> ResultCode.RANGE_NOT_SATISFIABLE;
+            case 417 -> ResultCode.EXPECTATION_FAILED;
+            case 421 -> ResultCode.MISDIRECTED_REQUEST;
+            case 422 -> ResultCode.BUSINESS_RULE_VIOLATION;
+            case 423 -> ResultCode.RESOURCE_LOCKED;
+            case 424 -> ResultCode.FAILED_DEPENDENCY;
+            case 425 -> ResultCode.TOO_EARLY;
+            case 426 -> ResultCode.UPGRADE_REQUIRED;
+            case 428 -> ResultCode.PRECONDITION_REQUIRED;
+            case 429 -> ResultCode.TOO_MANY_REQUESTS;
+            case 431 -> ResultCode.REQUEST_HEADER_FIELDS_TOO_LARGE;
+            case 451 -> ResultCode.UNAVAILABLE_FOR_LEGAL_REASONS;
+            case 500 -> ResultCode.INTERNAL_ERROR;
+            case 501 -> ResultCode.NOT_IMPLEMENTED;
+            case 502 -> ResultCode.DEPENDENCY_ERROR;
+            case 503 -> ResultCode.SERVICE_UNAVAILABLE;
+            case 504 -> ResultCode.DEPENDENCY_TIMEOUT;
+            case 505 -> ResultCode.HTTP_VERSION_NOT_SUPPORTED;
+            case 506 -> ResultCode.VARIANT_ALSO_NEGOTIATES;
+            case 507 -> ResultCode.INSUFFICIENT_STORAGE;
+            case 508 -> ResultCode.LOOP_DETECTED;
+            case 511 -> ResultCode.NETWORK_AUTHENTICATION_REQUIRED;
+            default -> status.is5xxServerError() ? ResultCode.INTERNAL_ERROR : ResultCode.INVALID_ARGUMENT;
         };
     }
 }

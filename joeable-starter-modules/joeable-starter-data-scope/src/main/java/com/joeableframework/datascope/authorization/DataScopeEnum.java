@@ -1,46 +1,32 @@
 package com.joeableframework.datascope.authorization;
 
+import cn.hutool.core.lang.Assert;
+import cn.hutool.core.util.EnumUtil;
 import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.joeableframework.core.annotation.SysDict;
+import com.joeableframework.core.enums.IBaseEnum;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 
-import java.util.Arrays;
-import java.util.Optional;
-
-public enum DataScopeEnum {
+@Getter
+@RequiredArgsConstructor
+@SysDict(code = "DATA_SCOPE", label = "数据范围")
+public enum DataScopeEnum implements IBaseEnum {
 
     SELF("1", "仅本人"),
-    DEPARTMENT("2", "仅部门"),
-    SUBTREE("3", "部门及下级"),
-    ALL("9", "全部数据权限");
+    DEPARTMENT("2", "仅本部门"),
+    SUBTREE("3", "本部门及下级"),
+    ALL("9", "全部数据");
 
     @EnumValue
-    private final String dataScopeCode;
+    @JsonValue
+    private final String code;
     private final String label;
 
-    DataScopeEnum(String dataScopeCode, String label) {
-        this.dataScopeCode = dataScopeCode;
-        this.label = label;
-    }
-
-    @JsonValue
-    public String getValue() {
-        return dataScopeCode;
-    }
-
-    public String getLabel() {
-        return label;
-    }
-
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
-    public static DataScopeEnum fromJson(Object value) {
-        if (value instanceof String code) {
-            return fromValue(code).orElseThrow(() -> new IllegalArgumentException("未知数据范围"));
-        }
-        throw new IllegalArgumentException("数据范围必须使用字符串编码");
-    }
-
-    public static Optional<DataScopeEnum> fromValue(String dataScopeCode) {
-        return Arrays.stream(values()).filter(scope -> scope.dataScopeCode.equals(dataScopeCode)).findFirst();
+    public static DataScopeEnum fromCode(Object code) {
+        return Assert.notNull(EnumUtil.getBy(DataScopeEnum.class, DataScopeEnum::getCode, code), "未知数据范围");
     }
 }

@@ -29,6 +29,7 @@ import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
+import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
 import com.joeableframework.security.principal.LoginUserDetails;
 import org.junit.jupiter.api.AfterEach;
@@ -53,6 +54,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -101,17 +103,36 @@ class RightsManagementTest {
         parent.setSysOrgType(SysOrgTypeEnum.DEPARTMENT);
         input.setParentId("org");
         when(sysOrgService.getOptById("org")).thenReturn(Optional.of(parent));
-        assertThat(facade.doCreate(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4110);
         input.setSysOrgType(SysOrgTypeEnum.DEPARTMENT);
         when(sysOrgService.getMaxSysOrgCodeByParentId("org")).thenReturn("001999", "001009");
         when(sysOrgService.save(any())).thenReturn(true);
-        assertThat(facade.doCreate(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4113);
         assertThat(facade.doCreate(input).getCode()).isZero();
         var inserted = ArgumentCaptor.forClass(SysOrg.class);
         verify(sysOrgService).save(inserted.capture());
         assertThat(inserted.getValue().getSysOrgCode()).isEqualTo("001010");
         assertThat(inserted.getValue().getParentId()).isEqualTo("org");
         assertThat(inserted.getValue().getEnabled()).isTrue();
+    }
+
+    @Test
+    void separatesInvalidOrgCodesFromDepthAndRootConstraints() {
+        authenticate("ADMINISTRATOR");
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var input = new SysOrgCreateParam();
+        input.setSysOrgType(SysOrgTypeEnum.DEPARTMENT);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4110);
+
+        input.setParentId("org");
+        var parent = new SysOrg();
+        parent.setSysOrgType(SysOrgTypeEnum.COMPANY);
+        when(sysOrgService.getOptById("org")).thenReturn(Optional.of(parent));
+        parent.setSysOrgCode("001A");
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(5103);
+        parent.setSysOrgCode("001".repeat(16));
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4112);
+        verify(sysOrgService, never()).save(any());
     }
 
     @Test
@@ -122,11 +143,25 @@ class RightsManagementTest {
         input.setParentId("role");
         input.setSysRoleCode("CHILD");
 
-        assertThat(facade.doCreate(input).getCode()).isEqualTo(3001);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4004);
         verify(sysRoleService).existsBySysRoleId("role");
         verify(sysRoleService, never()).getOptById(any());
         verify(sysRoleService, never()).existsBySysRoleCode(any());
         verify(sysRoleService, never()).save(any());
+    }
+
+    @Test
+    void distinguishesDuplicateRoleCodesAndFailedInserts() {
+        authenticate("MANAGER");
+        var facade = new SysRoleFacade(sysRoleService, sysRoleConvert, sysRightsService, sysRoleAuthService);
+        var input = new SysRoleCreateParam();
+        input.setParentId("role");
+        input.setSysRoleCode("CHILD");
+        when(sysRoleService.existsBySysRoleId("role")).thenReturn(true);
+        when(sysRoleService.existsBySysRoleCode("CHILD")).thenReturn(true, false);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(4102);
+        assertThat(facade.doCreate(input).getCode()).isEqualTo(5101);
+        verify(sysRoleService).save(any());
     }
 
     @Test
@@ -138,8 +173,9 @@ class RightsManagementTest {
         when(sysRoleService.getOptById("child")).thenReturn(Optional.of(role));
         when(sysRoleAuthService.existsBySysRoleId("child")).thenReturn(true, false);
 
-        assertThat(facade.doDeleteById("child").getCode()).isEqualTo(3002);
+        assertThat(facade.doDeleteById("child").getCode()).isEqualTo(4104);
         verify(sysRoleService, never()).deleteById(any());
+        assertThat(facade.doDeleteById("child").getCode()).isEqualTo(4004);
         when(sysRoleService.deleteById("child")).thenReturn(true);
         assertThat(facade.doDeleteById("child").getCode()).isZero();
         verify(sysRoleAuthService, never()).listBySysRoleId(any());
@@ -159,14 +195,17 @@ class RightsManagementTest {
         when(sysRoleService.listOrdered()).thenReturn(List.of(child, target));
         var input = new SysRoleUpdateParam();
         input.setSysRoleId("child");
+        input.setParentId("missing");
+        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(4004);
         input.setParentId("target");
-        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(4111);
         target.setParentId(null);
         var grant = new SysRoleAuth();
         grant.setSysResId("menu");
         when(sysRoleAuthService.listBySysRoleId("child")).thenReturn(List.of(grant));
-        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(4022);
         when(sysRoleAuthService.listBySysRoleId("target")).thenReturn(List.of(grant));
+        assertThat(facade.doUpdateById(input).getCode()).isEqualTo(4103);
         when(sysRoleService.updateById(child)).thenReturn(true);
         assertThat(facade.doUpdateById(input).getCode()).isZero();
         assertThat(child.getParentId()).isEqualTo("target");
@@ -209,17 +248,19 @@ class RightsManagementTest {
         assertThat(scope.getGrantedIds()).containsExactly("menu");
         input.setSysResIds(List.of());
         when(sysRoleAuthService.existsByParentRoleIdAndSysResId("target", "menu")).thenReturn(true, false);
-        assertThat(facade.doSave(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doSave(input).getCode()).isEqualTo(4104);
         verify(sysRoleAuthService, never()).deleteById(any());
+        var failure = assertThrows(BusinessException.class, () -> facade.doSave(input));
+        assertThat(failure.getCode()).isEqualTo(5101);
         when(sysRoleAuthService.deleteById("grant")).thenReturn(true);
         assertThat(facade.doSave(input).getCode()).isZero();
-        verify(sysRoleAuthService).deleteById("grant");
+        verify(sysRoleAuthService, times(2)).deleteById("grant");
     }
 
     @Test
     void checksManagementAccessAndUserExistenceBeforeLoadingAssignments() {
         authenticate("MANAGER");
-        assertThat(sysRightsFacade.doList("missing").getCode()).isEqualTo(3001);
+        assertThat(sysRightsFacade.doList("missing").getCode()).isEqualTo(4004);
         var calls = inOrder(sysUserService);
         calls.verify(sysUserService).requireUserManagementAccess("missing");
         calls.verify(sysUserService).existsBySysUserId("missing");
@@ -248,14 +289,18 @@ class RightsManagementTest {
         input.setSysRoleId("child");
         input.setDataScope(DataScopeEnum.SELF);
 
-        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(3002);
+        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(4102);
         verify(sysOrgService).listByIds(List.of());
-        var extra = new SysOrg();
-        extra.setSysOrgId("extra");
-        extra.setEnabled(true);
         input.setExtraOrgIds(List.of("extra", "extra"));
-        when(sysOrgService.listByIds(input.getExtraOrgIds())).thenReturn(List.of(extra));
-        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(3002);
+        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(4115);
+        verify(sysOrgService, never()).listByIds(input.getExtraOrgIds());
+        input.setExtraOrgIds(List.of("missing"));
+        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(4114);
+        input.setExtraOrgIds(List.of());
+        role.setEnabled(false);
+        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(4106);
+        input.setSysRoleId("missing");
+        assertThat(sysRightsFacade.doCreate(input).getCode()).isEqualTo(4114);
         verify(sysRightsService).existsByLogicalKey("user", "dept", "child");
         verify(sysRightsService, never()).listAssignmentsBySysUserId(any());
         verify(sysRightsService, never()).save(any());

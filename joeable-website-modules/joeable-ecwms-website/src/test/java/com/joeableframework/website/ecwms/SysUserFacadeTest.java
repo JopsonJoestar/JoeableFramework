@@ -13,6 +13,7 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserEnabled
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserPageQuery;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserResetPwdParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserUpdateParam;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRights;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.facade.impl.SysUserFacade;
 import com.joeableframework.admin.modules.rights.mapper.SysUserMapper;
@@ -21,6 +22,7 @@ import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.impl.SysUserService;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.security.principal.LoginUserDetails;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.exceptions.TooManyResultsException;
@@ -180,13 +182,13 @@ class SysUserFacadeTest {
 
     @Test
     void missingUserDoesNotDeleteAssignmentsOrRevokeCredentials() {
-        assertThat(facade.doDeleteById(USER_ID).getCode()).isEqualTo(3001);
+        assertThat(facade.doDeleteById(USER_ID).getCode()).isEqualTo(4004);
         verify(sysUserMapper, never()).deleteById(USER_ID);
         verifyNoInteractions(sysRightsService, loginCredentialStore);
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 3001", "1, 0"})
+    @CsvSource({"0, 4004", "1, 0"})
     void deleteUsesStoredIdForAssignmentsAndCredentials(int deletedRows, int expectedCode) {
         var stored = new SysUser();
         stored.setSysUserId(USER_ID);
@@ -207,6 +209,22 @@ class SysUserFacadeTest {
     }
 
     @Test
+    void failedAssignmentDeletionAbortsUserDeletionBeforeRevokingCredentials() {
+        var stored = new SysUser();
+        stored.setSysUserId(USER_ID);
+        var assignment = new SysRights();
+        assignment.setSysRightsId("rights");
+        when(sysUserMapper.selectById(USER_ID)).thenReturn(stored);
+        when(sysUserMapper.deleteById(USER_ID)).thenReturn(1);
+        when(sysRightsService.listAssignmentsBySysUserId(USER_ID)).thenReturn(List.of(assignment));
+
+        assertThatThrownBy(() -> facade.doDeleteById(USER_ID))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(5101))
+                .hasMessage("删除权限身份失败");
+        verifyNoInteractions(loginCredentialStore);
+    }
+
+    @Test
     void createReturnsAssignedUserIdWithoutLoadingDetails() {
         when(passwordEncoder.encode(TEST_PASSWORD)).thenReturn("encoded-password");
         when(sysUserMapper.insert(any(SysUser.class))).thenAnswer(invocation -> {
@@ -224,19 +242,19 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void createReturnsConflictForDuplicateAccountWithoutInserting() {
+    void duplicateAccountIsRejectedBeforeInsert() {
         when(sysUserMapper.exists(any())).thenReturn(true);
 
         var result = facade.doCreate(userCreateParam());
 
-        assertThat(result.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        assertThat(result.getCode()).isEqualTo(ResultCode.DUPLICATE_RECORD.getCode());
         assertThat(result.getMessage()).isEqualTo("登录账号已存在");
         verify(sysUserMapper).exists(any());
         verify(sysUserMapper, never()).insert(any(SysUser.class));
     }
 
     @Test
-    void insertingNoRowsReturnsInternalError() {
+    void insertingNoRowsReturnsDataWriteFailed() {
         when(passwordEncoder.encode(TEST_PASSWORD)).thenReturn("encoded-password");
         when(sysUserMapper.exists(any())).thenAnswer(invocation -> {
             LambdaQueryWrapper<SysUser> condition = invocation.getArgument(0);
@@ -248,7 +266,7 @@ class SysUserFacadeTest {
 
         var result = facade.doCreate(userCreateParam());
 
-        assertThat(result.getCode()).isEqualTo(ResultCode.INTERNAL_ERROR.getCode());
+        assertThat(result.getCode()).isEqualTo(ResultCode.DATA_WRITE_FAILED.getCode());
         var writes = inOrder(sysUserMapper);
         writes.verify(sysUserMapper).exists(any());
         writes.verify(sysUserMapper).insert(any(SysUser.class));
@@ -264,13 +282,13 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void updatingNoRowsReturnsConflict() {
+    void updatingNoRowsReturnsVersionConflict() {
         stubStoredUser();
         when(sysUserMapper.updateById(any(SysUser.class))).thenReturn(0);
 
         var result = facade.doUpdateById(profileUpdate());
 
-        assertThat(result.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        assertThat(result.getCode()).isEqualTo(ResultCode.VERSION_CONFLICT.getCode());
         assertThat(result.getMessage()).isEqualTo("用户状态已变化，请刷新后重试");
         verify(sysUserMapper).selectById(USER_ID);
         verify(sysUserMapper).updateById(any(SysUser.class));
@@ -320,13 +338,13 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void changingEnabledWithNoRowsReturnsConflict() {
+    void changingEnabledWithNoRowsReturnsVersionConflict() {
         stubStoredUser();
         when(sysUserMapper.update(isNull(), any())).thenReturn(0);
 
         var result = facade.doEnabledById(disableParam());
 
-        assertThat(result.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        assertThat(result.getCode()).isEqualTo(ResultCode.VERSION_CONFLICT.getCode());
         assertThat(result.getMessage()).isEqualTo("用户状态已变化，请刷新后重试");
         verify(sysUserMapper).selectById(USER_ID);
         verifyNoInteractions(loginCredentialStore);
@@ -354,14 +372,14 @@ class SysUserFacadeTest {
     }
 
     @Test
-    void resettingPwdWithNoRowsReturnsConflict() {
+    void resettingPwdWithNoRowsReturnsVersionConflict() {
         stubStoredUser();
         when(sysUserMapper.update(isNull(), any())).thenReturn(0);
         when(passwordEncoder.encode(TEST_PASSWORD)).thenReturn("encoded-password");
 
         var result = facade.doResetPwd(resetPwdParam());
 
-        assertThat(result.getCode()).isEqualTo(ResultCode.RESOURCE_CONFLICT.getCode());
+        assertThat(result.getCode()).isEqualTo(ResultCode.VERSION_CONFLICT.getCode());
         verifyNoInteractions(loginCredentialStore);
         assertThat(result.getMessage()).isEqualTo("用户状态已变化，请刷新后重试");
         verify(sysUserMapper).selectById(USER_ID);

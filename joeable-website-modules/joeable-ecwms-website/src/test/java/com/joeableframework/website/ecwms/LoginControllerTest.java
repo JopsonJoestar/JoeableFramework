@@ -92,7 +92,7 @@ class LoginControllerTest {
         when(loginCredentialStore.issueSession(USER_ID, "rights-1")).thenReturn("fixture-token");
 
         signIn(Map.of("sysUserCode", sysUserCode, "sysUserPwd", PASSWORD))
-                .andExpect(status().isOk())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"))
                 .andExpect(jsonPath("$.data.accessToken").value("fixture-token"))
@@ -111,8 +111,8 @@ class LoginControllerTest {
         when(sysUserService.getBySysUserCode("unknown")).thenReturn(Optional.empty());
 
         signIn(Map.of("sysUserCode", "unknown", "sysUserPwd", PASSWORD))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(2000))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4001))
                 .andExpect(jsonPath("$.data").doesNotExist());
         verifyNoInteractions(sysRightsService, loginCredentialStore);
     }
@@ -122,8 +122,8 @@ class LoginControllerTest {
         when(sysUserService.getBySysUserCode("account")).thenThrow(new TooManyResultsException("Duplicate user code"));
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value(9000))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(5199))
                 .andExpect(jsonPath("$.data").doesNotExist());
         verify(sysUserService, only()).getBySysUserCode("account");
         verifyNoInteractions(sysRightsService, loginCredentialStore);
@@ -145,7 +145,7 @@ class LoginControllerTest {
         when(sysUserService.updateLastLoginById(eq(account), any(LocalDateTime.class), eq("127.0.0.1"))).thenReturn(true);
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
-                .andExpect(status().isOk())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value("SELECT_RIGHTS"))
                 .andExpect(jsonPath("$.data.loginTicket").value(TICKET))
                 .andExpect(jsonPath("$.data.rightsOptions[1].sysRightsId").value("rights-2"))
@@ -162,8 +162,9 @@ class LoginControllerTest {
         verify(sysUserService, never()).updateLastLoginById(any(), any(), any());
 
         var confirmation = Map.of("loginTicket", TICKET, "sysRightsId", "rights-2");
-        signIn(confirmation).andExpect(status().isOk()).andExpect(jsonPath("$.data.accessToken").value("fixture-token"));
-        signIn(confirmation).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+        signIn(confirmation).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.accessToken").value("fixture-token"));
+        signIn(confirmation).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         verify(loginCredentialStore).issueSession(USER_ID, "rights-2");
     }
 
@@ -176,7 +177,7 @@ class LoginControllerTest {
         when(sysRightsService.getBySysUserIdAndSysRightsId(USER_ID, "rights-1")).thenReturn(Optional.empty());
 
         signIn(Map.of("loginTicket", TICKET, "sysRightsId", "rights-1"))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         verify(loginCredentialStore, never()).issueSession(any(), any());
     }
 
@@ -189,7 +190,7 @@ class LoginControllerTest {
         when(loginCredentialStore.consumeTicket(TICKET)).thenReturn(true);
 
         signIn(Map.of("loginTicket", TICKET, "sysRightsId", "rights-1"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         verify(loginCredentialStore).consumeTicket(TICKET);
         verify(loginCredentialStore, never()).issueSession(any(), any());
         verifyNoInteractions(sysRightsService);
@@ -204,7 +205,7 @@ class LoginControllerTest {
         when(sysRightsService.getBySysUserIdAndSysRightsId(USER_ID, "rights-1")).thenReturn(Optional.of(rightsDetail("rights-1")));
 
         signIn(Map.of("loginTicket", TICKET, "sysRightsId", "rights-1"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
 
         var writes = inOrder(loginCredentialStore, sysUserService);
         writes.verify(loginCredentialStore).consumeTicket(TICKET);
@@ -225,16 +226,17 @@ class LoginControllerTest {
 
         var wrongPassword = Map.of("sysUserCode", "account", "sysUserPwd", "wrong-password");
         for (int attempt = 1; attempt <= 5; attempt++) {
-            signIn(wrongPassword).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+            signIn(wrongPassword).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
             assertThat(account.getLoginFailCount()).isEqualTo(attempt);
         }
         LocalDateTime lockedUntil = account.getLoginLockedUntil();
         assertThat(lockedUntil).isAfter(LocalDateTime.now(ZoneOffset.UTC));
 
-        signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD)).andExpect(status().isUnauthorized());
+        signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4001));
         assertThat(account.getLoginLockedUntil()).isEqualTo(lockedUntil);
         account.setLoginLockedUntil(LocalDateTime.now(ZoneOffset.UTC).minusSeconds(1));
-        signIn(wrongPassword).andExpect(status().isUnauthorized());
+        signIn(wrongPassword).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         assertThat(account.getLoginFailCount()).isEqualTo(1);
         assertThat(account.getLoginLockedUntil()).isNull();
         verifyNoInteractions(sysRightsService, loginCredentialStore);
@@ -256,7 +258,7 @@ class LoginControllerTest {
                 .thenReturn(true);
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", "wrong-password"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
 
         var writes = inOrder(sysUserService);
         writes.verify(sysUserService).updateLoginFailuresById(staleAccount, 4, start, null);
@@ -276,7 +278,7 @@ class LoginControllerTest {
                 .thenReturn(true);
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
 
         verify(sysUserService).updateLoginFailuresById(staleAccount, 0, null, null);
         verify(sysUserService).updateLoginFailuresById(eq(latestAccount), eq(1), any(LocalDateTime.class), isNull());
@@ -284,11 +286,24 @@ class LoginControllerTest {
     }
 
     @Test
+    void lastLoginVersionConflictDoesNotIssueACredential() throws Exception {
+        var account = stubAccount("account");
+        when(sysUserService.updateLoginFailuresById(account, 0, null, null)).thenReturn(true);
+        when(sysRightsService.listBySysUserId(USER_ID)).thenReturn(List.of(rightsDetail("rights-1")));
+
+        signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4103));
+
+        verify(sysUserService).updateLastLoginById(eq(account), any(LocalDateTime.class), eq("127.0.0.1"));
+        verifyNoInteractions(loginCredentialStore);
+    }
+
+    @Test
     void reportsConflictWhenAllFiveVersionUpdatesMiss() throws Exception {
         var account = stubAccount("account");
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(3002));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4103));
 
         verify(sysUserService, times(5)).updateLoginFailuresById(account, 0, null, null);
         verifyNoInteractions(sysRightsService, loginCredentialStore);
@@ -303,25 +318,28 @@ class LoginControllerTest {
         when(sysRightsService.listBySysUserId(USER_ID)).thenReturn(List.of(rightsDetail("rights-1")));
         when(loginCredentialStore.issueSession(USER_ID, "rights-1")).thenReturn("fixture-token");
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", "short"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("AUTHENTICATED"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"));
     }
 
     @Test
     void rejectsInvalidLoginFields() throws Exception {
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD, "sysRightsId", "rights-1"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(jsonPath("$.data.errors[0].field").value(nullValue()))
                 .andExpect(content().string(not(containsString(PASSWORD))));
         signIn(Map.of("loginTicket", "secret-ticket"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.data.errors[0].field").value("sysRightsId"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000)).andExpect(jsonPath("$.data.errors[0].field").value("sysRightsId"))
                 .andExpect(content().string(not(containsString("secret-ticket"))));
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", "密".repeat(25)))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.data.errors[0].field").value("sysUserPwd"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000)).andExpect(jsonPath("$.data.errors[0].field").value("sysUserPwd"));
         signIn(Map.of("sysUserCode", "  ", "sysUserPwd", PASSWORD))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000));
         signIn(Map.of("sysUserCode", " " + "a".repeat(49) + " ", "sysUserPwd", PASSWORD))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserService, sysRightsService, loginCredentialStore);
     }
 
@@ -335,9 +353,9 @@ class LoginControllerTest {
                 .thenThrow(new ServiceUnavailableException("test storage failure"));
 
         signIn(Map.of("sysUserCode", "account", "sysUserPwd", PASSWORD))
-                .andExpect(status().isServiceUnavailable())
+                .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-                .andExpect(jsonPath("$.code").value(5001))
+                .andExpect(jsonPath("$.code").value(5003))
                 .andExpect(jsonPath("$.message").value("服务暂不可用"))
                 .andExpect(jsonPath("$.data").doesNotExist());
     }
@@ -347,13 +365,13 @@ class LoginControllerTest {
         when(loginCredentialStore.revokeSession("fixture-token")).thenReturn(true, true)
                 .thenThrow(new ServiceUnavailableException("test storage failure"));
         mvc.perform(post("/system/login/sign-out"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         var request = post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "bearer fixture-token");
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
-        mvc.perform(request).andExpect(status().isServiceUnavailable())
+        mvc.perform(request).andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-                .andExpect(jsonPath("$.code").value(5001))
+                .andExpect(jsonPath("$.code").value(5003))
                 .andExpect(jsonPath("$.message").value("服务暂不可用"));
         verify(loginCredentialStore, times(3)).revokeSession("fixture-token");
     }

@@ -19,7 +19,7 @@
 
 - `GET /rights/sys-role-auth/tree-options` 按 `SysResTreeEnum` 声明顺序返回 `code`、`label` 和网页树标记 `website`。需要 `Admin:Rights:SysRoleAuth:Tree`，超级管理员直接放行。加载权限码时计入全部已注册的根，网页导航只读取网页树。
 - `GET /rights/sys-role-auth/tree` 接收 `sysRoleId` 和 `treeCode`，权限为 `Admin:Rights:SysRoleAuth:Tree`。返回可展示的 `children`、当前已授予的 `grantedIds` 和允许新增的 `selectableIds`。停用资源及受停用上级影响的资源仅可保留或撤回。
-- `POST /rights/sys-role-auth/save` 接收 `sysRoleId`、`treeCode` 和该树最终勾选的 `sysResIds`，权限为 `Admin:Rights:SysRoleAuth:Save`。目录只用于展示。服务端重新核对当前身份和可分配范围，再提交增删差异。空数组表示撤回该树全部可撤销权限，遇到下级依赖时整批拒绝。
+- `POST /rights/sys-role-auth/save` 接收 `sysRoleId`、`treeCode` 和该树最终勾选的 `sysResIds`，权限为 `Admin:Rights:SysRoleAuth:Save`。目录只用于展示。服务端重新核对当前身份和可分配范围，再提交增删差异。空数组表示撤回该树全部可撤销权限，下级仍持有待撤销的授权时整批拒绝并返回 `4104`。授予或撤回写入零行时返回 `5101`，整笔事务回滚。
 
 ## 验收用例
 

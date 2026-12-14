@@ -18,6 +18,7 @@ import com.joeableframework.admin.modules.rights.facade.impl.SysResFacade;
 import com.joeableframework.admin.modules.rights.mapper.SysResMapper;
 import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.service.impl.SysResService;
+import com.joeableframework.core.exception.BusinessException;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -75,12 +76,17 @@ class SysResFacadeTest {
         when(sysResService.save(any(SysRes.class))).thenReturn(true);
 
         assertThat(facade.doCreate(param).getCode()).isZero();
+        param.setParentId("missing");
+        assertThat(facade.doCreate(param).getCode()).isEqualTo(4004);
+        param.setParentId(SysResTreeEnum.SYS_RES_PDA_ROOT.getId());
+        assertThat(facade.doCreate(param).getCode()).isEqualTo(4110);
+        param.setParentId(ROOT);
         param.setSysResType(SysResTypeEnum.BUTTON);
         param.setPermission("Admin:Stock:Inventory:Create");
-        assertThat(facade.doCreate(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doCreate(param).getCode()).isEqualTo(4110);
         param.setParentId("f");
         when(sysResService.listSelfAndAncestorsBySysResId("f")).thenReturn(List.of(ancestor("f", ROOT, SysResTypeEnum.FOLDER)));
-        assertThat(facade.doCreate(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doCreate(param).getCode()).isEqualTo(4110);
 
         ArgumentCaptor<SysRes> saved = ArgumentCaptor.forClass(SysRes.class);
         verify(sysResService).save(saved.capture());
@@ -97,14 +103,14 @@ class SysResFacadeTest {
         when(sysResService.listSelfAndAncestorsBySysResId("current")).thenReturn(List.of(source));
         when(sysResService.listSelfAndAncestorsBySysResId("sub")).thenReturn(List.of(ancestor("sub", "current", SysResTypeEnum.FOLDER), source));
         param.setParentId("sub");
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4111);
         param.setParentId("current");
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4111);
         param.setTreeCode(SysResTreeEnum.SYS_RES_PDA_ROOT);
         param.setParentId(SysResTreeEnum.SYS_RES_PDA_ROOT.getId());
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4110);
         param.setSysResType(SysResTypeEnum.MENU);
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4116);
         verify(sysResService, never()).updateById(any(SysRes.class));
     }
 
@@ -115,17 +121,19 @@ class SysResFacadeTest {
         SysResUpdateParam param = edit(menu);
         param.setPermission(menu.getPermission());
         param.setRoutePath("/ops/sys-res");
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4107);
         param.setRoutePath("/inventory");
+        param.setRouteName("SysDict");
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4107);
         param.setRouteName("Inventory");
         when(sysResService.existsByRootIdAndRouteName(ROOT, "Inventory", "current")).thenReturn(true);
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4102);
         param.setRouteName("NewInventory");
         when(sysResService.existsByPermission(menu.getPermission(), "current")).thenReturn(true);
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4102);
         when(sysResService.existsRoleAuthBySysResId("current")).thenReturn(true);
         param.setPermission(null);
-        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doUpdateById(param).getCode()).isEqualTo(4104);
         verify(sysResService, never()).updateById(any(SysRes.class));
     }
 
@@ -161,14 +169,15 @@ class SysResFacadeTest {
         SysResEnabledParam param = new SysResEnabledParam();
         param.setSysResId("current");
         param.setEnabled(false);
-        assertThat(facade.doEnabledById(param).getCode()).isEqualTo(3002);
+        assertThat(facade.doEnabledById(param).getCode()).isEqualTo(4103);
         verify(sysResService).updateEnabledById(folder, false);
         when(sysResService.existsByParentId("current")).thenReturn(true, false);
         when(sysResService.existsRoleAuthBySysResId("current")).thenReturn(true, false);
-        assertThat(facade.doDeleteById("current").getCode()).isEqualTo(3002);
-        assertThat(facade.doDeleteById("current").getCode()).isEqualTo(3002);
+        assertThat(facade.doDeleteById("current").getCode()).isEqualTo(4104);
+        assertThat(facade.doDeleteById("current").getCode()).isEqualTo(4104);
         verify(sysResService, never()).deleteById("current");
-        when(sysResService.deleteById("current")).thenReturn(true);
+        when(sysResService.deleteById("current")).thenReturn(false, true);
+        assertThat(facade.doDeleteById("current").getCode()).isEqualTo(4004);
         assertThat(facade.doDeleteById("current").getCode()).isZero();
     }
 
@@ -238,7 +247,8 @@ class SysResFacadeTest {
                 """, SysResImportParam.class);
 
         assertThatThrownBy(() -> facade.doImport(input))
-                .isInstanceOf(IllegalStateException.class).hasMessage("资源导入写入失败");
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(5101))
+                .hasMessage("资源导入写入失败");
     }
 
     @Test
@@ -297,11 +307,14 @@ class SysResFacadeTest {
                    "component":"/users/index","permission":"Admin:Rights:SysUser:Page"}]}
                 """, SysResImportParam.class);
         when(sysResService.existsByPermission("Admin:Rights:SysUser:Page", null)).thenReturn(true);
-        assertThat(facade.doImport(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doImport(input).getCode()).isEqualTo(4124);
         ObjectNode last = (ObjectNode) input.getChildren().getLast();
         last.remove("permission");
         last.put("routePath", "/ops/sys-res");
-        assertThat(facade.doImport(input).getCode()).isEqualTo(3002);
+        assertThat(facade.doImport(input).getCode()).isEqualTo(4124);
+        last.put("routePath", "/alias");
+        last.put("component", "/basedata/sys-dict/index");
+        assertThat(facade.doImport(input).getCode()).isEqualTo(4124);
         verify(sysResService, never()).save(any());
     }
 
@@ -324,7 +337,7 @@ class SysResFacadeTest {
                 .thenReturn(List.of(2, 3));
 
         var response = facade.doImport(input);
-        assertThat(response.getCode()).isEqualTo(3002);
+        assertThat(response.getCode()).isEqualTo(4124);
         assertThat(response.getData().getCreated()).isZero();
         assertThat(response.getData().getConflicts()).isEqualTo(2);
         assertThat(response.getData().getItems()).extracting(SysResImportItem::getPath)
@@ -346,7 +359,7 @@ class SysResFacadeTest {
                     {"sysResType":"BUTTON","sysResName":"权限格式","permission":"invalid-permission"}]}
                 """, SysResImportParam.class);
         var response = facade.doImport(input);
-        assertThat(response.getCode()).isEqualTo(3002);
+        assertThat(response.getCode()).isEqualTo(4124);
         var result = response.getData();
         assertThat(result.getCreated()).isZero();
         assertThat(result.getSkipped()).isZero();

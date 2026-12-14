@@ -174,15 +174,15 @@ class DataScopeIntegrationTest {
 
     @Test
     void resolvesScopeCodes() {
-        assertEquals(DataScopeEnum.SELF, DataScopeEnum.fromValue("1").orElseThrow());
-        assertEquals(DataScopeEnum.DEPARTMENT, DataScopeEnum.fromValue("2").orElseThrow());
-        assertEquals(DataScopeEnum.SUBTREE, DataScopeEnum.fromValue("3").orElseThrow());
-        assertEquals(DataScopeEnum.ALL, DataScopeEnum.fromValue("9").orElseThrow());
-        assertEquals("9", DataScopeEnum.ALL.getValue());
-        assertEquals("部门及下级", DataScopeEnum.SUBTREE.getLabel());
-        assertTrue(DataScopeEnum.fromValue(null).isEmpty());
-        assertTrue(DataScopeEnum.fromValue("").isEmpty());
-        assertTrue(DataScopeEnum.fromValue("0").isEmpty());
+        assertEquals(DataScopeEnum.SELF, DataScopeEnum.fromCode("1"));
+        assertEquals(DataScopeEnum.DEPARTMENT, DataScopeEnum.fromCode("2"));
+        assertEquals(DataScopeEnum.SUBTREE, DataScopeEnum.fromCode("3"));
+        assertEquals(DataScopeEnum.ALL, DataScopeEnum.fromCode("9"));
+        assertEquals("9", DataScopeEnum.ALL.getCode());
+        assertEquals("本部门及下级", DataScopeEnum.SUBTREE.getLabel());
+        assertThrows(IllegalArgumentException.class, () -> DataScopeEnum.fromCode(null));
+        assertThrows(IllegalArgumentException.class, () -> DataScopeEnum.fromCode(""));
+        assertThrows(IllegalArgumentException.class, () -> DataScopeEnum.fromCode("0"));
     }
 
     @Test

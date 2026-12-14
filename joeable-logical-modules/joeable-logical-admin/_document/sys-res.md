@@ -4,9 +4,9 @@
 
 ## 资源管理
 
-ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](../../../joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/router/routes/static/ops.ts)。当前登录角色必须是 `ADMINISTRATOR`。两级入口无需录入资源表，空库也能通过已预置的超级管理员维护首个目录。网页动态菜单不得占用 `SuperAdminOps`、`SysRes`、`/ops` 及其子路径和资源管理组件。
+ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](../../../joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/router/routes/static/ops.ts)。当前登录角色必须是 `ADMINISTRATOR`。两级入口无需录入资源表，空库也能通过已预置的超级管理员维护首个目录。网页动态菜单不得占用 `SuperAdminOps`、`SysRes`、`SysDict`、`/ops` 及其子路径，或复用资源管理和[字典管理](sys-dict.md)的页面组件。
 
-[资源管理接口](../src/main/java/com/joeableframework/admin/modules/rights/controller/SysResController.java)统一使用 `/rights/sys-res` 前缀和 [Bearer 认证](sys-login.md)。未登录返回 `401 / 2000`，普通角色返回 `403 / 2001`，即使有同名权限码也不能调用。
+[资源管理接口](../src/main/java/com/joeableframework/admin/modules/rights/controller/SysResController.java)统一使用 `/rights/sys-res` 前缀和 [Bearer 认证](sys-login.md)。标准响应均为 HTTP `200`，未登录返回业务码 `4001`，普通角色返回 `4003`，即使有同名权限码也不能调用。
 
 | 请求 | 参数与结果 |
 | --- | --- |
@@ -19,7 +19,9 @@ ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](../
 
 - 首层资源的父级使用接口返回的 `rootId`。同级按排序号、资源 ID 升序展示。修改时资源类型固定，变更已授权资源的权限码前须先撤销授权。
 - 管理页面只编辑 `routeMeta` 中的图标、隐藏菜单和页面缓存设置，保留其他展示属性。保存后重新加载当前登录上下文。其他会话的导航按[登录上下文约定](sys-login.md#登录上下文)刷新。
-- 新增、修改和删除在 `SERIALIZABLE` 事务内校验层级、业务键或删除依赖。启停沿用默认隔离级别。记录不存在返回业务码 `3001`，层级、重复、授权依赖或并发冲突返回 `3002`。
+- 新增、修改和删除在 `SERIALIZABLE` 事务内校验层级、业务键或删除依赖。启停沿用默认隔离级别。资源或上级不存在、删除未命中返回 `4004`。版本冲突返回 `4103`，数据库锁竞争返回 `4109`。
+- 路由名或权限码重复返回 `4102`，占用超管静态入口返回 `4107`。修改资源类型返回 `4116`，授权阻止修改权限码或存在删除依赖返回 `4104`。
+- 跨树移动或父子类型不匹配返回 `4110`，移动到自身或下级返回 `4111`。新增写入零行返回 `5101`。
 
 ## JSON 导入
 
@@ -29,7 +31,7 @@ ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](../
 - 导入的目录和菜单在所属树中按 `routeName` 定位，按钮按全局 `permission` 定位。已有节点须与原父级、类型及权限码一致。如果同级已有同名无路由名称目录，请先在资源管理中补齐稳定的路由名称。
 - 返回 `created`、`skipped`、`conflicts` 和处理明细 `items`。成功时业务码为 `0`，按实际写入和跳过的数量统计，明细标记 `CREATE` 或 `SKIP`。全部跳过也视为成功。已有节点展示字段差异并保留原值、主键和授权。不会删除文件未列出的资源。新增按钮可挂在已存在的菜单下。
 - 文件内路由名称由 MySQL 批量按资源表的 `utf8mb4_0900_ai_ci` 排序规则查重，保留原值。`SysUser` 与 `sysuser`、`Cafe` 与 `Café` 分别视为同名。库内只检查同一棵树的未删除路由名称。
-- 校验和按父子顺序写入在同一 `SERIALIZABLE` 事务内完成。文件内重复、跨父级冲突、已删除资源占用的权限码、保留路由和非法层级都会阻止导入。配置冲突返回 `3002`，整批零写入，新增和跳过均为零，明细仅列出 `CONFLICT` 路径和原因。数据库写入失败时整体回滚。
+- 校验和按父子顺序写入在同一 `SERIALIZABLE` 事务内完成。文件内重复、跨父级冲突、已删除资源占用的权限码、保留路由和非法层级都会阻止导入。配置冲突返回 `4124` 和 `data.items` 冲突明细，整批零写入，新增和跳过均为零，明细仅列出 `CONFLICT` 路径和原因。写入零行时抛出业务异常并返回 `5101`。写入失败时整体回滚。
 
 ECWMS 的 [权限管理配置](../../../joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/resources/rights.json) 定义目录、菜单及操作。详见 [ECWMS 接入说明](../../../joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/README.md)。
 
@@ -42,7 +44,7 @@ ECWMS 的 [权限管理配置](../../../joeable-frontend-modules/joeable-admin-m
 | `SYS_RES_WEB_ROOT` | `SYS_RES_WEB_TREE` | 网页后台 | `a646e3036b9122ee181830b8b49825f8` |
 | `SYS_RES_PDA_ROOT` | `SYS_RES_PDA_TREE` | 手持终端 | `449b0aa8ad0df48b1c901ca75aa0ddf0` |
 
-- `treeCode` 在查询参数和 JSON 中均按编码精确匹配。未知编码返回 `400 / 1000`。资源管理与角色授权共用[资源树选项](sys-role-auth.md#授权抽屉)。
+- `treeCode` 在查询参数和 JSON 中均按编码精确匹配。未知编码返回 `4000`。资源管理与角色授权共用[资源树选项](sys-role-auth.md#授权抽屉)。
 - `SysResTreeEnum.getCode()` 提供资源树编码，`getLabel()` 提供显示名称。`getId()` 返回编码的 UTF-8 MD5，使用 32 字符的小写十六进制表示。编码投入使用后固定，新增资源树时增加枚举项。 [资源树枚举](../src/main/java/com/joeableframework/admin/common/enums/SysResTreeEnum.java)
 - 首层资源的 `parent_id` 填所属树的根标识。子资源的 `parent_id` 填同树父资源的 `sys_res_id`。根标识保留给首层资源作为父级标识。
 - 组树时用根标识匹配 `parent_id` 取首层，再按父子关系逐级展开。查询单条资源时，沿父链回溯到根标识确定所属树。

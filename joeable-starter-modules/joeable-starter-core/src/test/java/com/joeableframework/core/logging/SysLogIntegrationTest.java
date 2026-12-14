@@ -5,6 +5,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.joeableframework.core.domain.result.R;
+import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.security.LoginUserIdProvider;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -135,19 +137,26 @@ class SysLogIntegrationTest {
             assertFalse(successLog.getOperationTime().isBefore(earliestOperationTime));
             assertFalse(successLog.getOperationTime().isAfter(LocalDateTime.now(ZoneOffset.UTC)));
 
-            assertEquals(200, get(client, context, "/operations/business-failure").statusCode());
+            var mapper = context.getBean(JsonMapper.class);
+            var failure = get(client, context, "/operations/business-failure");
+            assertEquals(200, failure.statusCode());
+            var failureBody = mapper.readTree(failure.body());
+            assertEquals(4102, failureBody.path("code").asInt());
+            assertEquals("记录已存在", failureBody.path("message").asString());
             var businessFailureLog = take(saved);
             assertFalse(businessFailureLog.getSuccess());
-            assertEquals(2401, businessFailureLog.getBusinessResultCode());
+            assertEquals(4102, businessFailureLog.getBusinessResultCode());
             assertEquals(200, businessFailureLog.getHttpStatusCode());
             assertNull(businessFailureLog.getDurationReport());
 
             var response = get(client, context, "/operations/exception");
             assertEquals(200, response.statusCode());
-            assertTrue(response.body().contains("business exception"));
+            var exceptionBody = mapper.readTree(response.body());
+            assertEquals(5101, exceptionBody.path("code").asInt());
+            assertEquals("business exception", exceptionBody.path("message").asString());
             var exceptionLog = take(saved);
             assertFalse(exceptionLog.getSuccess());
-            assertEquals(2402, exceptionLog.getBusinessResultCode());
+            assertEquals(5101, exceptionLog.getBusinessResultCode());
             assertEquals(BusinessException.class.getName(), exceptionLog.getExceptionType());
             assertTrue(exceptionLog.getDurationMs() > 0);
             String exceptionReport = exceptionLog.getDurationReport();
@@ -172,7 +181,9 @@ class SysLogIntegrationTest {
             assertTrue(blankNameResult.body().contains("original result"));
             var blankNameFailure = get(client, context, "/operations/blank-name-failure");
             assertEquals(200, blankNameFailure.statusCode());
-            assertTrue(blankNameFailure.body().contains("original failure"));
+            var originalFailure = mapper.readTree(blankNameFailure.body());
+            assertEquals(5108, originalFailure.path("code").asInt());
+            assertEquals("任务执行失败", originalFailure.path("message").asString());
 
             var manualRecord = SysLogRecord.builder()
                     .operationName("后台操作")
@@ -379,7 +390,7 @@ class SysLogIntegrationTest {
         @SysLog("业务失败")
         @GetMapping("/operations/business-failure")
         public R<Void> businessFailure() {
-            return R.fail(2401, "business failure");
+            return R.fail(ResultCode.DUPLICATE_RECORD);
         }
 
         @SysLog("业务异常")
@@ -387,7 +398,7 @@ class SysLogIntegrationTest {
         public R<Void> exception() throws InterruptedException {
             try (var stage = SysLogTimer.stage("执行业务")) {
                 Thread.sleep(Duration.ofMillis(20));
-                throw new BusinessException(2402, "business exception");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "business exception");
             }
         }
 
@@ -418,7 +429,7 @@ class SysLogIntegrationTest {
         @SysLog("")
         @GetMapping("/operations/blank-name-failure")
         public R<Void> blankNameFailure() {
-            throw new BusinessException(2403, "original failure");
+            throw new BusinessException(ResultCode.TASK_EXECUTION_FAILED);
         }
     }
 }

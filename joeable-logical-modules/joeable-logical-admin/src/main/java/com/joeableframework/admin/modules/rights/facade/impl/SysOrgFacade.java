@@ -73,7 +73,7 @@ public class SysOrgFacade implements ISysOrgFacade {
                 throw new AccessDeniedException("仅超级管理员可新增根公司");
             }
             if (param.getSysOrgType() != SysOrgTypeEnum.COMPANY) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT, "根组织必须是公司");
+                return R.fail(ResultCode.INVALID_HIERARCHY, "根组织必须是公司");
             }
         } else {
             var parentOrg = sysOrgService.getOptById(parentId).orElse(null);
@@ -82,22 +82,25 @@ public class SysOrgFacade implements ISysOrgFacade {
             }
             requireOrgManagementAccess(parentOrg, false);
             if (parentOrg.getSysOrgType() == SysOrgTypeEnum.DEPARTMENT && param.getSysOrgType() != SysOrgTypeEnum.DEPARTMENT) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT, "部门下只能新增部门");
+                return R.fail(ResultCode.INVALID_HIERARCHY, "部门下只能新增部门");
             }
             parentOrgCode = parentOrg.getSysOrgCode();
-            if (parentOrgCode == null || !parentOrgCode.matches("([0-9]{3}){1,15}")) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT, "上级编码异常或组织层级已达上限");
+            if (parentOrgCode == null || !parentOrgCode.matches("([0-9]{3}){1,16}")) {
+                return R.fail(ResultCode.DATA_INCONSISTENT, "上级组织编码异常");
+            }
+            if (parentOrgCode.length() == 48) {
+                return R.fail(ResultCode.HIERARCHY_DEPTH_EXCEEDED, "组织层级已达上限");
             }
         }
         String maxSysOrgCode = sysOrgService.getMaxSysOrgCodeByParentId(parentId);
         int next = maxSysOrgCode == null ? 1 : Integer.parseInt(maxSysOrgCode.substring(parentOrgCode.length())) + 1;
         if (next > 999) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "同级组织编码已用尽");
+            return R.fail(ResultCode.SEQUENCE_EXHAUSTED, "同级组织编码已用尽");
         }
         SysOrg sysOrg = sysOrgConvert.toEntity(param);
         sysOrg.setSysOrgCode(parentId == null && maxSysOrgCode == null ? AdminConstant.DEFAULT_ROOT_ORG_CODE
                 : parentOrgCode + String.format(Locale.ROOT, "%03d", next));
-        return sysOrgService.save(sysOrg) ? R.ok(sysOrg.getSysOrgId()) : R.fail(ResultCode.INTERNAL_ERROR);
+        return sysOrgService.save(sysOrg) ? R.ok(sysOrg.getSysOrgId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
@@ -109,7 +112,7 @@ public class SysOrgFacade implements ISysOrgFacade {
         }
         requireOrgManagementAccess(sysOrg, false);
         sysOrgConvert.toEntity(param, sysOrg);
-        return sysOrgService.updateById(sysOrg) ? R.ok(sysOrg.getSysOrgId()) : R.fail(ResultCode.RESOURCE_CONFLICT);
+        return sysOrgService.updateById(sysOrg) ? R.ok(sysOrg.getSysOrgId()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -121,7 +124,7 @@ public class SysOrgFacade implements ISysOrgFacade {
         }
         requireOrgManagementAccess(sysOrg, true);
         return sysOrgService.updateEnabledById(sysOrg, param.getEnabled())
-                ? R.ok(param.getEnabled()) : R.fail(ResultCode.RESOURCE_CONFLICT);
+                ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -134,9 +137,9 @@ public class SysOrgFacade implements ISysOrgFacade {
         requireOrgManagementAccess(sysOrg, true);
         if (sysOrgService.existsByParentId(sysOrgId) || sysRightsService.existsBySysOrgId(sysOrgId)
                 || sysRightsExtraService.existsBySysOrgId(sysOrgId)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "请先处理下级组织、关联身份和额外组织");
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先处理下级组织、关联身份和额外组织");
         }
-        return sysOrgService.deleteById(sysOrgId) ? R.ok() : R.fail(ResultCode.RESOURCE_CONFLICT);
+        return sysOrgService.deleteById(sysOrgId) ? R.ok() : R.fail(ResultCode.RESOURCE_NOT_FOUND);
     }
 
     private void requireOrgManagementAccess(SysOrg sysOrg, boolean protectCurrent) {

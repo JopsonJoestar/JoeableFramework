@@ -70,10 +70,10 @@ public class SysRoleFacade implements ISysRoleFacade {
         }
         if (SecurityConstant.ADMINISTRATOR.equalsIgnoreCase(param.getSysRoleCode())
                 || sysRoleService.existsBySysRoleCode(param.getSysRoleCode())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "角色编码已使用");
+            return R.fail(ResultCode.DUPLICATE_RECORD, "角色编码已使用");
         }
         SysRole sysRole = sysRoleConvert.toEntity(param);
-        return sysRoleService.save(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.INTERNAL_ERROR);
+        return sysRoleService.save(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
@@ -95,8 +95,11 @@ public class SysRoleFacade implements ISysRoleFacade {
             String parentId = param.getParentId();
             while (parentId != null) {
                 SysRole parentRole = rolesById.get(parentId);
-                if (parentRole == null || !visited.add(parentId)) {
-                    return R.fail(ResultCode.RESOURCE_CONFLICT, "上级角色不存在或形成循环");
+                if (parentRole == null) {
+                    return R.fail(ResultCode.RESOURCE_NOT_FOUND, "上级角色不存在");
+                }
+                if (!visited.add(parentId)) {
+                    return R.fail(ResultCode.HIERARCHY_CYCLE, "角色层级不能形成循环");
                 }
                 parentId = parentRole.getParentId();
             }
@@ -104,12 +107,12 @@ public class SysRoleFacade implements ISysRoleFacade {
                 var allowed = sysRoleAuthService.listBySysRoleId(param.getParentId()).stream()
                         .map(SysRoleAuth::getSysResId).collect(Collectors.toSet());
                 if (sysRoleAuthService.listBySysRoleId(sysRole.getSysRoleId()).stream().anyMatch(g -> !allowed.contains(g.getSysResId()))) {
-                    return R.fail(ResultCode.RESOURCE_CONFLICT, "新上级未覆盖原有授权");
+                    return R.fail(ResultCode.BUSINESS_RULE_VIOLATION, "新上级未覆盖原有授权");
                 }
             }
         }
         sysRoleConvert.toEntity(param, sysRole);
-        return sysRoleService.updateById(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.RESOURCE_CONFLICT);
+        return sysRoleService.updateById(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -121,7 +124,7 @@ public class SysRoleFacade implements ISysRoleFacade {
         }
         requireRoleManagementAccess(sysRole, true);
         return sysRoleService.updateEnabledById(sysRole, param.getEnabled())
-                ? R.ok(param.getEnabled()) : R.fail(ResultCode.RESOURCE_CONFLICT);
+                ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -134,9 +137,9 @@ public class SysRoleFacade implements ISysRoleFacade {
         requireRoleManagementAccess(sysRole, true);
         if (sysRoleService.existsByParentId(sysRoleId) || sysRightsService.existsBySysRoleId(sysRoleId)
                 || sysRoleAuthService.existsBySysRoleId(sysRoleId)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "请先处理下级角色、关联身份和角色授权");
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先处理下级角色、关联身份和角色授权");
         }
-        return sysRoleService.deleteById(sysRoleId) ? R.ok() : R.fail(ResultCode.RESOURCE_CONFLICT);
+        return sysRoleService.deleteById(sysRoleId) ? R.ok() : R.fail(ResultCode.RESOURCE_NOT_FOUND);
     }
 
     private void requireRoleManagementAccess(SysRole sysRole, boolean writing) {

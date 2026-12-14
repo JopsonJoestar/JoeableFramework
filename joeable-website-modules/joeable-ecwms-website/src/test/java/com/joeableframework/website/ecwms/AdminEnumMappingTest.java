@@ -1,8 +1,12 @@
 package com.joeableframework.website.ecwms;
 
+import com.joeableframework.admin.common.enums.LoginStatusEnum;
 import com.joeableframework.admin.common.enums.SysOrgTypeEnum;
+import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
+import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictCreateParam;
+import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictItemCreateParam;
 import com.joeableframework.admin.modules.rights.convert.SysOrgConvert;
 import com.joeableframework.admin.modules.rights.convert.SysResConvert;
 import com.joeableframework.admin.modules.rights.convert.SysRightsConvert;
@@ -33,6 +37,12 @@ class AdminEnumMappingTest {
         assertThat(SysResTreeEnum.SYS_RES_PDA_ROOT.getId()).isEqualTo("449b0aa8ad0df48b1c901ca75aa0ddf0");
         for (SysResTreeEnum tree : SysResTreeEnum.values()) {
             verifyCode(tree, tree.getCode());
+        }
+        for (LoginStatusEnum status : LoginStatusEnum.values()) {
+            verifyCode(status, status.name());
+        }
+        for (SysResImportActionEnum action : SysResImportActionEnum.values()) {
+            verifyCode(action, action.name());
         }
         verifyCode(DataScopeEnum.SELF, "1");
         verifyCode(DataScopeEnum.DEPARTMENT, "2");
@@ -86,7 +96,8 @@ class AdminEnumMappingTest {
                 json.readValue("{\"enabled\":false,\"sortNo\":0}", SysResCreateParam.class));
         assertThat(menu.getEnabled()).isFalse();
         assertThat(menu.getSortNo()).isZero();
-        for (Class<?> type : List.of(SysOrgCreateParam.class, SysRoleCreateParam.class, SysResCreateParam.class,
+        for (Class<?> type : List.of(SysDictCreateParam.class, SysDictItemCreateParam.class,
+                SysOrgCreateParam.class, SysRoleCreateParam.class, SysResCreateParam.class,
                 SysRightsCreateParam.class)) {
             assertThrows(JacksonException.class, () -> json.readValue("{\"enabled\":null}", type));
             String field = type == SysRightsCreateParam.class ? "extraOrgIds" : "sortNo";

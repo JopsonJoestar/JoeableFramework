@@ -5,10 +5,11 @@ import cn.hutool.core.util.EnumUtil;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.joeableframework.core.enums.IBaseEnum;
 import lombok.Getter;
 
 @Getter
-public enum SysResTreeEnum {
+public enum SysResTreeEnum implements IBaseEnum {
 
     SYS_RES_WEB_ROOT("SYS_RES_WEB_TREE", "网页后台"),
     SYS_RES_PDA_ROOT("SYS_RES_PDA_TREE", "手持终端");

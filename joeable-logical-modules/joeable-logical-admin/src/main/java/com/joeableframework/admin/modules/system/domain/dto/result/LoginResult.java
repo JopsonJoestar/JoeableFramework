@@ -1,6 +1,7 @@
 package com.joeableframework.admin.modules.system.domain.dto.result;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.joeableframework.admin.common.enums.LoginStatusEnum;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AccessLevel;
@@ -17,7 +18,7 @@ import java.util.List;
 public class LoginResult {
 
     @Schema(description = "登录状态")
-    Status status;
+    LoginStatusEnum status;
 
     @Schema(description = "正式登录令牌")
     @ToString.Exclude
@@ -34,15 +35,10 @@ public class LoginResult {
     List<SysRightsDetail> rightsOptions;
 
     public static LoginResult authenticated(String accessToken, long expiresIn) {
-        return new LoginResult(Status.AUTHENTICATED, accessToken, expiresIn, null, null);
+        return new LoginResult(LoginStatusEnum.AUTHENTICATED, accessToken, expiresIn, null, null);
     }
 
     public static LoginResult selectRights(String loginTicket, List<SysRightsDetail> rightsOptions) {
-        return new LoginResult(Status.SELECT_RIGHTS, null, null, loginTicket, List.copyOf(rightsOptions));
-    }
-
-    public enum Status {
-        AUTHENTICATED,
-        SELECT_RIGHTS
+        return new LoginResult(LoginStatusEnum.SELECT_RIGHTS, null, null, loginTicket, List.copyOf(rightsOptions));
     }
 }

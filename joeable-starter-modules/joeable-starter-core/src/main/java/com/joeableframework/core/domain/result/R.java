@@ -1,6 +1,7 @@
 package com.joeableframework.core.domain.result;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -19,7 +20,8 @@ public class R<T> implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
-    @Schema(description = "状态编码", example = "0")
+    @Setter(AccessLevel.PRIVATE)
+    @Schema(description = "业务状态码，0 表示成功，4xxx 或 5xxx 表示失败", example = "0")
     private Integer code;
 
     @Schema(description = "响应结果")
@@ -44,13 +46,6 @@ public class R<T> implements Serializable {
     }
 
     public static <T> R<T> fail(ResultCode resultCode, String message) {
-        return fail(resultCode.getCode(), message);
-    }
-
-    public static <T> R<T> fail(int code, String message) {
-        if (code == ResultCode.SUCCESS.getCode()) {
-            throw new IllegalArgumentException("失败状态码不能为成功码 " + code);
-        }
-        return new R<T>().setCode(code).setMessage(message);
+        return new R<T>().setCode(resultCode.requireFailure().getCode()).setMessage(message);
     }
 }

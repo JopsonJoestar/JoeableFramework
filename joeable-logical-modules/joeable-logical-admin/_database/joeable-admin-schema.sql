@@ -218,3 +218,42 @@ CREATE TABLE sys_log (
     KEY idx_sys_log_operator_id_deleted_operation_time
         (operator_id, deleted, operation_time, sys_log_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统操作日志';
+
+CREATE TABLE sys_dict (
+    sys_dict_id        CHAR(32)     NOT NULL COMMENT '主键',
+    sys_dict_code      VARCHAR(100) COLLATE utf8mb4_0900_bin NULL COMMENT '编码，精确匹配',
+    sys_dict_name      VARCHAR(100) NULL COMMENT '名称',
+    fixed              BIT(1)       NULL DEFAULT b'0' COMMENT '1 枚举同步，0 手工维护',
+    sort_no            INT          NULL DEFAULT 0 COMMENT '排序号',
+    enabled            BIT(1)       NULL DEFAULT b'1' COMMENT '1 启用，0 停用',
+    remark             VARCHAR(500) NULL COMMENT '备注',
+    create_id          CHAR(32)     NULL COMMENT '创建人主键',
+    create_time        DATETIME(3)  NULL COMMENT '创建时间',
+    update_id          CHAR(32)     NULL COMMENT '最近更新人主键',
+    update_time        DATETIME(3)  NULL COMMENT '最近更新时间',
+    version            BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
+    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    PRIMARY KEY (sys_dict_id),
+    KEY idx_sys_dict_code (sys_dict_code, deleted),
+    KEY idx_sys_dict_sort (deleted, sort_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='数据字典';
+
+CREATE TABLE sys_dict_item (
+    sys_dict_item_id   CHAR(32)     NOT NULL COMMENT '主键',
+    sys_dict_id        CHAR(32)     NULL COMMENT '所属字典',
+    sys_dict_item_code VARCHAR(100) COLLATE utf8mb4_0900_bin NULL COMMENT '编码，精确匹配',
+    sys_dict_item_name VARCHAR(100) NULL COMMENT '名称',
+    color              VARCHAR(30)  NULL COMMENT '标签颜色',
+    sort_no            INT          NULL DEFAULT 0 COMMENT '排序号',
+    enabled            BIT(1)       NULL DEFAULT b'1' COMMENT '1 启用，0 停用',
+    remark             VARCHAR(500) NULL COMMENT '备注',
+    create_id          CHAR(32)     NULL COMMENT '创建人主键',
+    create_time        DATETIME(3)  NULL COMMENT '创建时间',
+    update_id          CHAR(32)     NULL COMMENT '最近更新人主键',
+    update_time        DATETIME(3)  NULL COMMENT '最近更新时间',
+    version            BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
+    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    PRIMARY KEY (sys_dict_item_id),
+    KEY idx_sys_dict_item_dict_code (sys_dict_id, sys_dict_item_code, deleted),
+    KEY idx_sys_dict_item_dict_sort (sys_dict_id, deleted, sort_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='字典明细';

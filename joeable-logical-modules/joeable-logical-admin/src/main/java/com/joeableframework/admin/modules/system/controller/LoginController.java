@@ -15,7 +15,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -29,17 +28,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/system/login")
 @RequiredArgsConstructor
 public class LoginController {
-
-    private static final Map<Integer, HttpStatus> HTTP_STATUS = Map.of(
-            ResultCode.UNAUTHENTICATED.getCode(), HttpStatus.UNAUTHORIZED,
-            ResultCode.FORBIDDEN.getCode(), HttpStatus.FORBIDDEN,
-            ResultCode.RESOURCE_CONFLICT.getCode(), HttpStatus.CONFLICT);
 
     private final ILoginFacade loginFacade;
     private final DefaultBearerTokenResolver tokenResolver = new DefaultBearerTokenResolver();
@@ -97,7 +90,6 @@ public class LoginController {
     }
 
     private static <T> ResponseEntity<R<T>> response(R<T> result) {
-        HttpStatus status = HTTP_STATUS.getOrDefault(result.getCode(), HttpStatus.OK);
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(result);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
     }
 }

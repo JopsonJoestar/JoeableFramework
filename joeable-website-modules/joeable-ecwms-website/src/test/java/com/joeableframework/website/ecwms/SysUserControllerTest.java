@@ -4,6 +4,7 @@ import com.joeableframework.admin.modules.rights.controller.SysUserController;
 import com.joeableframework.admin.modules.rights.convert.SysUserConvert;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.facade.ISysUserFacade;
+import com.joeableframework.admin.modules.rights.handler.RightsExceptionHandler;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mapstruct.factory.Mappers;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -56,7 +58,7 @@ class SysUserControllerTest {
     void setUp() {
         sysUserFacade = mock(ISysUserFacade.class);
         mvc = standaloneSetup(new SysUserController(sysUserFacade))
-                .setControllerAdvice(new GlobalExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler(), new RightsExceptionHandler())
                 .build();
     }
 
@@ -64,8 +66,8 @@ class SysUserControllerTest {
     @ValueSource(strings = {"", "?page=1", "?pageSize=20"})
     void rejectsMissingPagination(String queryString) throws Exception {
         mvc.perform(get(USER_PATH + "/page" + queryString))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -81,8 +83,8 @@ class SysUserControllerTest {
     @CsvSource({"0, 20", "1, 0", "1.5, 20", "1, 20.5"})
     void rejectsInvalidPagination(String page, String pageSize) throws Exception {
         mvc.perform(get(USER_PATH + "/page").param("page", page).param("pageSize", pageSize))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -90,7 +92,7 @@ class SysUserControllerTest {
     void rejectsSimultaneousOrgAndUnassignedFilters() throws Exception {
         mvc.perform(get(USER_PATH + "/page").param("page", "1").param("pageSize", "10")
                         .param("sysOrgId", "org").param("unassigned", "true"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors[0].field").value(nullValue()))
                 .andExpect(jsonPath("$.data.errors[0].message").value("不能同时筛选组织和未分配身份"));
         verifyNoInteractions(sysUserFacade);
@@ -112,12 +114,12 @@ class SysUserControllerTest {
     void rejectsBlankAndOverlongAccountCodes() throws Exception {
         mvc.perform(jsonPost("/create", Map.of("sysUserCode", "   ",
                         "sysUserName", "测试用户", "sysUserPwd", TEST_PASSWORD)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         mvc.perform(jsonPost("/create", Map.of("sysUserCode", "  " + "a".repeat(51) + "  ",
                         "sysUserName", "测试用户", "sysUserPwd", TEST_PASSWORD)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -126,12 +128,12 @@ class SysUserControllerTest {
     void rejectsInvalidEmailOnCreateAndUpdate(String email) throws Exception {
         mvc.perform(jsonPost("/create", Map.of("sysUserCode", "test-user", "sysUserName", "测试用户",
                         "sysUserPwd", TEST_PASSWORD, "sysUserEmail", email)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         mvc.perform(jsonPost("/update-by-id", Map.of("sysUserId", "test-user", "sysUserName", "测试用户",
                         "sysUserEmail", email)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -154,12 +156,12 @@ class SysUserControllerTest {
     @Test
     void returnsDuplicateAccountFailureFromFacade() throws Exception {
         when(sysUserFacade.doCreate(any()))
-                .thenReturn(R.fail(ResultCode.RESOURCE_CONFLICT.getCode(), "登录账号已存在"));
+                .thenReturn(R.fail(ResultCode.DUPLICATE_RECORD, "登录账号已存在"));
 
         mvc.perform(jsonPost("/create", Map.of("sysUserCode", "test-user", "sysUserName", "测试用户",
                         "sysUserPwd", TEST_PASSWORD)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(3002))
+                .andExpect(jsonPath("$.code").value(4102))
                 .andExpect(jsonPath("$.message").value("登录账号已存在"));
     }
 
@@ -192,8 +194,8 @@ class SysUserControllerTest {
     @Test
     void rejectsMissingEnabledState() throws Exception {
         mvc.perform(jsonPost("/enabled", Map.of("sysUserId", USER_ID)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         verifyNoInteractions(sysUserFacade);
     }
 
@@ -201,7 +203,7 @@ class SysUserControllerTest {
     void reportsAllInvalidFieldsOnceAndKeepsRawValuesPrivate() throws Exception {
         mvc.perform(jsonPost("/create", Map.of("sysUserCode", "   ", "sysUserName", "名".repeat(101),
                         "sysUserPwd", "secret", "sysUserEmail", "invalid-email")))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.message").value("请求参数无效"))
                 .andExpect(jsonPath("$.data.errors.length()").value(4))
                 .andExpect(jsonPath("$.data.errors[0].field").value("sysUserCode"))
@@ -222,19 +224,19 @@ class SysUserControllerTest {
             for (var request : List.of(
                     jsonPost("/create", Map.of("sysUserCode", "test", "sysUserName", "测试", "sysUserPwd", password)),
                     jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", password)))) {
-                mvc.perform(request).andExpect(status().isBadRequest())
-                        .andExpect(jsonPath("$.code").value(1000))
+                mvc.perform(request).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.code").value(4000))
                         .andExpect(jsonPath("$.data.errors.length()").value(1))
                         .andExpect(jsonPath("$.data.errors[0].field").value("sysUserPwd"))
                         .andExpect(content().string(not(containsString(password))));
             }
         }
         mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID, "sysUserPwd", " ")))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors.length()").value(1))
                 .andExpect(jsonPath("$.data.errors[0].message").value("密码不能为空"));
         mvc.perform(jsonPost("/reset-pwd", Map.of("sysUserId", USER_ID)))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors[0].message").value("密码不能为空"));
         verifyNoInteractions(sysUserFacade);
     }
@@ -268,13 +270,13 @@ class SysUserControllerTest {
         String id = "x".repeat(32);
         when(sysUserFacade.doEnabledById(any())).thenReturn(R.ok(false));
         mvc.perform(get(USER_PATH + "/get-by-id").param("sysUserId", id))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(3001));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4004));
         mvc.perform(jsonPost("/enabled", Map.of("sysUserId", id, "enabled", false)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         for (var request : List.of(get(USER_PATH + "/get-by-id").param("sysUserId", id + "x"),
                 jsonPost("/enabled", Map.of("sysUserId", id + "x", "enabled", false)))) {
-            mvc.perform(request).andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value(1000))
+            mvc.perform(request).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(4000))
                     .andExpect(jsonPath("$.data.errors[0].field").value("sysUserId"))
                     .andExpect(jsonPath("$.data.errors[0].message").value("ID 最多 32 个字符"));
         }
@@ -291,6 +293,16 @@ class SysUserControllerTest {
     }
 
     @Test
+    void lockContentionDoesNotExposeDatabaseDetailsOrReportAVersionConflict() throws Exception {
+        when(sysUserFacade.doDeleteById(USER_ID)).thenThrow(new CannotAcquireLockException("internal lock detail"));
+
+        mvc.perform(post(USER_PATH + "/delete-by-id").param("sysUserId", USER_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4109))
+                .andExpect(content().string(not(containsString("internal lock detail"))));
+    }
+
+    @Test
     void deleteReturnsEmptySuccess() throws Exception {
         when(sysUserFacade.doDeleteById(USER_ID)).thenReturn(R.ok());
 
@@ -304,26 +316,26 @@ class SysUserControllerTest {
     @Test
     void rejectsMissingOrBlankUserId() throws Exception {
         mvc.perform(get(USER_PATH + "/get-by-id"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1001));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4101));
         mvc.perform(get(USER_PATH + "/get-by-id").param("sysUserId", " "))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         mvc.perform(post(USER_PATH + "/delete-by-id"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1001));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4101));
         mvc.perform(post(USER_PATH + "/delete-by-id").param("sysUserId", " "))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4000));
         for (var request : WRITE_REQUESTS_BY_ID.entrySet()) {
             var body = new HashMap<String, Object>(request.getValue());
             mvc.perform(jsonPost(request.getKey(), body))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value(1000));
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(4000));
             body.put("sysUserId", " ");
             mvc.perform(jsonPost(request.getKey(), body))
-                    .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.code").value(1000));
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(4000));
         }
         verifyNoInteractions(sysUserFacade);
     }
@@ -343,19 +355,19 @@ class SysUserControllerTest {
 
         mvc.perform(get(USER_PATH + "/get-by-id").param("sysUserId", userId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(3001))
+                .andExpect(jsonPath("$.code").value(4004))
                 .andExpect(jsonPath("$.message").value(ResultCode.RESOURCE_NOT_FOUND.getMessage()));
         verify(sysUserFacade).doGetById(userId);
         mvc.perform(post(USER_PATH + "/delete-by-id").param("sysUserId", userId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(3001));
+                .andExpect(jsonPath("$.code").value(4004));
         verify(sysUserFacade).doDeleteById(userId);
         for (var request : WRITE_REQUESTS_BY_ID.entrySet()) {
             var body = new HashMap<String, Object>(request.getValue());
             body.put("sysUserId", userId);
             mvc.perform(jsonPost(request.getKey(), body))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value(3001));
+                    .andExpect(jsonPath("$.code").value(4004));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.facade.impl;
 
+import cn.hutool.core.util.EnumUtil;
 import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
@@ -23,6 +24,7 @@ import com.joeableframework.admin.modules.rights.validation.SysResValidator;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.domain.result.ValidationError;
+import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.exception.InvalidArgumentException;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -69,13 +71,13 @@ public class SysResFacade implements ISysResFacade {
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doCreate(SysResCreateParam param) {
         SysRes sysRes = sysResConvert.toEntity(param);
-        String conflict = validatePlacementAndKeys(sysRes, param.getTreeCode(), param.getRouteMeta(), null);
+        R<String> conflict = validatePlacementAndKeys(sysRes, param.getTreeCode(), param.getRouteMeta(), null);
         if (conflict != null) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, conflict);
+            return conflict;
         }
         mergeRouteMeta(sysRes, param.getRouteMeta());
         if (!sysResService.save(sysRes)) {
-            return R.fail(ResultCode.INTERNAL_ERROR);
+            return R.fail(ResultCode.DATA_WRITE_FAILED);
         }
         return R.ok(sysRes.getSysResId());
     }
@@ -88,27 +90,28 @@ public class SysResFacade implements ISysResFacade {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         if (sysRes.getSysResType() != param.getSysResType()) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "资源类型创建后不可修改");
+            return R.fail(ResultCode.IMMUTABLE_FIELD, "资源类型创建后不可修改");
         }
         if (!Objects.equals(sysRes.getPermission(), param.getPermission())
                 && sysResService.existsRoleAuthBySysResId(sysRes.getSysResId())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "请先撤销角色授权再修改权限码");
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先撤销角色授权再修改权限码");
         }
         String previousParentId = sysRes.getParentId();
         sysResConvert.toEntity(param, sysRes);
-        String conflict = validatePlacementAndKeys(sysRes, param.getTreeCode(), param.getRouteMeta(), previousParentId);
+        R<String> conflict = validatePlacementAndKeys(sysRes, param.getTreeCode(), param.getRouteMeta(), previousParentId);
         if (conflict != null) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, conflict);
+            return conflict;
         }
         mergeRouteMeta(sysRes, param.getRouteMeta());
         if (!sysResService.updateById(sysRes)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT);
+            return R.fail(ResultCode.VERSION_CONFLICT);
         }
         return R.ok(sysRes.getSysResId());
     }
 
-    private @Nullable String validatePlacementAndKeys(SysRes sysRes, SysResTreeEnum tree,
-                                                       @Nullable SysResRouteMeta routeMeta, @Nullable String previousParentId) {
+    private @Nullable R<String> validatePlacementAndKeys(SysRes sysRes, SysResTreeEnum tree,
+                                                          @Nullable SysResRouteMeta routeMeta,
+                                                          @Nullable String previousParentId) {
         ValidationError error = SysResValidator.validateFields(tree, sysRes, routeMeta);
         if (error != null) {
             throw new InvalidArgumentException(error);
@@ -118,48 +121,51 @@ public class SysResFacade implements ISysResFacade {
         String resourceId = sysRes.getSysResId();
         if (resourceId != null && !Objects.equals(previousParentId, parentId)
                 && sysResService.listSelfAndAncestorsBySysResId(resourceId).stream().noneMatch(row -> rootId.equals(row.getParentId()))) {
-            return "不允许跨资源树移动";
+            return R.fail(ResultCode.INVALID_HIERARCHY, "不允许跨资源树移动");
         }
 
         boolean button = sysRes.getSysResType() == SysResTypeEnum.BUTTON;
         if (rootId.equals(parentId)) {
             if (button) {
-                return "按钮必须挂在菜单下";
+                return R.fail(ResultCode.INVALID_HIERARCHY, "按钮必须挂在菜单下");
             }
         } else {
             List<SysResRow> path = sysResService.listSelfAndAncestorsBySysResId(parentId);
+            if (path.isEmpty() && EnumUtil.getBy(SysResTreeEnum.class, SysResTreeEnum::getId, parentId) == null) {
+                return R.fail(ResultCode.RESOURCE_NOT_FOUND, "上级资源不存在");
+            }
             if (path.stream().noneMatch(row -> rootId.equals(row.getParentId()))) {
-                return "上级资源不存在或不属于当前资源树";
+                return R.fail(ResultCode.INVALID_HIERARCHY, "上级资源不属于当前资源树");
             }
             if (path.stream().anyMatch(row -> row.getSysResId().equals(resourceId))) {
-                return "不能移动到自身或下级";
+                return R.fail(ResultCode.HIERARCHY_CYCLE, "不能移动到自身或下级");
             }
             SysResTypeEnum requiredParent = button ? SysResTypeEnum.MENU : SysResTypeEnum.FOLDER;
             if (path.stream().noneMatch(row -> parentId.equals(row.getSysResId()) && requiredParent == row.getSysResType())) {
-                return button ? "按钮必须挂在菜单下" : "目录和菜单只能挂在根节点或目录下";
+                return R.fail(ResultCode.INVALID_HIERARCHY, button ? "按钮必须挂在菜单下" : "目录和菜单只能挂在根节点或目录下");
             }
         }
 
         return validateResourceKeys(sysRes, resourceId, tree);
     }
 
-    private @Nullable String validateResourceKeys(SysRes sysRes, @Nullable String resourceId, SysResTreeEnum tree) {
+    private @Nullable R<String> validateResourceKeys(SysRes sysRes, @Nullable String resourceId, SysResTreeEnum tree) {
         String name = sysRes.getRouteName();
         if (tree == SysResTreeEnum.SYS_RES_WEB_ROOT) {
             String path = sysRes.getRoutePath();
             String component = sysRes.getComponent();
-            if ("SuperAdminOps".equals(name) || "SysRes".equals(name)
+            if ("SuperAdminOps".equals(name) || "SysRes".equals(name) || "SysDict".equals(name)
                     || path != null && path.matches("(?i)/?ops(/.*)?")
-                    || component != null && component.matches("(?i)/rights/sys-res(/.*)?")) {
-                return "超管运维入口由前端静态路由维护";
+                    || component != null && component.matches("(?i)/(rights/sys-res|basedata/sys-dict)(/.*)?")) {
+                return R.fail(ResultCode.RESOURCE_PROTECTED, "超管运维入口由前端静态路由维护");
             }
         }
         if (name != null && sysResService.existsByRootIdAndRouteName(tree.getId(), name, resourceId)) {
-            return "当前资源树已存在该路由名称";
+            return R.fail(ResultCode.DUPLICATE_RECORD, "当前资源树已存在该路由名称");
         }
         String permission = sysRes.getPermission();
         if (permission != null && sysResService.existsByPermission(permission, resourceId)) {
-            return "权限码已被占用（含已删除资源）";
+            return R.fail(ResultCode.DUPLICATE_RECORD, "权限码已被占用（含已删除资源）");
         }
         return null;
     }
@@ -193,7 +199,7 @@ public class SysResFacade implements ISysResFacade {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         if (!sysResService.updateEnabledById(sysRes, param.getEnabled())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT);
+            return R.fail(ResultCode.VERSION_CONFLICT);
         }
         return R.ok(param.getEnabled());
     }
@@ -202,10 +208,10 @@ public class SysResFacade implements ISysResFacade {
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Void> doDeleteById(String sysResId) {
         if (sysResService.existsByParentId(sysResId)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "请先移动或删除下级资源");
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先移动或删除下级资源");
         }
         if (sysResService.existsRoleAuthBySysResId(sysResId)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "请先撤销该资源的角色授权");
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先撤销该资源的角色授权");
         }
         if (!sysResService.deleteById(sysResId)) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
@@ -219,7 +225,7 @@ public class SysResFacade implements ISysResFacade {
         ImportCheck check = new ImportCheck(param);
         SysResImportResult result = check.inspect();
         if (result.getConflicts() > 0) {
-            return R.<SysResImportResult>fail(ResultCode.RESOURCE_CONFLICT, "资源配置存在冲突，本次未导入任何资源")
+            return R.<SysResImportResult>fail(ResultCode.IMPORT_VALIDATION_FAILED, "资源配置存在冲突，本次未导入任何资源")
                     .setData(result);
         }
         for (PendingResource pending : check.pendingResources) {
@@ -227,7 +233,7 @@ public class SysResFacade implements ISysResFacade {
             SysRes parent = pending.getParent();
             sysRes.setParentId(parent == null ? param.getTreeCode().getId() : parent.getSysResId());
             if (!sysResService.save(sysRes)) {
-                throw new IllegalStateException("资源导入写入失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "资源导入写入失败");
             }
         }
         return R.ok(result);
@@ -354,7 +360,8 @@ public class SysResFacade implements ISysResFacade {
                     || !Objects.equals(node.getPermission(), match.getPermission()))) {
                 return "已有资源的类型或权限码不一致";
             }
-            return validateResourceKeys(sysRes, match == null ? null : match.getSysResId(), tree);
+            R<String> conflict = validateResourceKeys(sysRes, match == null ? null : match.getSysResId(), tree);
+            return conflict == null ? null : conflict.getMessage();
         }
 
         private String differences(SysRes saved, SysRes expected) {

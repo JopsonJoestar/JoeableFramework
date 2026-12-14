@@ -19,6 +19,7 @@ import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -58,12 +59,12 @@ public class SysUserFacade implements ISysUserFacade {
         String pwdHash = passwordEncoder.encode(param.getSysUserPwd());
 
         if (sysUserService.existsBySysUserCode(sysUser.getSysUserCode())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "登录账号已存在");
+            return R.fail(ResultCode.DUPLICATE_RECORD, "登录账号已存在");
         }
 
         sysUser.setSysUserPwd(pwdHash);
         if (!sysUserService.save(sysUser)) {
-            return R.fail(ResultCode.INTERNAL_ERROR);
+            return R.fail(ResultCode.DATA_WRITE_FAILED);
         }
         return R.ok(sysUser.getSysUserId());
     }
@@ -78,7 +79,7 @@ public class SysUserFacade implements ISysUserFacade {
         }
         sysUserConvert.toEntity(param, sysUser);
         if (!sysUserService.updateById(sysUser)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.VERSION_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         return R.ok(sysUser.getSysUserId());
     }
@@ -93,7 +94,7 @@ public class SysUserFacade implements ISysUserFacade {
         }
         Boolean enabled = param.getEnabled();
         if (!sysUserService.updateEnabledById(sysUser, enabled)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.VERSION_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         if (Boolean.FALSE.equals(enabled)) {
             loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());
@@ -111,7 +112,7 @@ public class SysUserFacade implements ISysUserFacade {
         }
         String pwdHash = passwordEncoder.encode(param.getSysUserPwd());
         if (!sysUserService.updatePwdHashById(sysUser, pwdHash)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "用户状态已变化，请刷新后重试");
+            return R.fail(ResultCode.VERSION_CONFLICT, "用户状态已变化，请刷新后重试");
         }
         loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());
         return R.ok();
@@ -132,12 +133,12 @@ public class SysUserFacade implements ISysUserFacade {
                 .map(SysRights::getSysRightsId).toList();
         for (SysRightsExtra extra : sysRightsExtraService.listBySysRightsIds(sysRightsIds)) {
             if (!sysRightsExtraService.deleteById(extra.getSysRightsExtraId())) {
-                throw new IllegalStateException("删除额外组织失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "删除额外组织失败");
             }
         }
         for (String id : sysRightsIds) {
             if (!sysRightsService.deleteById(id)) {
-                throw new IllegalStateException("删除权限身份失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "删除权限身份失败");
             }
         }
         loginCredentialStore.revokeAllByUserId(sysUser.getSysUserId());

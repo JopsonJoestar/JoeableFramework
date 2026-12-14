@@ -6,6 +6,9 @@ import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResMenu;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
+import com.joeableframework.admin.modules.basedata.facade.ISysDictFacade;
+import com.joeableframework.admin.modules.basedata.mapper.SysDictItemMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysDictMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysOrgMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysResMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysRightsExtraMapper;
@@ -18,10 +21,12 @@ import com.joeableframework.admin.modules.system.domain.session.LoginSession;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.page.PageResult;
+import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.exception.ServiceUnavailableException;
 import com.joeableframework.core.security.LoginUserIdProvider;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
+import com.joeableframework.website.ecwms.config.StaticResourceSecurityConfiguration;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
@@ -66,6 +71,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -80,6 +86,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -87,7 +94,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringJUnitWebConfig(LoginSecurityTest.TestConfiguration.class)
-@MockitoBean(types = {SysUserMapper.class, LettuceConnectionFactory.class})
+@MockitoBean(types = {SysDictMapper.class, SysDictItemMapper.class, SysUserMapper.class, LettuceConnectionFactory.class})
 class LoginSecurityTest {
 
     private static final List<String> ROOT_IDS = Arrays.stream(SysResTreeEnum.values()).map(SysResTreeEnum::getId).toList();
@@ -116,6 +123,8 @@ class LoginSecurityTest {
 
     @MockitoBean
     private ISysUserService sysUserService;
+    @MockitoBean
+    private ISysDictFacade sysDictFacade;
     @MockitoBean
     private SysRightsMapper sysRightsMapper;
     @MockitoBean
@@ -199,7 +208,7 @@ class LoginSecurityTest {
     void rejectsNonPostRequestsToLoginEndpoints() throws Exception {
         for (String path : List.of("/system/login/sign-in", "/system/login/sign-out")) {
             mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer stale"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         }
         verifyNoInteractions(loginCredentialStore, sysUserService);
     }
@@ -215,9 +224,9 @@ class LoginSecurityTest {
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         for (var request : List.of(post(path), post(path).session(session), post(path).cookie(new Cookie("access_token", "valid")),
                 post(path).header(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz"), post(path).param("access_token", "valid"))) {
-            mvc.perform(request).andExpect(status().isUnauthorized())
-                    .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
-                    .andExpect(jsonPath("$.code").value(2000));
+            mvc.perform(request).andExpect(status().isOk())
+                    .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+                    .andExpect(jsonPath("$.code").value(4001));
         }
         verifyNoInteractions(loginCredentialStore);
         var result = mvc.perform(post(path).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
@@ -226,6 +235,30 @@ class LoginSecurityTest {
         verify(loginCredentialStore).getSession("valid");
         verifyNoInteractions(sysUserService);
         verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Nested
+    @SpringJUnitWebConfig(StaticResourceSecurityConfiguration.class)
+    class EmbeddedFrontend {
+
+        @Test
+        void onlyPublicPageAndAssetReadsUseTheStaticChain(@Autowired WebApplicationContext context,
+                                                         @Autowired List<SecurityFilterChain> chains) throws Exception {
+            var resources = context.getBean("staticResourceFilterChain", SecurityFilterChain.class);
+            assertThat(chains).containsExactly(context.getBean("loginFilterChain", SecurityFilterChain.class),
+                    resources, context.getBean("bearerTokenFilterChain", SecurityFilterChain.class));
+            for (String path : List.of("/", "/index.html", "/favicon.ico", "/_app-config-5.8.0-hash.js",
+                    "/assets/js/entry-main-hash.js", "/assets/css/main-hash.css", "/assets/woff/font-hash.woff")) {
+                assertThat(resources.matches(get(path).buildRequest(context.getServletContext()))).isTrue();
+                assertThat(resources.matches(head(path).buildRequest(context.getServletContext()))).isTrue();
+                mvc.perform(post(path)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+            }
+            for (String path : List.of("/system/login/context", "/rights/sys-user/page", "/basedata/sys-dict/page",
+                    "/assets-private/info", "/internal.js", "/_app-config-private.json")) {
+                mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+            }
+            verifyNoInteractions(loginCredentialStore, sysUserService);
+        }
     }
 
     @Nested
@@ -244,7 +277,8 @@ class LoginSecurityTest {
                             .content("""
                                     {"sysUserCode":"account","sysUserPwd":"fixture-password"}
                                     """))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessToken").value("valid"));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                    .andExpect(jsonPath("$.data.accessToken").value("valid"));
             mvc.perform(post("/inventory/stock").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                     .andExpect(status().isOk()).andExpect(content().string("user"));
             verifyNoInteractions(partnerAuthenticationManager);
@@ -263,9 +297,9 @@ class LoginSecurityTest {
             when(loginCredentialStore.revokeSession(expiredToken)).thenReturn(true);
             mvc.perform(post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
-            mvc.perform(post("/inventory/stock")).andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.code").value(2000));
-            mvc.perform(get(DETAIL)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+            mvc.perform(post("/inventory/stock")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.code").value(4001));
+            mvc.perform(get(DETAIL)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
             verify(loginCredentialStore, never()).getSession(anyString());
         }
     }
@@ -328,45 +362,78 @@ class LoginSecurityTest {
                         .content("""
                                 {"sysUserCode":"account","sysUserPwd":"fixture-password"}
                                 """))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.accessToken").value("valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.accessToken").value("valid"))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
         verify(loginCredentialStore, never()).getSession("stale");
-        mvc.perform(get(DETAIL)).andExpect(status().isUnauthorized());
+        mvc.perform(get(DETAIL)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         when(loginCredentialStore.revokeSession("valid")).thenReturn(true);
         var logout = post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "Bearer valid");
         mvc.perform(logout).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         mvc.perform(logout).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         verify(loginCredentialStore, never()).getSession("valid");
         mvc.perform(post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "Bearer bad token"))
-                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+    }
+
+    @Test
+    void ordinaryUsersCanReadOptionsButCannotManageDictionaries() throws Exception {
+        String options = "/basedata/sys-dict/options";
+        String body = """
+                {"dictCodes":["DATA_SCOPE"]}
+                """;
+        mvc.perform(post(options).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        for (var request : List.of(get("/basedata/sys-dict/page").param("page", "1").param("pageSize", "10"),
+                post("/basedata/sys-dict/sync"),
+                get("/basedata/sys-dict-item/list").param("sysDictId", "dict"))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
+        }
+        verifyNoInteractions(sysDictFacade);
+        when(sysDictFacade.doListOptions(any())).thenReturn(R.ok(Map.of("DATA_SCOPE", List.of())));
+        mvc.perform(post(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.DATA_SCOPE").isArray());
+        identity.setSysRoleCode("ADMINISTRATOR");
+        when(sysDictFacade.doSync()).thenReturn(R.ok(null));
+        mvc.perform(post("/basedata/sys-dict/sync").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
     }
 
     @Test
     void loadsTreeOptionsFromRegisteredRootsAndChecksAccess() throws Exception {
         String options = "/rights/sys-role-auth/tree-options";
-        mvc.perform(get(options)).andExpect(status().isUnauthorized());
+        mvc.perform(get(options)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
-        mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(status().isForbidden());
+        mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(4003));
         when(sysResMapper.listPermissionsBySysRoleId("role", false, ROOT_IDS))
                 .thenReturn(Set.of("Admin:Rights:SysRoleAuth:Tree"));
         mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(SysResTreeEnum.values().length))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.length()").value(SysResTreeEnum.values().length))
                 .andExpect(jsonPath("$.data[0].code").value("SYS_RES_WEB_TREE"))
                 .andExpect(jsonPath("$.data[0].website").value(true))
                 .andExpect(jsonPath("$.data[1].code").value("SYS_RES_PDA_TREE"))
                 .andExpect(jsonPath("$.data[1].label").value("手持终端"));
         identity.setSysRoleCode("ADMINISTRATOR");
-        mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(status().isOk());
+        mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         for (SysResTreeEnum tree : SysResTreeEnum.values()) {
             mvc.perform(get("/rights/sys-res/tree").param("treeCode", tree.getCode())
                             .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.rootId").value(tree.getId()));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                    .andExpect(jsonPath("$.data.rootId").value(tree.getId()));
         }
         for (String code : List.of("unknown", "sys_res_web_tree", "SYS_RES_WEB_ROOT", " SYS_RES_WEB_TREE ")) {
             mvc.perform(get("/rights/sys-res/tree").param("treeCode", code)
                             .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                     .andExpect(jsonPath("$.data.errors[0].field").value("treeCode"));
         }
     }
@@ -420,7 +487,8 @@ class LoginSecurityTest {
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         mvc.perform(get("/system/login/context").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.menus").isEmpty())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.menus").isEmpty())
                 .andExpect(jsonPath("$.data.permissions").isEmpty());
         verify(sysResMapper).listWebsiteMenusBySysRoleId("role", true, SysResTreeEnum.SYS_RES_WEB_ROOT.getId());
     }
@@ -434,16 +502,16 @@ class LoginSecurityTest {
     }
 
     @Test
-    void challengesMissingMalformedAndUnconfirmedCredentials() throws Exception {
+    void rejectsMissingMalformedAndUnconfirmedCredentialsWithoutAChallenge() throws Exception {
         for (var request : List.of(get(DETAIL), get(DETAIL).param("access_token", "query"),
                 get("/system/login/context"), get("/system/login/context").header(HttpHeaders.AUTHORIZATION, "Bearer pending"),
                 get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Basic fixture"),
                 get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Bearer invalid syntax"),
                 get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Bearer ticket"),
                 post("/rights/sys-user/delete-by-id").param("sysUserId", "user"), get("/unlisted"))) {
-            mvc.perform(request).andExpect(status().isUnauthorized())
-                    .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
-                    .andExpect(jsonPath("$.code").value(2000));
+            mvc.perform(request).andExpect(status().isOk())
+                    .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE))
+                    .andExpect(jsonPath("$.code").value(4001));
         }
         verify(loginCredentialStore).getSession("ticket");
         verify(loginCredentialStore, never()).getSession("query");
@@ -472,15 +540,15 @@ class LoginSecurityTest {
         });
 
         var request = get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Bearer valid");
-        var result = mvc.perform(request).andExpect(status().isOk())
+        var result = mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.sysUserId").value("user")).andReturn();
         assertThat(result.getRequest().getSession(false)).isNull();
         assertThat(audit.getLoginUserId()).isEmpty();
-        mvc.perform(request).andExpect(status().isOk());
-        mvc.perform(request).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         assertThat(observed).containsExactly(Set.of("002"), Set.of("003"));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.empty());
-        mvc.perform(request).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
     }
 
     @Test
@@ -491,7 +559,8 @@ class LoginSecurityTest {
                 .thenReturn(Set.of("Admin:Rights:SysUser:Page"));
         when(sysUserService.listPage(any())).thenReturn(new PageResult<>(List.of(sysUser), 1));
         mvc.perform(get("/rights/sys-user/page?page=1&pageSize=10").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1));
 
         for (var request : List.of(get(DETAIL), post("/rights/sys-user/delete-by-id?sysUserId=user"),
                 post("/rights/sys-user/create").content("""
@@ -507,7 +576,7 @@ class LoginSecurityTest {
                         {"sysUserId":"user","sysUserPwd":"fixture-password"}
                         """))) {
             mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid").contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         }
         verify(sysUserService, never()).getOptById(anyString());
         verify(loginCredentialStore, never()).revokeAllByUserId(anyString());
@@ -538,26 +607,27 @@ class LoginSecurityTest {
                         """),
                 post(base + "/delete-by-id?sysResId=id"))) {
             mvc.perform(request.contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
             mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         }
         verify(sysResMapper, never()).listByRootId(anyString());
         identity.setSysRoleCode("ADMINISTRATOR");
         mvc.perform(get(base + "/tree?treeCode=SYS_RES_WEB_TREE").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.children").isEmpty())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.children").isEmpty())
                 .andExpect(jsonPath("$.data.rootId").value(SysResTreeEnum.SYS_RES_WEB_ROOT.getId()));
         mvc.perform(get(base + "/tree?treeCode=unknown").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000));
         mvc.perform(post(base + "/create").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
                         .contentType(MediaType.APPLICATION_JSON).content(folder))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(3002));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4004));
         mvc.perform(post(base + "/create").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"treeCode":"SYS_RES_WEB_TREE","parentId":"root","sysResType":"MENU","sysResName":"库存",
                                  "routeName":"Stock","routePath":"/stock"}
                                 """))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors[0].field").value("component"));
     }
 
@@ -571,7 +641,7 @@ class LoginSecurityTest {
                                 {"sysUserId":"user","sysOrgId":"org","sysRoleId":"role","dataScope":"1",
                                  "extraOrgIds":["valid"," ",null,"%s"]}
                                 """.formatted("x".repeat(33))))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors.length()").value(3))
                 .andExpect(jsonPath("$.data.errors[0].field").value("extraOrgIds[1]"))
                 .andExpect(jsonPath("$.data.errors[1].field").value("extraOrgIds[2]"))
@@ -581,7 +651,7 @@ class LoginSecurityTest {
                                 {"treeCode":"SYS_RES_WEB_TREE","parentId":"root","sysResName":"库存","sysResType":"MENU",
                                  "routeMeta":{"icon":"%s"},"permission":"invalid-permission"}
                                 """.formatted("x".repeat(101))))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                 .andExpect(jsonPath("$.data.errors[0].field").value("permission"))
                 .andExpect(jsonPath("$.data.errors[0].message").value("权限码必须采用四段式大驼峰格式"))
                 .andExpect(jsonPath("$.data.errors[1].field").value("routeMeta.icon"))
@@ -600,7 +670,7 @@ class LoginSecurityTest {
                             .contentType(MediaType.APPLICATION_JSON).content("""
                                     {"%s":%s}
                                     """.formatted(field, value)))
-                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(1000))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
                     .andExpect(jsonPath("$.data.errors[0].field").value(field))
                     .andReturn().getResponse();
             assertThat(response.getContentAsString()).doesNotContain("invalid-scope", "Exception", "DataScopeEnum");
@@ -625,9 +695,9 @@ class LoginSecurityTest {
                         {"sysRoleId":"id","enabled":false}
                         """))) {
             mvc.perform(request.contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(2000));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
             mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(2001));
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         }
     }
 
@@ -646,7 +716,7 @@ class LoginSecurityTest {
     void reportsCredentialStoreFailureBeforeMvcWithoutAChallenge() throws Exception {
         when(loginCredentialStore.getSession("valid")).thenThrow(new ServiceUnavailableException("offline"));
         mvc.perform(get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value(5001))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(5003))
                 .andExpect(jsonPath("$.message").value("服务暂不可用"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(header().doesNotExist(HttpHeaders.WWW_AUTHENTICATE));

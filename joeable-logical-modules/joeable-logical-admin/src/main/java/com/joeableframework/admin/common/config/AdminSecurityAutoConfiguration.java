@@ -18,7 +18,6 @@ import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSec
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -28,7 +27,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -59,9 +57,9 @@ public class AdminSecurityAutoConfiguration {
 
     @Bean
     @Order(1)
-    SecurityFilterChain loginFilterChain(HttpSecurity http) {
+    SecurityFilterChain loginFilterChain(HttpSecurity http, SecurityErrorHandler securityErrorHandler) {
         // 登录和登出自行处理凭证，已失效的 Bearer 不能阻止重新登录或幂等登出。
-        return configureStatelessApi(http)
+        return configureStatelessApi(http, securityErrorHandler)
                 .securityMatcher(SIGN_IN, SIGN_OUT)
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
@@ -76,36 +74,33 @@ public class AdminSecurityAutoConfiguration {
             @Qualifier("loginAuthenticationManager") AuthenticationManager loginAuthenticationManager,
             SecurityErrorHandler securityErrorHandler,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
-        AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-            securityErrorHandler.commence(request, response, failure);
-        };
         var bearerTokenFilter = new BearerTokenAuthenticationFilter(loginAuthenticationManager);
-        bearerTokenFilter.setAuthenticationEntryPoint(unauthorized);
+        bearerTokenFilter.setAuthenticationEntryPoint(securityErrorHandler);
         bearerTokenFilter.setAuthenticationFailureHandler((request, response, failure) -> {
             if (failure.getCause() instanceof ServiceUnavailableException unavailable) {
-                // 过滤器运行在 DispatcherServlet 之前，复用 MVC 对存储故障的 503 映射。
+                // 过滤器运行在 DispatcherServlet 之前，复用 MVC 对存储故障的 5003 响应。
                 if (exceptionResolver.resolveException(request, response, null, unavailable) == null) {
                     throw unavailable;
                 }
                 return;
             }
-            unauthorized.commence(request, response, failure);
+            securityErrorHandler.commence(request, response, failure);
         });
         // 此链只接收 Authorization 请求头中的 Bearer。依赖 Cookie 的接口需用独立链保留 CSRF 保护。
-        return configureStatelessApi(http)
+        return configureStatelessApi(http, securityErrorHandler)
                 .csrf(AbstractHttpConfigurer::disable)
                 .addFilter(bearerTokenFilter)
-                .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorized).accessDeniedHandler(securityErrorHandler))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())
                 .build();
     }
 
-    private static HttpSecurity configureStatelessApi(HttpSecurity http) {
+    private static HttpSecurity configureStatelessApi(HttpSecurity http, SecurityErrorHandler securityErrorHandler) {
         return http.sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

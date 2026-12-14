@@ -192,7 +192,7 @@ class SecurityIntegrationTest {
             Orders orders = app.getBean(Orders.class);
             OperatorOrders operatorOrders = app.getBean(OperatorOrders.class);
 
-            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 401, 2000);
+            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 4001);
             assertThrows(AuthenticationException.class, orders::identity);
             LoginUserDetails admin = loginUser("admin", SecurityConstant.ADMINISTRATOR, Set.of());
             SecurityContextHolder.getContext().setAuthentication(
@@ -214,7 +214,7 @@ class SecurityIntegrationTest {
             assertThrows(AccessDeniedException.class, orders::read);
 
             SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("viewer", "OPERATOR", Set.of("Example:Sales:Order:READ"))));
-            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 403, 2001);
+            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 4003);
             assertThrows(AccessDeniedException.class, orders::readOrWrite);
 
             SecurityContextHolder.getContext().setAuthentication(authenticated(admin));
@@ -225,7 +225,7 @@ class SecurityIntegrationTest {
             assertThrows(AccessDeniedException.class, operatorOrders::read);
             assertThrows(AccessDeniedException.class, orders::emptyPermissions);
             assertThrows(AccessDeniedException.class, orders::emptyRoles);
-            assertError(mapper, mvc.perform(get("/fixture/business")).andReturn().getResponse(), 200, 3001);
+            assertError(mapper, mvc.perform(get("/fixture/business")).andReturn().getResponse(), 4004);
         }
     }
 
@@ -239,13 +239,13 @@ class SecurityIntegrationTest {
                     .build();
             var mapper = app.getBean(JsonMapper.class);
 
-            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 401, 2000);
+            assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 4001);
             assertError(mapper, mvc.perform(get("/fixture/orders")
-                    .headers(basic("reader", "wrong"))).andReturn().getResponse(), 401, 2000);
+                    .headers(basic("reader", "wrong"))).andReturn().getResponse(), 4001);
             assertError(mapper, mvc.perform(get("/fixture/admin-path")
-                    .headers(basic("reader", "fixture-password"))).andReturn().getResponse(), 403, 2001);
+                    .headers(basic("reader", "fixture-password"))).andReturn().getResponse(), 4003);
             assertError(mapper, mvc.perform(get("/fixture/orders")
-                    .headers(basic("viewer", "fixture-password"))).andReturn().getResponse(), 403, 2001);
+                    .headers(basic("viewer", "fixture-password"))).andReturn().getResponse(), 4003);
             var success = mvc.perform(get("/fixture/orders").headers(basic("reader", "fixture-password")))
                     .andReturn().getResponse();
             assertEquals(200, success.getStatus());
@@ -256,9 +256,9 @@ class SecurityIntegrationTest {
             assertEquals(200, simpleLogin.getStatus());
             assertEquals("simple", simpleLogin.getContentAsString());
             assertError(mapper, mvc.perform(get("/fixture/orders")
-                    .headers(basic("simple", "fixture-password"))).andReturn().getResponse(), 403, 2001);
+                    .headers(basic("simple", "fixture-password"))).andReturn().getResponse(), 4003);
             assertError(mapper, mvc.perform(get("/fixture/admin-role")
-                    .headers(basic("simple", "fixture-password"))).andReturn().getResponse(), 403, 2001);
+                    .headers(basic("simple", "fixture-password"))).andReturn().getResponse(), 4003);
         }
     }
 
@@ -303,9 +303,10 @@ class SecurityIntegrationTest {
     }
 
     private static void assertError(JsonMapper mapper, MockHttpServletResponse response,
-                                    int expectedHttpStatus, int expectedResultCode)
+                                    int expectedResultCode)
             throws Exception {
-        assertEquals(expectedHttpStatus, response.getStatus(), response.getContentAsString());
+        assertEquals(200, response.getStatus(), response.getContentAsString());
+        assertEquals("no-store", response.getHeader(HttpHeaders.CACHE_CONTROL));
         assertTrue(response.getContentType().startsWith("application/json"));
         var json = mapper.readTree(response.getContentAsByteArray());
         assertEquals(expectedResultCode, json.path("code").asInt());

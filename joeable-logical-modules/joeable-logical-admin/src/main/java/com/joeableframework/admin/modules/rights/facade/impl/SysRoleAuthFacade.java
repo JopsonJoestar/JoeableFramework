@@ -13,6 +13,7 @@ import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleService;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.security.constant.SecurityConstant;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
@@ -104,12 +105,12 @@ public class SysRoleAuthFacade implements ISysRoleAuthFacade {
         remove.removeAll(param.getSysResIds());
         for (String sysResId : remove) {
             if (sysRoleAuthService.existsByParentRoleIdAndSysResId(sysRoleId, sysResId)) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT, "请先撤回下级角色的对应授权");
+                return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先撤回下级角色的对应授权");
             }
         }
         for (SysRoleAuth sysRoleAuth : sysRoleAuthService.listBySysRoleId(sysRoleId)) {
             if (remove.contains(sysRoleAuth.getSysResId()) && !sysRoleAuthService.deleteById(sysRoleAuth.getSysRoleAuthId())) {
-                throw new IllegalStateException("撤回角色授权失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "撤回角色授权失败");
             }
         }
         for (String sysResId : add) {
@@ -117,7 +118,7 @@ public class SysRoleAuthFacade implements ISysRoleAuthFacade {
             sysRoleAuth.setSysRoleId(sysRoleId);
             sysRoleAuth.setSysResId(sysResId);
             if (!sysRoleAuthService.save(sysRoleAuth)) {
-                throw new IllegalStateException("保存角色授权失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "保存角色授权失败");
             }
         }
         return R.ok();

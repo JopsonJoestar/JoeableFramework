@@ -20,11 +20,13 @@ import com.joeableframework.admin.modules.rights.service.ISysRoleService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
 import com.joeableframework.security.constant.SecurityConstant;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -89,15 +91,16 @@ public class SysRightsFacade implements ISysRightsFacade {
         SysRights sysRights = sysRightsConvert.toEntity(param);
         sysRights.setSysUserId(sysUser.getSysUserId());
         List<String> extraOrgIds = CollUtil.emptyIfNull(param.getExtraOrgIds());
-        if (!validateAssignment(sysRights, extraOrgIds)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "角色或组织不可用，或额外组织重复");
+        R<String> error = validateAssignment(sysRights, extraOrgIds);
+        if (error != null) {
+            return error;
         }
         if (sysRightsService.existsByLogicalKey(
                 sysRights.getSysUserId(), sysRights.getSysOrgId(), sysRights.getSysRoleId())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "相同组织和角色的身份已存在");
+            return R.fail(ResultCode.DUPLICATE_RECORD, "相同组织和角色的身份已存在");
         }
         if (!sysRightsService.save(sysRights)) {
-            return R.fail(ResultCode.INTERNAL_ERROR);
+            return R.fail(ResultCode.DATA_WRITE_FAILED);
         }
         saveExtraOrgs(sysRights.getSysRightsId(), extraOrgIds);
         return R.ok(sysRights.getSysRightsId());
@@ -112,11 +115,12 @@ public class SysRightsFacade implements ISysRightsFacade {
         }
         sysUserService.requireUserManagementAccess(sysRights.getSysUserId());
         sysRightsConvert.toEntity(param, sysRights);
-        if (!validateAssignment(sysRights, param.getExtraOrgIds())) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT, "角色或组织不可用，或额外组织重复");
+        R<String> error = validateAssignment(sysRights, param.getExtraOrgIds());
+        if (error != null) {
+            return error;
         }
         if (!sysRightsService.updateById(sysRights)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT);
+            return R.fail(ResultCode.VERSION_CONFLICT);
         }
         saveExtraOrgs(sysRights.getSysRightsId(), param.getExtraOrgIds());
         return R.ok(sysRights.getSysRightsId());
@@ -133,12 +137,13 @@ public class SysRightsFacade implements ISysRightsFacade {
         if (param.getEnabled()) {
             var extraOrgIds = sysRightsExtraService.listBySysRightsIds(List.of(sysRights.getSysRightsId())).stream()
                     .map(SysRightsExtra::getSysOrgId).toList();
-            if (!validateAssignment(sysRights, extraOrgIds)) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT, "角色或组织不可用");
+            R<Boolean> error = validateAssignment(sysRights, extraOrgIds);
+            if (error != null) {
+                return error;
             }
         }
         return sysRightsService.updateEnabledById(sysRights, param.getEnabled())
-                ? R.ok(param.getEnabled()) : R.fail(ResultCode.RESOURCE_CONFLICT);
+                ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -150,30 +155,37 @@ public class SysRightsFacade implements ISysRightsFacade {
         }
         sysUserService.requireUserManagementAccess(sysRights.getSysUserId());
         if (!sysRightsService.deleteById(sysRightsId)) {
-            return R.fail(ResultCode.RESOURCE_CONFLICT);
+            return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         saveExtraOrgs(sysRights.getSysRightsId(), List.of());
         return R.ok();
     }
 
-    private boolean validateAssignment(SysRights sysRights, List<String> extraOrgIds) {
+    private <T> @Nullable R<T> validateAssignment(SysRights sysRights, List<String> extraOrgIds) {
         if (sysRights.getDataScope() == null) {
             throw new AccessDeniedException("权限身份无有效数据范围");
         }
         var sysRole = sysRoleService.getOptById(sysRights.getSysRoleId()).orElse(null);
         var sysOrg = sysOrgService.getOptById(sysRights.getSysOrgId()).orElse(null);
-        if (sysRole == null || sysOrg == null || !Boolean.TRUE.equals(sysRole.getEnabled()) || !Boolean.TRUE.equals(sysOrg.getEnabled())
-                || !sysRole.getSysRoleId().equals(sysRights.getSysRoleId()) || !sysOrg.getSysOrgId().equals(sysRights.getSysOrgId())) {
-            return false;
+        if (sysRole == null || sysOrg == null || !sysRole.getSysRoleId().equals(sysRights.getSysRoleId())
+                || !sysOrg.getSysOrgId().equals(sysRights.getSysOrgId())) {
+            return R.fail(ResultCode.INVALID_REFERENCE, "关联角色或组织无效");
+        }
+        if (!Boolean.TRUE.equals(sysRole.getEnabled()) || !Boolean.TRUE.equals(sysOrg.getEnabled())) {
+            return R.fail(ResultCode.RESOURCE_DISABLED, "关联角色或组织已停用");
+        }
+        var uniqueOrgIds = new HashSet<>(extraOrgIds);
+        if (uniqueOrgIds.size() != extraOrgIds.size()) {
+            return R.fail(ResultCode.DUPLICATE_ITEM, "额外组织重复");
         }
         List<SysOrg> extraOrgs = sysOrgService.listByIds(extraOrgIds);
-        if (extraOrgs.size() != extraOrgIds.size() || extraOrgs.stream().anyMatch(org ->
-                !Boolean.TRUE.equals(org.getEnabled()) || !extraOrgIds.contains(org.getSysOrgId()))) {
-            return false;
+        if (extraOrgs.size() != uniqueOrgIds.size() || extraOrgs.stream().anyMatch(org ->
+                !Boolean.TRUE.equals(org.getEnabled()) || !uniqueOrgIds.contains(org.getSysOrgId()))) {
+            return R.fail(ResultCode.INVALID_REFERENCE, "额外组织无效");
         }
         LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
         if (SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode())) {
-            return true;
+            return null;
         }
         String loginOrgCode = loginUser.getSysOrgCode();
         String sysOrgCode = sysOrg.getSysOrgCode();
@@ -204,14 +216,14 @@ public class SysRightsFacade implements ISysRightsFacade {
                 throw new AccessDeniedException("额外组织超出当前身份的数据范围");
             }
         }
-        return true;
+        return null;
     }
 
     private void saveExtraOrgs(String sysRightsId, List<String> extraOrgIds) {
         var add = new HashSet<>(extraOrgIds);
         for (var existing : sysRightsExtraService.listBySysRightsIds(List.of(sysRightsId))) {
             if (!add.remove(existing.getSysOrgId()) && !sysRightsExtraService.deleteById(existing.getSysRightsExtraId())) {
-                throw new IllegalStateException("撤销额外组织失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "撤销额外组织失败");
             }
         }
         for (String orgId : add) {
@@ -219,7 +231,7 @@ public class SysRightsFacade implements ISysRightsFacade {
             sysRightsExtra.setSysRightsId(sysRightsId);
             sysRightsExtra.setSysOrgId(orgId);
             if (!sysRightsExtraService.save(sysRightsExtra)) {
-                throw new IllegalStateException("保存额外组织失败");
+                throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "保存额外组织失败");
             }
         }
     }

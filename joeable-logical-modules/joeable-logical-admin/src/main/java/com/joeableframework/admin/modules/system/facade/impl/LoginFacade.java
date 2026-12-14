@@ -95,7 +95,7 @@ public class LoginFacade implements ILoginFacade {
                 return completePasswordLogin(sysUser, loginIp);
             }
         }
-        return R.fail(ResultCode.RESOURCE_CONFLICT);
+        return R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
@@ -118,7 +118,7 @@ public class LoginFacade implements ILoginFacade {
         }
         if (rights.size() == 1) {
             if (!sysUserService.updateLastLoginById(sysUser, LocalDateTime.now(ZoneOffset.UTC), loginIp)) {
-                return R.fail(ResultCode.RESOURCE_CONFLICT);
+                return R.fail(ResultCode.VERSION_CONFLICT);
             }
             return issueSession(sysUserId, rights.getFirst().getSysRightsId());
         }

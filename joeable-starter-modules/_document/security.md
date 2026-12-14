@@ -53,11 +53,11 @@ http.exceptionHandling(errors -> errors
         .accessDeniedHandler(securityErrorHandler));
 ```
 
-未认证时返回 HTTP `401`、业务码 `2000`，权限不足返回 HTTP `403`、业务码 `2001`。MVC 调用受保护的方法时也会按同一规则返回 `R`。
+默认安全处理器按 [Core 标准响应](core.md#标准响应) 返回 HTTP `200` 和 `Cache-Control: no-store`。未认证使用业务码 `4001`，权限不足使用 `4003`。过滤链或方法鉴权拒绝请求后，不执行受保护的业务方法。
 
 ## Admin 默认认证
 
-在配置好 Spring MVC、数据源和 Redis 的 Servlet Website 中引入下列依赖即可。Admin 已传递引入 Spring Boot Security 和 Bearer 认证依赖，[ECWMS](../../joeable-website-modules/joeable-ecwms-website/pom.xml) 无需单独声明安全配置。
+在配置好 Spring MVC、数据源和 Redis 的 Servlet Website 中引入下列依赖即可。Admin 已传递引入 Spring Boot Security 和 Bearer 认证依赖，Website 无需重复声明登录及业务认证配置。[ECWMS 的专用过滤链](../../joeable-website-modules/joeable-ecwms-website/src/main/java/com/joeableframework/website/ecwms/config/StaticResourceSecurityConfiguration.java) 仅开放内嵌前端的静态资源读取。
 
 ```xml
 <dependency>
@@ -87,7 +87,7 @@ http.exceptionHandling(errors -> errors
 | `1` | `loginFilterChain` | 仅放行登录、登出的 POST 请求。密码登录由 `DaoAuthenticationProvider` 验密，旧令牌不会阻止重新登录或登出 |
 | 最低优先级 | `bearerTokenFilterChain` | `BearerTokenAuthenticationFilter` 提取令牌，由 `BearerTokenAuthenticationProvider` 校验会话。新增业务路径自动受保护，按操作声明方法权限 |
 
-两条链均不使用浏览器自动附带的凭证，关闭 CSRF 校验。业务链仅接受 `Authorization: Bearer` 请求头。未认证时返回 Bearer 挑战头，Redis 会话故障返回 `503 / 5001`。详见 [系统登录](../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md#bearer-请求与实时授权)。
+两条链均不使用浏览器自动附带的凭证，关闭 CSRF 校验。业务链仅接受 `Authorization: Bearer` 请求头。未认证时不发送 `WWW-Authenticate` 挑战头。Redis 会话故障返回业务码 `5003`，客户端保留当前令牌。详见 [系统登录](../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md#bearer-请求与实时授权)。
 
 ### Website 自定义策略
 

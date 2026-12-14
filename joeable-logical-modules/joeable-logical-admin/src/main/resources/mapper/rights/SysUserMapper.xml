@@ -4,10 +4,10 @@
 
     <!-- 分页和按 ID 操作共用账号级边界。停用身份也必须检查，任何越界身份都会排除整个账号。 -->
     <sql id="managementScope">
-        <bind name="scopeSelf" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SELF.getValue()"/>
-        <bind name="scopeDepartment" value="@com.joeableframework.datascope.authorization.DataScopeEnum@DEPARTMENT.getValue()"/>
-        <bind name="scopeSubtree" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SUBTREE.getValue()"/>
-        <bind name="scopeAll" value="@com.joeableframework.datascope.authorization.DataScopeEnum@ALL.getValue()"/>
+        <bind name="scopeSelf" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SELF.getCode()"/>
+        <bind name="scopeDepartment" value="@com.joeableframework.datascope.authorization.DataScopeEnum@DEPARTMENT.getCode()"/>
+        <bind name="scopeSubtree" value="@com.joeableframework.datascope.authorization.DataScopeEnum@SUBTREE.getCode()"/>
+        <bind name="scopeAll" value="@com.joeableframework.datascope.authorization.DataScopeEnum@ALL.getCode()"/>
         AND u.sys_user_id != #{loginUser.sysUserId}
         AND (u.create_id = #{loginUser.sysUserId} OR EXISTS (
             SELECT 1 FROM sys_rights i WHERE i.sys_user_id = u.sys_user_id AND i.deleted = 0

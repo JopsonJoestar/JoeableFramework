@@ -57,7 +57,7 @@ class DemoDataScopeConfiguration {
 
 `DataScopeEnum` 通过 `@EnumValue` 和 `@JsonValue` 使用表中的字符串编码。JSON 输入按编码精确匹配，拒绝数字、枚举序号和未知值。未声明 `@DataScope` 的管理查询仍按原有 SQL 执行。
 
-`DataScopeEnum.fromValue(...)` 对空编码和未知编码返回 `Optional.empty()`，Provider 可返回 `null` 拒绝访问。缺少已认证的主体、Provider、范围类型，或者该范围所需的值缺失或非法时，受保护查询返回零行，分页总数为 `0`。
+Java 接入方使用 `DataScopeEnum.getCode()` 读取编码，使用 `DataScopeEnum.fromCode(Object)` 转换编码。传入 `null`、数字或未知编码会抛出 `IllegalArgumentException`。升级时同步调整调用方和 Mapper 表达式并重新编译。`DATA_SCOPE` 的展示名称和颜色由 [Admin 数据字典](../../joeable-logical-modules/joeable-logical-admin/_document/sys-dict.md) 维护，调整名称不改变授权。Provider 可返回 `null` 拒绝访问。缺少已认证的主体、Provider、范围类型，或者该范围所需的值缺失或非法时，受保护查询返回零行，分页总数为 `0`。
 
 `DataScopeProvider.resolveExtraOrgCodes(String mappedStatementId, LoginUserDetails loginUser)` 默认读取 `LoginUserDetails.getSysOrgCodes()`。应用可覆盖该方法，按语句收窄额外组织范围，例如返回空集合。对有效的基础范围，Starter 按登录主体的组织编码原值匹配。仅本部门使用 `=`，额外组织使用 `IN`。查询条件为 `原查询条件 AND（基础范围 OR 额外组织）`，列表和分页计数使用同一条件。
 
