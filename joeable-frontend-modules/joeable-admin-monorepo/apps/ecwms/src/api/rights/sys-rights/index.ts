@@ -4,12 +4,12 @@ import type { SysRightsOptions, SysRightsSave } from './model';
 
 import { requestClient } from '#/api/request';
 const base = '/rights/sys-rights';
-export function listRights(sysUserId: string) {
+export function listSysRights(sysUserId: string) {
   return requestClient.get<SysRightsOptions>(`${base}/list`, {
     params: { sysUserId },
   });
 }
-export function saveRights(
+export function saveSysRights(
   data: SysRightsSave,
   config?: ValidationRequestConfig,
 ) {
@@ -19,13 +19,13 @@ export function saveRights(
     config,
   );
 }
-export function setRightsEnabled(sysRightsId: string, enabled: boolean) {
+export function setSysRightsEnabled(sysRightsId: string, enabled: boolean) {
   return requestClient.post<boolean>(`${base}/enabled`, {
     sysRightsId,
     enabled,
   });
 }
-export function deleteRights(sysRightsId: string) {
+export function deleteSysRightsById(sysRightsId: string) {
   return requestClient.post<null>(`${base}/delete-by-id`, undefined, {
     params: { sysRightsId },
   });

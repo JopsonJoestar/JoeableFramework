@@ -7,14 +7,56 @@ import type {
   FormValues,
 } from '@vben/common-ui';
 
-import type { ValidationError, ValidationRequestConfig } from '#/api/request';
-
 import type { ComponentPropsMap, ComponentType } from './component';
 
-import { nextTick } from 'vue';
+import type { ValidationError, ValidationRequestConfig } from '#/api/request';
+
+import { computed, isReactive, nextTick, shallowReactive } from 'vue';
 
 import { setupVbenForm, useVbenForm as useForm, z } from '@vben/common-ui';
 import { $t } from '@vben/locales';
+import { mergeWithArrayOverride } from '@vben/utils';
+
+// 按表单所在容器的可用宽度排列字段，避免侧栏和抽屉跟随窗口宽度分列。
+const editDefaults = {
+  commonConfig: { labelWidth: 'auto' },
+  wrapperClass:
+    'grid-cols-1 @[520px]:grid-cols-2 @[800px]:grid-cols-3 @[1080px]:grid-cols-4',
+  showDefaultActions: false,
+  scrollToFirstError: true,
+} satisfies VbenFormProps;
+
+export const queryFormOptions = {
+  compact: true,
+  commonConfig: {
+    labelWidth: 'auto',
+    componentProps: { class: 'w-full' },
+  },
+  wrapperClass:
+    'grid-cols-1 @[500px]:grid-cols-2 @[740px]:grid-cols-3 @[980px]:grid-cols-4',
+  submitOnEnter: true,
+  showDefaultActions: true,
+  showCollapseButton: false,
+  actionButtonsReverse: true,
+  scrollToFirstError: false,
+  submitButtonOptions: { content: computed(() => $t('resource.search')) },
+} satisfies VbenFormProps;
+
+export function getEnabledFilterSchema(): VbenFormSchema {
+  return {
+    component: 'Select',
+    fieldName: 'enabled',
+    label: $t('resource.status'),
+    componentProps: {
+      allowClear: true,
+      placeholder: $t('resource.allStatus'),
+      options: [
+        { label: $t('resource.enabled'), value: 1 },
+        { label: $t('resource.disabled'), value: 0 },
+      ],
+    },
+  };
+}
 
 async function initSetupVbenForm() {
   setupVbenForm<ComponentType>({
@@ -27,6 +69,7 @@ async function initSetupVbenForm() {
         Checkbox: 'checked',
         // IconPicker uses Vue's standard modelValue/update:modelValue pair.
         IconPicker: 'modelValue',
+        JoeDictSelect: 'modelValue',
         Radio: 'checked',
         // VbenTiptap uses Vue's standard modelValue/update:modelValue pair.
         RichEditor: 'modelValue',
@@ -52,19 +95,22 @@ async function initSetupVbenForm() {
     },
   });
 }
+
 function useVbenForm<
   TFormValues extends FormValues = FormValues,
   TSubmitValues extends FormValues = TFormValues,
->(
-  options: FormProps<
-    ComponentType,
-    ComponentPropsMap,
-    TFormValues,
-    TSubmitValues
-  >,
-) {
+>(options: VbenFormProps<TFormValues, TSubmitValues>) {
+  const merged = mergeWithArrayOverride(options, editDefaults);
+  // Vben 仅在配置为响应式对象时监听 schema 替换。
   return useForm<TFormValues, ComponentType, ComponentPropsMap, TSubmitValues>(
-    options,
+    isReactive(options)
+      ? shallowReactive({
+          ...merged,
+          get schema() {
+            return options.schema;
+          },
+        })
+      : merged,
   );
 }
 

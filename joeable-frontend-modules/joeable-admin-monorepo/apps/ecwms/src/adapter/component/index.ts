@@ -5,6 +5,7 @@
 
 /* eslint-disable vue/one-component-per-file */
 
+import type { JoeDictSelectProps } from '@joeable/ui';
 import type {
   AutoCompleteProps,
   ButtonProps,
@@ -70,6 +71,7 @@ import { $t } from '@vben/locales';
 import { VbenTiptap } from '@vben/plugins/tiptap';
 import { isEmpty } from '@vben/utils';
 
+import { JoeDictSelect } from '@joeable/ui';
 import { message, Modal, notification } from 'antdv-next';
 
 import { upload_file } from '#/api';
@@ -632,6 +634,7 @@ export type ComponentType =
   | 'Input'
   | 'InputNumber'
   | 'InputPassword'
+  | 'JoeDictSelect'
   | 'Mentions'
   | 'PrimaryButton'
   | 'Radio'
@@ -664,6 +667,7 @@ export interface ComponentPropsMap {
   DefaultButton: ButtonProps;
   Divider: DividerProps;
   IconPicker: IconPickerProps;
+  JoeDictSelect: JoeDictSelectProps;
   Input: InputProps;
   InputNumber: InputNumberProps;
   InputPassword: InputProps;
@@ -718,6 +722,7 @@ async function initComponentAdapter() {
     // 自定义默认按钮
     DefaultButton: createThemeAwareButton(Button, 'default'),
     Divider,
+    JoeDictSelect,
     IconPicker: withDefaultPlaceholder(IconPicker, 'select', {
       iconSlot: 'addonAfter',
       inputComponent: Input,

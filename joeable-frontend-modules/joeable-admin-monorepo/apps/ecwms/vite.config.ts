@@ -1,11 +1,22 @@
+import { cwd } from 'node:process';
+
 import { defineConfig } from '@vben/vite-config';
 
 import { loadEnv } from 'vite';
 
 export default defineConfig(async ({ mode }) => {
-  const env = loadEnv(mode, process.cwd());
+  const env = loadEnv(mode, cwd());
   return {
     vite: {
+      build: {
+        rolldownOptions: {
+          output: {
+            assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
+            chunkFileNames: 'assets/js/[name]-[hash].js',
+            entryFileNames: 'assets/js/entry-[name]-[hash].js',
+          },
+        },
+      },
       server: {
         proxy: {
           '^/api(?:/|$)': {

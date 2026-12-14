@@ -1,99 +1,163 @@
 <script setup lang="ts">
 import type { SysOrgRow } from '#/api/rights/sys-org/model';
-import type { SysUserQuery, SysUserRow } from '#/api/rights/sys-user/model';
+import type { SysUserRow } from '#/api/rights/sys-user/model';
 
 import { computed, onMounted, ref, shallowRef } from 'vue';
 
 import { Page, VbenTableAction } from '@vben/common-ui';
-import { IconifyIcon } from '@vben/icons';
+import {
+  LayoutGrid,
+  List,
+  Plus,
+  RotateCw,
+  Search,
+  SquareMinus,
+  UserRoundPen,
+} from '@vben/icons';
 import { usePreferences } from '@vben/preferences';
 
-import { Button, Input, message, Modal, Select, Tag, Tree } from 'antdv-next';
+import { Button, Input, message, Modal, Tag, Tree } from 'antdv-next';
 
-import { useRightsAccess } from '#/adapter/rights';
+import { getEnabledFilterSchema } from '#/adapter/form';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getUserOrgOptions } from '#/api/rights/sys-org';
+import { getSysOrgOptions } from '#/api/rights/sys-org';
+import { OrgType } from '#/api/rights/sys-org/model';
 import {
-  deleteUser,
-  getUser,
-  getUserPage,
-  setUserEnabled,
+  deleteSysUserById,
+  getSysUserById,
+  getSysUserPage,
+  setSysUserEnabled,
 } from '#/api/rights/sys-user';
+import { useSysRights } from '#/hooks/use-sys-rights';
 import { $t } from '#/locales';
+import { buildTreeNodes } from '#/utils/tree-util';
+import SysRightsDrawer from '#/views/rights/sys-rights/components/drawer.vue';
 
-import { buildTree } from '../tree';
-import Editor from './components/editor.vue';
-import Identities from './components/identities.vue';
+import SysUserEditor from './components/editor.vue';
 
 defineOptions({ name: 'SysUser' });
-const { hasPermission } = useRightsAccess();
+const { hasPermission } = useSysRights();
 const { isMobile } = usePreferences();
 const prefix = 'Admin:Rights:SysUser:';
 const identityPermission = 'Admin:Rights:SysRights:';
 const orgs = shallowRef<SysOrgRow[]>([]);
-const orgTree = computed(() =>
-  buildTree(
-    orgs.value,
-    (r) => r.sysOrgId,
-    (r) => r.sysOrgName,
-  ),
-);
+const orgKeyword = ref('');
+const orgFailed = ref(false);
+const orgLoading = ref(false);
+const failed = ref(false);
+const orgTree = computed(() => {
+  const keyword = orgKeyword.value.toLowerCase();
+  return buildTreeNodes(orgs.value, {
+    getId: (row) => row.sysOrgId,
+    getTitle: (row) => row.sysOrgName,
+    matches: (row) =>
+      [row.sysOrgName, row.sysOrgCode].some((value) =>
+        value.toLowerCase().includes(keyword),
+      ),
+  });
+});
 const selected = ref('all');
-const code = ref('');
-const name = ref('');
-const status = ref<number>();
-const query = shallowRef<Partial<SysUserQuery>>({});
 const editor = shallowRef<{
   mode: 'create' | 'detail' | 'edit' | 'reset';
   user?: SysUserRow;
 }>();
-const identity = shallowRef<Pick<SysUserRow, 'sysUserId' | 'sysUserName'>>();
-const states = [
-  { label: $t('resource.enabled'), value: 1 },
-  { label: $t('resource.disabled'), value: 0 },
-];
+const identity =
+  shallowRef<Pick<SysUserRow, 'sysUserCode' | 'sysUserId' | 'sysUserName'>>();
 const [Grid, grid] = useVbenVxeGrid<SysUserRow>({
+  tableTitle: $t('rights.users'),
+  formOptions: {
+    handleReset: reset,
+    schema: [
+      {
+        fieldName: 'sysUserCode',
+        label: $t('rights.account'),
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: $t('business.accountSearch'),
+        },
+      },
+      {
+        fieldName: 'sysUserName',
+        label: $t('rights.name'),
+        component: 'Input',
+        componentProps: {
+          allowClear: true,
+          placeholder: $t('business.nameSearch'),
+        },
+      },
+      getEnabledFilterSchema(),
+    ],
+  },
   gridOptions: {
+    cellConfig: { height: 58 },
     height: 'auto',
     rowConfig: { isHover: true, keyField: 'sysUserId' },
     pagerConfig: { enabled: true, pageSize: 20, pageSizes: [10, 20, 50, 100] },
     proxyConfig: {
       ajax: {
-        query: async ({
-          page,
-        }: {
-          page: { currentPage: number; pageSize: number };
-        }) =>
-          getUserPage({
-            ...query.value,
-            page: page.currentPage,
-            pageSize: page.pageSize,
-          }),
+        query: async (
+          {
+            page,
+          }: {
+            page: { currentPage: number; pageSize: number };
+          },
+          values: {
+            sysUserCode?: string;
+            sysUserName?: string;
+            enabled?: number;
+          },
+        ) => {
+          failed.value = false;
+          try {
+            return await getSysUserPage({
+              sysUserCode: values.sysUserCode || undefined,
+              sysUserName: values.sysUserName || undefined,
+              enabled:
+                typeof values.enabled === 'number'
+                  ? values.enabled === 1
+                  : undefined,
+              unassigned: selected.value === 'unassigned' || undefined,
+              sysOrgId: ['all', 'unassigned'].includes(selected.value)
+                ? undefined
+                : selected.value,
+              page: page.currentPage,
+              pageSize: page.pageSize,
+            });
+          } catch (error) {
+            failed.value = true;
+            throw error;
+          }
+        },
       },
     },
     columns: [
       {
-        field: 'sysUserCode',
-        title: $t('rights.account'),
+        field: 'sysUserName',
+        title: $t('business.profile'),
         align: 'left',
-        minWidth: 140,
+        minWidth: 152,
+        slots: { default: 'profile' },
       },
       {
-        field: 'sysUserName',
-        title: $t('rights.name'),
+        field: 'sysUserMobile',
+        title: $t('business.contacts'),
         align: 'left',
-        minWidth: 132,
+        minWidth: 180,
+        slots: { default: 'contact' },
       },
-      { field: 'sysUserMobile', title: $t('rights.phone'), minWidth: 140 },
       {
         field: 'enabled',
         title: $t('resource.status'),
         width: 94,
         slots: { default: 'status' },
       },
-      { field: 'sysUserEmail', title: $t('rights.email'), minWidth: 170 },
-      { field: 'lastLoginTime', title: $t('rights.lastLogin'), minWidth: 178 },
-      { field: 'createTime', title: $t('rights.createTime'), minWidth: 178 },
+      {
+        field: 'lastLoginTime',
+        title: $t('rights.lastLogin'),
+        minWidth: 128,
+        slots: { default: 'lastLogin' },
+      },
       {
         field: 'operation',
         title: $t('resource.operation'),
@@ -104,30 +168,18 @@ const [Grid, grid] = useVbenVxeGrid<SysUserRow>({
     ],
   },
 });
-function search() {
-  query.value = {
-    sysUserCode: code.value || undefined,
-    sysUserName: name.value || undefined,
-    enabled: status.value === undefined ? undefined : status.value === 1,
-    unassigned: selected.value === 'unassigned' ? true : undefined,
-    sysOrgId: ['all', 'unassigned'].includes(selected.value)
-      ? undefined
-      : selected.value,
-  };
-  grid.reload();
-}
 function choose(id: string) {
   selected.value = id;
-  search();
+  void grid.formApi.validateAndSubmit();
 }
-function reset() {
-  code.value = '';
-  name.value = '';
-  status.value = undefined;
-  choose('all');
+async function reset(): Promise<void> {
+  selected.value = 'all';
+  orgKeyword.value = '';
+  await grid.formApi.reset();
+  await grid.formApi.validateAndSubmit();
 }
 async function open(row: SysUserRow, mode: 'detail' | 'edit') {
-  editor.value = { mode, user: await getUser(row.sysUserId) };
+  editor.value = { mode, user: await getSysUserById(row.sysUserId) };
 }
 function confirmChange(
   row: SysUserRow,
@@ -143,8 +195,8 @@ function confirmChange(
     okType: remove ? 'danger' : 'primary',
     async onOk() {
       await (remove
-        ? deleteUser(row.sysUserId)
-        : setUserEnabled(row.sysUserId, action === 'enable'));
+        ? deleteSysUserById(row.sysUserId)
+        : setSysUserEnabled(row.sysUserId, action === 'enable'));
       message.success($t(remove ? 'resource.deleted' : 'resource.saved'));
       await grid.query();
     },
@@ -196,7 +248,9 @@ function actionsFor(row: SysUserRow) {
     ? { dropdownActions: [...actions, ...dropdownActions] }
     : { actions, dropdownActions };
 }
-function saved(created?: Pick<SysUserRow, 'sysUserId' | 'sysUserName'>) {
+function saved(
+  created?: Pick<SysUserRow, 'sysUserCode' | 'sysUserId' | 'sysUserName'>,
+) {
   if (created) reset();
   else grid.query();
   if (
@@ -213,9 +267,18 @@ function saved(created?: Pick<SysUserRow, 'sysUserId' | 'sysUserName'>) {
     });
   }
 }
-onMounted(async () => {
-  orgs.value = await getUserOrgOptions();
-});
+async function loadSysOrgOptions() {
+  orgFailed.value = false;
+  orgLoading.value = true;
+  try {
+    orgs.value = await getSysOrgOptions();
+  } catch {
+    orgFailed.value = true;
+  } finally {
+    orgLoading.value = false;
+  }
+}
+onMounted(loadSysOrgOptions);
 </script>
 <template>
   <Page auto-content-height>
@@ -224,85 +287,126 @@ onMounted(async () => {
         class="card-box max-h-44 shrink-0 overflow-auto p-3 md:max-h-full md:w-56"
       >
         <h2 class="mb-3 flex items-center gap-2 px-2 font-semibold">
-          <IconifyIcon class="text-primary" icon="lucide:network" />{{
-            $t('rights.orgTree')
-          }}
+          <LayoutGrid class="size-4 text-primary" />{{ $t('rights.orgTree') }}
         </h2>
-        <button
-          v-for="item in ['all', 'unassigned']"
-          :key="item"
-          type="button"
-          class="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm"
-          :class="{
-            'bg-primary/10 text-primary font-medium': selected === item,
-          }"
-          @click="choose(item)"
+        <Input
+          v-model:value="orgKeyword"
+          class="mb-2"
+          :placeholder="$t('rights.orgSearch')"
+          allow-clear
         >
-          <IconifyIcon
-            :icon="item === 'all' ? 'lucide:users' : 'lucide:user-round-minus'"
-          />{{ $t(item === 'all' ? 'rights.allUsers' : 'rights.unassigned') }}
-        </button>
-        <div class="my-3 border-t"></div>
+          <template #prefix>
+            <Search class="size-4 text-muted-foreground" />
+          </template>
+        </Input>
+        <div v-if="!orgKeyword" class="flex md:block">
+          <button
+            v-for="item in ['all', 'unassigned']"
+            :key="item"
+            type="button"
+            class="hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm"
+            :class="{
+              'bg-primary/10 text-primary font-medium': selected === item,
+            }"
+            @click="choose(item)"
+          >
+            <component
+              :is="item === 'all' ? UserRoundPen : SquareMinus"
+              class="size-4"
+            />{{ $t(item === 'all' ? 'rights.allUsers' : 'rights.unassigned') }}
+          </button>
+        </div>
+        <div class="my-2 border-t"></div>
+        <Button v-if="orgFailed" type="link" @click="loadSysOrgOptions">
+          {{ $t('business.retry') }}
+        </Button>
+        <span v-else-if="orgLoading" class="text-muted-foreground text-sm">{{
+          $t('business.loading')
+        }}</span>
         <Tree
-          v-if="orgTree.length"
+          v-else-if="orgTree.length"
+          :key="orgKeyword"
           block-node
           default-expand-all
           :tree-data="orgTree"
           :selected-keys="[selected]"
           @select="(keys) => keys.length && choose(String(keys[0]))"
-        />
+        >
+          <template #titleRender="{ row, title }">
+            <span
+              class="inline-flex items-center gap-1.5"
+              :title="row.sysOrgCode"
+            >
+              <component
+                :is="row.sysOrgType === OrgType.COMPANY ? LayoutGrid : List"
+                class="size-4 shrink-0 text-muted-foreground"
+              />
+              {{ title }}
+            </span>
+          </template>
+        </Tree>
+        <span v-else class="text-muted-foreground text-sm">{{
+          $t(orgKeyword ? 'business.noMatches' : 'rights.noItems')
+        }}</span>
       </aside>
-      <main class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <section class="card-box space-y-4 p-4">
-          <h1 class="text-lg font-semibold">{{ $t('rights.users') }}</h1>
-          <form class="flex flex-wrap gap-3" @submit.prevent="search">
-            <Input
-              v-model:value="code"
-              allow-clear
-              :placeholder="$t('rights.account')"
-              class="min-w-36 flex-1"
-            />
-            <Input
-              v-model:value="name"
-              allow-clear
-              :placeholder="$t('rights.name')"
-              class="min-w-36 flex-1"
-            />
-            <Select
-              v-model:value="status"
-              :options="states"
-              class="w-32"
-              allow-clear
-              :placeholder="$t('resource.allStatus')"
-            />
-            <Button type="primary" html-type="submit">
-              {{ $t('resource.search') }}
-            </Button>
-            <Button @click="reset">{{ $t('resource.reset') }}</Button>
-          </form>
-        </section>
-        <div class="min-h-0 flex-1">
+      <main class="@container min-h-0 min-w-0 flex-1">
+        <div class="h-full">
           <Grid>
-            <template #toolbar-actions>
+            <template #toolbar-tools>
               <Button
                 v-if="hasPermission(`${prefix}Create`)"
                 type="primary"
                 @click="editor = { mode: 'create' }"
               >
-                <template #icon><IconifyIcon icon="lucide:plus" /></template>
-                {{ $t('resource.add') }}
+                <template #icon><Plus class="size-4" /></template>
+                {{ $t('rights.addUser') }}
               </Button>
-            </template>
-            <template #toolbar-tools>
               <Button
                 type="text"
                 :title="$t('resource.refresh')"
                 @click="grid.query()"
               >
                 <template #icon>
-                  <IconifyIcon icon="lucide:refresh-cw" />
+                  <RotateCw class="size-4" />
                 </template>
               </Button>
+            </template>
+            <template #profile="{ row }">
+              <div class="truncate font-medium" :title="row.sysUserName">
+                {{ row.sysUserName }}
+              </div>
+              <div
+                class="text-muted-foreground truncate text-xs"
+                :title="row.sysUserCode"
+              >
+                {{ row.sysUserCode }}
+              </div>
+            </template>
+            <template #contact="{ row }">
+              <div>{{ row.sysUserMobile || '—' }}</div>
+              <div
+                class="text-muted-foreground truncate text-xs"
+                :title="row.sysUserEmail ?? undefined"
+              >
+                {{ row.sysUserEmail || '—' }}
+              </div>
+            </template>
+            <template #lastLogin="{ row }">
+              <span v-if="!row.lastLoginTime" class="text-muted-foreground">{{
+                $t('business.never')
+              }}</span>
+              <template v-else>
+                <div>{{ row.lastLoginTime.slice(0, 10) }}</div>
+                <div class="text-muted-foreground text-xs">
+                  {{ row.lastLoginTime.slice(11) }}
+                </div>
+              </template>
+            </template>
+            <template #empty>
+              <Button v-if="failed" type="link" @click="grid.query()">
+                {{ $t('business.retry') }}
+              </Button>
+              <span v-else>{{ $t('business.noMatches') }}</span>
             </template>
             <template #status="{ row }">
               <Tag :color="row.enabled ? 'green' : undefined">
@@ -321,13 +425,13 @@ onMounted(async () => {
         </div>
       </main>
     </div>
-    <Editor
+    <SysUserEditor
       v-if="editor"
       v-bind="editor"
       @closed="editor = undefined"
       @saved="saved"
     />
-    <Identities
+    <SysRightsDrawer
       v-if="identity"
       :user="identity"
       @closed="identity = undefined"

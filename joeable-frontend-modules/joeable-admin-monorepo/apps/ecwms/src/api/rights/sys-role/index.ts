@@ -4,26 +4,29 @@ import type { SysRoleRow, SysRoleSave } from './model';
 
 import { requestClient } from '#/api/request';
 const base = '/rights/sys-role';
-export function getRoleTree() {
+export function getSysRoleTree() {
   return requestClient.get<SysRoleRow[]>(`${base}/tree`);
 }
 
-export function getRole(sysRoleId: string) {
+export function getSysRoleById(sysRoleId: string) {
   return requestClient.get<SysRoleRow>(`${base}/get-by-id`, {
     params: { sysRoleId },
   });
 }
-export function saveRole(data: SysRoleSave, config?: ValidationRequestConfig) {
+export function saveSysRole(
+  data: SysRoleSave,
+  config?: ValidationRequestConfig,
+) {
   return requestClient.post<string>(
     `${base}/${data.sysRoleId ? 'update-by-id' : 'create'}`,
     data,
     config,
   );
 }
-export function setRoleEnabled(sysRoleId: string, enabled: boolean) {
+export function setSysRoleEnabled(sysRoleId: string, enabled: boolean) {
   return requestClient.post<boolean>(`${base}/enabled`, { sysRoleId, enabled });
 }
-export function deleteRole(sysRoleId: string) {
+export function deleteSysRoleById(sysRoleId: string) {
   return requestClient.post<null>(`${base}/delete-by-id`, undefined, {
     params: { sysRoleId },
   });

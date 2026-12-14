@@ -4,12 +4,16 @@ import type { SysUserRow } from '#/api/rights/sys-user/model';
 
 import { onMounted } from 'vue';
 
-import { useVbenDrawer } from '@vben/common-ui';
+import {
+  useVbenDrawer,
+  VbenDescriptions,
+  VbenDescriptionsItem,
+} from '@vben/common-ui';
 
 import { message } from 'antdv-next';
 
 import { formValidation, useVbenForm, z } from '#/adapter/form';
-import { resetPassword, saveUser } from '#/api/rights/sys-user';
+import { resetSysUserPassword, saveSysUser } from '#/api/rights/sys-user';
 import { $t } from '#/locales';
 const props = defineProps<{
   mode: 'create' | 'detail' | 'edit' | 'reset';
@@ -17,7 +21,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   closed: [];
-  saved: [created?: Pick<SysUserRow, 'sysUserId' | 'sysUserName'>];
+  saved: [
+    created?: Pick<SysUserRow, 'sysUserCode' | 'sysUserId' | 'sysUserName'>,
+  ];
 }>();
 const { mode, user } = props;
 const creating = mode === 'create';
@@ -25,7 +31,7 @@ const readonly = mode === 'detail';
 const required = z
   .string({ error: $t('resource.required') })
   .regex(/\S/, $t('resource.required'));
-const schema: VbenFormSchema[] = [
+const basic: Extract<VbenFormSchema, { type: 'group' }>['children'] = [
   {
     component: 'Input',
     componentProps: { maxlength: 50, autocomplete: 'off', disabled: !creating },
@@ -36,7 +42,7 @@ const schema: VbenFormSchema[] = [
   },
 ];
 if (mode !== 'reset') {
-  schema.push({
+  basic.push({
     component: 'Input',
     componentProps: { maxlength: 100 },
     fieldName: 'sysUserName',
@@ -46,7 +52,7 @@ if (mode !== 'reset') {
   });
 }
 if (creating || mode === 'reset') {
-  schema.push({
+  basic.push({
     component: 'InputPassword',
     componentProps: { autocomplete: 'new-password' },
     fieldName: 'sysUserPwd',
@@ -59,46 +65,63 @@ if (creating || mode === 'reset') {
     ),
   });
 }
+const schema: VbenFormSchema[] = [
+  {
+    type: 'group',
+    title: $t('business.basic'),
+    collapsible: false,
+    children: basic,
+  },
+];
 if (mode !== 'reset') {
   schema.push(
     {
-      component: 'Input',
-      componentProps: { maxlength: 30 },
-      fieldName: 'sysUserMobile',
-      label: $t('rights.phone'),
-      defaultValue: user?.sysUserMobile ?? undefined,
+      type: 'group',
+      title: $t('business.contacts'),
+      collapsible: false,
+      children: [
+        {
+          component: 'Input',
+          componentProps: { maxlength: 30 },
+          fieldName: 'sysUserMobile',
+          label: $t('rights.phone'),
+          defaultValue: user?.sysUserMobile ?? undefined,
+        },
+        {
+          component: 'Input',
+          componentProps: { maxlength: 254 },
+          fieldName: 'sysUserEmail',
+          label: $t('rights.email'),
+          defaultValue: user?.sysUserEmail ?? undefined,
+          rules: z.email().or(z.literal('')).optional(),
+        },
+      ],
     },
     {
-      component: 'Input',
-      componentProps: { maxlength: 254 },
-      fieldName: 'sysUserEmail',
-      label: $t('rights.email'),
-      defaultValue: user?.sysUserEmail ?? undefined,
-      rules: z.email().or(z.literal('')).optional(),
-    },
-    {
-      component: 'Switch',
-      componentProps: { disabled: !creating },
-      fieldName: 'enabled',
-      label: $t('resource.enabled'),
-      defaultValue: user?.enabled ?? true,
-    },
-    {
-      component: 'Textarea',
-      componentProps: { maxlength: 500, rows: 3 },
-      fieldName: 'remark',
-      label: $t('resource.remark'),
-      defaultValue: user?.remark ?? undefined,
+      type: 'group',
+      title: $t('business.other'),
+      collapsible: false,
+      children: [
+        {
+          component: 'Switch',
+          componentProps: { disabled: !creating },
+          fieldName: 'enabled',
+          label: $t('resource.enabled'),
+          defaultValue: user?.enabled ?? true,
+        },
+        {
+          component: 'Textarea',
+          componentProps: { maxlength: 500, rows: 3 },
+          fieldName: 'remark',
+          formItemClass: 'col-span-full',
+          label: $t('resource.remark'),
+          defaultValue: user?.remark ?? undefined,
+        },
+      ],
     },
   );
 }
-const [Form, form] = useVbenForm({
-  layout: 'vertical',
-  showDefaultActions: false,
-  schema: readonly
-    ? schema.map((field) => ({ ...field, disabled: true }))
-    : schema,
-});
+const [Form, form] = useVbenForm({ schema });
 const titles = {
   create: 'addUser',
   detail: 'userDetail',
@@ -107,9 +130,10 @@ const titles = {
 };
 const [Drawer, drawer] = useVbenDrawer({
   class: 'w-full sm:w-[480px]',
-  contentClass: 'p-5',
+  contentClass: '@container p-5',
   title: $t(`rights.${titles[mode]}`),
   showConfirmButton: !readonly,
+  cancelText: readonly ? $t('rights.close') : undefined,
   confirmText: $t('resource.save'),
   onClosed: () => emit('closed'),
   async onConfirm() {
@@ -122,13 +146,13 @@ const [Drawer, drawer] = useVbenDrawer({
       const values = await form.getValues();
       let created;
       if (mode === 'reset' && user)
-        await resetPassword(
+        await resetSysUserPassword(
           user.sysUserId,
           values.sysUserPwd,
           formValidation(form),
         );
       else {
-        const sysUserId = await saveUser(
+        const sysUserId = await saveSysUser(
           {
             ...(creating
               ? {
@@ -144,7 +168,12 @@ const [Drawer, drawer] = useVbenDrawer({
           },
           formValidation(form),
         );
-        if (creating) created = { sysUserId, sysUserName: values.sysUserName };
+        if (creating)
+          created = {
+            sysUserId,
+            sysUserName: values.sysUserName,
+            sysUserCode: values.sysUserCode,
+          };
       }
       message.success($t('resource.saved'));
       await drawer.close();
@@ -158,13 +187,50 @@ onMounted(() => drawer.open());
 </script>
 <template>
   <Drawer>
-    <Form />
-    <p v-if="mode === 'reset'" class="text-sm text-muted-foreground">
-      {{ $t('rights.revoke') }}
-    </p>
-    <p v-if="readonly" class="text-sm text-muted-foreground">
-      {{ $t('rights.lastLogin') }} · {{ user?.lastLoginTime || '—' }}
-      {{ user?.lastLoginIp }}
-    </p>
+    <div v-if="readonly && user" class="space-y-5">
+      <VbenDescriptions
+        bordered
+        :column="1"
+        :title="$t('business.basic')"
+        :content-style="{ overflowWrap: 'anywhere' }"
+      >
+        <VbenDescriptionsItem :label="$t('rights.name')">
+          {{ user.sysUserName }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('rights.account')">
+          {{ user.sysUserCode }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('resource.status')">
+          {{ $t(user.enabled ? 'resource.enabled' : 'resource.disabled') }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('rights.phone')">
+          {{ user.sysUserMobile || '—' }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('rights.email')">
+          {{ user.sysUserEmail || '—' }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('resource.remark')">
+          {{ user.remark || '—' }}
+        </VbenDescriptionsItem>
+      </VbenDescriptions>
+      <VbenDescriptions bordered :column="1" :title="$t('business.loginInfo')">
+        <VbenDescriptionsItem :label="$t('rights.createTime')">
+          {{ user.createTime || '—' }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('rights.lastLogin')">
+          {{ user.lastLoginTime || $t('business.never') }}
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem :label="$t('business.ip')">
+          {{ user.lastLoginIp || '—' }}
+        </VbenDescriptionsItem>
+      </VbenDescriptions>
+    </div>
+    <template v-else>
+      <p v-if="mode === 'reset'" class="mb-4 rounded-md bg-muted p-3 text-sm">
+        <strong class="break-all">{{ user?.sysUserName }}</strong> ·
+        {{ $t('rights.revoke') }}
+      </p>
+      <Form />
+    </template>
   </Drawer>
 </template>

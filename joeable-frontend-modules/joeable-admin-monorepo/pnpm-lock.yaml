@@ -571,6 +571,9 @@ importers:
 
   apps/ecwms:
     dependencies:
+      '@joeable/ui':
+        specifier: workspace:*
+        version: link:../../packages/effects/joeable
       '@vben-core/typings':
         specifier: workspace:*
         version: link:../../packages/@core/base/typings
@@ -1335,6 +1338,15 @@ importers:
       watermark-js-plus:
         specifier: 'catalog:'
         version: 1.6.6
+
+  packages/effects/joeable:
+    dependencies:
+      '@vben-core/shadcn-ui':
+        specifier: workspace:*
+        version: link:../../@core/ui-kit/shadcn-ui
+      vue:
+        specifier: 3.5.41
+        version: 3.5.41(typescript@6.0.3)
 
   packages/effects/layouts:
     dependencies:

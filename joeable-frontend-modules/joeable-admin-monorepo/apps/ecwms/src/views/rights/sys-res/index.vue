@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ResourceFilter, ResourceRow } from './tree';
+import type { SysResTreeFilter, SysResTreeRow } from './utils/tree-util';
 
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type {
@@ -8,38 +8,48 @@ import type {
   SysResTree,
 } from '#/api/rights/sys-res/model';
 
-import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, VbenTableAction } from '@vben/common-ui';
-import { IconifyIcon } from '@vben/icons';
+import {
+  ArrowUpToLine,
+  BookOpenText,
+  ChevronsDown,
+  Copy,
+  LayoutGrid,
+  PanelLeft,
+  Plus,
+  RotateCw,
+  SquareCheckBig,
+} from '@vben/icons';
 import { usePreferences } from '@vben/preferences';
 
-import {
-  Button,
-  Input,
-  message,
-  Modal,
-  Segmented,
-  Select,
-  Tag,
-} from 'antdv-next';
+import { JoeDictTag } from '@joeable/ui';
+import { useClipboard } from '@vueuse/core';
+import { Button, message, Modal, Segmented, Tag } from 'antdv-next';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
-  deleteResource,
-  getResource,
-  getResourceTree,
-  setResourceEnabled,
+  getEnabledFilterSchema,
+  queryFormOptions,
+  useVbenForm,
+} from '#/adapter/form';
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { SysDictCode } from '#/api/basedata/sys-dict/model';
+import {
+  deleteSysResById,
+  getSysResById,
+  getSysResTree,
+  setSysResEnabled,
 } from '#/api/rights/sys-res';
 import { ResourceType } from '#/api/rights/sys-res/model';
+import { useSysResTrees } from '#/hooks/use-sys-res-trees';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
-import { loadResourceTrees } from '../resource-trees';
-import Editor from './editor.vue';
-import ImportDialog from './import-dialog.vue';
-import { filterTree } from './tree';
+import SysResEditor from './components/editor.vue';
+import SysResImportModal from './components/import-modal.vue';
+import { filterSysResTree } from './utils/tree-util';
 
 defineOptions({ name: 'SysRes' });
 const importing = ref(false);
@@ -48,42 +58,78 @@ const auth = useAuthStore();
 const { isMobile } = usePreferences();
 const route = useRoute();
 const router = useRouter();
-const treeOptions = shallowRef<Awaited<ReturnType<typeof loadResourceTrees>>>(
-  [],
-);
+const { treeOptions, defaultTreeOption, loadTreeOptions } = useSysResTrees();
 const activeTree = computed(
   () =>
     treeOptions.value.find((option) => option.value === route.query.treeCode) ??
-    treeOptions.value.find((option) => option.website) ??
-    treeOptions.value[0],
+    defaultTreeOption.value,
 );
 const treeCode = computed(() => activeTree.value?.value);
 const tree = shallowRef<SysResTree>();
 const editor = shallowRef<{ detail?: SysResDetail; parent?: SysResNode }>();
 const loading = ref(false);
 const failed = ref(false);
-const form = reactive<ResourceFilter>({ keyword: '' });
-const filters = shallowRef<ResourceFilter>({ keyword: '' });
+const { copy } = useClipboard({ legacy: true });
+const icons = {
+  [ResourceType.FOLDER]: BookOpenText,
+  [ResourceType.MENU]: PanelLeft,
+  [ResourceType.BUTTON]: SquareCheckBig,
+};
+async function copyPermission(code: string) {
+  try {
+    await copy(code);
+    message.success($t('business.copied'));
+  } catch {
+    message.error($t('business.copyFailed'));
+  }
+}
+const filters = shallowRef<SysResTreeFilter>({ keyword: '' });
 const filtered = computed(
   () =>
     !!filters.value.keyword ||
     !!filters.value.type ||
     filters.value.enabled !== undefined,
 );
-const typeOptions = Object.values(ResourceType).map((value) => ({
-  label: $t(`resource.${value}`),
-  value,
-}));
-const statusOptions = [
-  { label: $t('resource.enabled'), value: 1 },
-  { label: $t('resource.disabled'), value: 0 },
-];
 
-const columns = computed<VxeTableGridOptions<ResourceRow>['columns']>(() => [
+const [QueryForm, form] = useVbenForm({
+  ...queryFormOptions,
+  schema: [
+    {
+      component: 'Input',
+      fieldName: 'keyword',
+      label: $t('business.keyword'),
+      componentProps: { allowClear: true, placeholder: $t('resource.keyword') },
+    },
+    {
+      component: 'JoeDictSelect',
+      fieldName: 'type',
+      label: $t('resource.type'),
+      componentProps: {
+        dictCode: SysDictCode.SYS_RES_TYPE,
+        allowClear: true,
+        placeholder: $t('resource.allTypes'),
+      },
+    },
+    getEnabledFilterSchema(),
+  ],
+  handleSubmit(values) {
+    filters.value = {
+      keyword: values.keyword || '',
+      type: values.type,
+      enabled:
+        typeof values.enabled === 'number' ? values.enabled === 1 : undefined,
+    };
+    return renderTree();
+  },
+  handleReset: reset,
+});
+
+const columns = computed<VxeTableGridOptions<SysResTreeRow>['columns']>(() => [
   {
     title: $t('resource.name'),
     field: 'sysResName',
     treeNode: true,
+    slots: { default: 'name' },
     align: 'left',
     minWidth: isMobile.value ? 168 : 220,
     fixed: isMobile.value ? undefined : 'left',
@@ -96,16 +142,11 @@ const columns = computed<VxeTableGridOptions<ResourceRow>['columns']>(() => [
   },
   { title: $t('resource.sort'), field: 'sortNo', width: 90 },
   {
-    title: $t('resource.routeName'),
+    title: $t('business.routePermission'),
     field: 'routeName',
-    minWidth: 145,
+    minWidth: 245,
     align: 'left',
-  },
-  {
-    title: $t('resource.permission'),
-    field: 'permission',
-    minWidth: 230,
-    align: 'left',
+    slots: { default: 'technical' },
   },
   {
     title: $t('resource.status'),
@@ -122,9 +163,11 @@ const columns = computed<VxeTableGridOptions<ResourceRow>['columns']>(() => [
   },
 ]);
 
-const [Grid, gridApi] = useVbenVxeGrid<ResourceRow>({
+const [Grid, gridApi] = useVbenVxeGrid<SysResTreeRow>({
+  tableTitle: $t('resource.title'),
   gridOptions: {
     height: 'auto',
+    cellConfig: { height: 52 },
     pagerConfig: { enabled: false },
     rowConfig: { keyField: 'sysResId', isHover: true },
     treeConfig: { childrenField: 'children', expandAll: true, reserve: true },
@@ -135,25 +178,25 @@ watch(columns, (value) => gridApi.setGridOptions({ columns: value }));
 watch(loading, (value) => gridApi.setLoading(value));
 
 async function renderTree(expand = false) {
-  const rows = filterTree(tree.value?.children ?? [], filters.value);
+  const rows = filterSysResTree(tree.value?.children ?? [], filters.value);
   await gridApi.grid.loadData(rows);
   if (expand || filtered.value) await gridApi.grid.setAllTreeExpand(true);
 }
 
-async function loadTree() {
+async function loadSysResTree() {
   loading.value = true;
   failed.value = false;
   let selected = treeCode.value;
   try {
     if (!selected) {
-      treeOptions.value = await loadResourceTrees();
+      await loadTreeOptions();
       selected = treeCode.value;
       if (!selected) {
         failed.value = true;
         return;
       }
     }
-    const result = await getResourceTree(selected);
+    const result = await getSysResTree(selected);
     if (treeCode.value !== selected) return;
     const firstLoad = !tree.value;
     tree.value = result;
@@ -168,16 +211,10 @@ async function loadTree() {
   }
 }
 
-function query() {
-  filters.value = { ...form };
-  return renderTree();
-}
-
-function reset() {
-  form.keyword = '';
-  form.type = undefined;
-  form.enabled = undefined;
-  return query();
+async function reset(): Promise<void> {
+  await form.reset();
+  filters.value = { keyword: '' };
+  await renderTree(true);
 }
 
 function switchTree(value: number | string) {
@@ -199,14 +236,14 @@ watch(
     editor.value = undefined;
     importing.value = false;
     await reset();
-    await loadTree();
+    await loadSysResTree();
   },
 );
 
-async function edit(row: ResourceRow) {
+async function edit(row: SysResTreeRow) {
   loading.value = true;
   try {
-    editor.value = { detail: await getResource(row.sysResId) };
+    editor.value = { detail: await getSysResById(row.sysResId) };
   } catch {
     // 详情读取失败时不打开空白表单。
   } finally {
@@ -224,12 +261,12 @@ async function refreshResources() {
   await auth.initialize();
   // 权限码变化会重新挂载布局，新页面在挂载时读取当前树。
   if (revision === auth.permissionRevision && route.name === 'SysRes') {
-    await loadTree();
+    await loadSysResTree();
   }
 }
 
 function confirmChange(
-  row: ResourceRow,
+  row: SysResTreeRow,
   action: 'delete' | 'disable' | 'enable',
 ) {
   const remove = action === 'delete';
@@ -240,8 +277,8 @@ function confirmChange(
     async onOk() {
       try {
         await (remove
-          ? deleteResource(row.sysResId)
-          : setResourceEnabled(row.sysResId, action === 'enable'));
+          ? deleteSysResById(row.sysResId)
+          : setSysResEnabled(row.sysResId, action === 'enable'));
       } catch {
         // 请求客户端已提示失败原因，保留原有树和登录上下文。
         return;
@@ -251,10 +288,10 @@ function confirmChange(
   });
 }
 
-function rowActions(row: ResourceRow) {
+function rowActions(row: SysResTreeRow) {
   const actions = [
     {
-      text: $t('resource.add'),
+      text: $t('rights.addChild'),
       ifShow: row.sysResType !== ResourceType.BUTTON,
       onClick: () => {
         editor.value = { parent: row };
@@ -279,108 +316,135 @@ function rowActions(row: ResourceRow) {
     : { actions, dropdownActions, moreText: $t('resource.more') };
 }
 
-onMounted(loadTree);
+onMounted(loadSysResTree);
 </script>
 
 <template>
   <Page auto-content-height>
     <div class="flex h-full min-h-0 flex-col gap-3">
-      <section class="card-box space-y-4 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h1 class="text-lg font-semibold">{{ $t('resource.title') }}</h1>
-          <Segmented
-            v-if="treeCode"
-            :value="treeCode"
-            :options="treeOptions"
-            :disabled="loading"
-            @change="switchTree"
-          />
-        </div>
-        <form class="flex flex-wrap items-center gap-3" @submit.prevent="query">
-          <Input
-            v-model:value="form.keyword"
-            :placeholder="$t('resource.keyword')"
-            allow-clear
-            class="min-w-60 flex-1"
-          >
-            <template #prefix>
-              <IconifyIcon icon="lucide:search" class="text-muted-foreground" />
-            </template>
-          </Input>
-          <Select
-            v-model:value="form.type"
-            class="w-32"
-            :placeholder="$t('resource.allTypes')"
-            allow-clear
-            :options="typeOptions"
-          />
-          <Select
-            :value="
-              form.enabled === undefined ? undefined : Number(form.enabled)
-            "
-            class="w-32"
-            :placeholder="$t('resource.allStatus')"
-            allow-clear
-            :options="statusOptions"
-            @change="
-              (value) =>
-                (form.enabled = value == null ? undefined : value === 1)
-            "
-          />
-          <Button html-type="submit" type="primary">
-            {{ $t('resource.search') }}
-          </Button>
-          <Button @click="reset">{{ $t('resource.reset') }}</Button>
-        </form>
-      </section>
+      <section class="card-box @container p-3"><QueryForm /></section>
       <div class="min-h-0 flex-1">
         <Grid>
           <template #toolbar-actions>
+            <Segmented
+              v-if="treeCode"
+              class="ms-2"
+              :value="treeCode"
+              :options="treeOptions"
+              :disabled="loading"
+              @change="switchTree"
+            />
+          </template>
+          <template #toolbar-tools>
             <div class="flex flex-wrap items-center gap-2">
               <Button
                 type="primary"
+                :title="$t('business.addResource')"
                 :disabled="!tree || loading"
                 @click="editor = {}"
               >
-                <template #icon><IconifyIcon icon="lucide:plus" /></template>
-                {{ $t('resource.add') }}
+                <template #icon><Plus class="size-4" /></template>
+                <span class="hidden md:inline">{{
+                  $t('business.addResource')
+                }}</span>
               </Button>
-              <Button :disabled="loading || !tree" @click="importing = true">
-                <template #icon><IconifyIcon icon="lucide:upload" /></template>
-                {{ $t('rights.importJson') }}
+              <Button
+                :title="$t('rights.importJson')"
+                :disabled="loading || !tree"
+                @click="importing = true"
+              >
+                <template #icon><ArrowUpToLine class="size-4" /></template>
+                <span class="hidden md:inline">{{
+                  $t('rights.importJson')
+                }}</span>
               </Button>
-              <Button @click="gridApi.grid.setAllTreeExpand(true)">
-                {{ $t('resource.expand') }}
+              <Button
+                :title="$t('resource.expand')"
+                @click="gridApi.grid.setAllTreeExpand(true)"
+              >
+                <ChevronsDown v-if="isMobile" class="size-4" />
+                <span v-else>{{ $t('resource.expand') }}</span>
               </Button>
-              <Button @click="gridApi.grid.setAllTreeExpand(false)">
-                {{ $t('resource.collapse') }}
+              <Button
+                :title="$t('resource.collapse')"
+                @click="gridApi.grid.setAllTreeExpand(false)"
+              >
+                <ChevronsDown v-if="isMobile" class="size-4 rotate-180" />
+                <span v-else>{{ $t('resource.collapse') }} </span>
               </Button>
             </div>
-          </template>
-          <template #toolbar-tools>
             <Button
               type="text"
               :title="$t('resource.refresh')"
               :loading="loading"
-              @click="loadTree"
+              @click="loadSysResTree"
             >
               <template #icon>
-                <IconifyIcon icon="lucide:refresh-cw" />
+                <RotateCw class="size-4" />
               </template>
             </Button>
           </template>
-          <template #type="{ row }">
-            <Tag
-              :color="
-                row.sysResType === ResourceType.FOLDER
-                  ? 'blue'
-                  : row.sysResType === ResourceType.MENU
-                    ? 'cyan'
-                    : 'purple'
-              "
+          <template #name="{ row }">
+            <span
+              class="inline-flex max-w-full items-center gap-2 align-middle"
             >
-              {{ $t(`resource.${row.sysResType}`) }}
-            </Tag>
+              <component
+                :is="icons[row.sysResType]"
+                :class="
+                  row.sysResType === ResourceType.BUTTON
+                    ? 'text-muted-foreground'
+                    : 'text-primary'
+                "
+                class="size-4 shrink-0"
+              />
+              <span
+                class="truncate"
+                :class="{
+                  'font-medium': row.sysResType !== ResourceType.BUTTON,
+                }"
+                :title="row.sysResName"
+              >
+                {{ row.sysResName }}
+              </span>
+            </span>
+          </template>
+          <template #technical="{ row }">
+            <div
+              v-if="row.routeName"
+              class="truncate font-mono text-xs"
+              :title="row.routeName"
+            >
+              {{ row.routeName }}
+            </div>
+            <div
+              v-if="row.permission"
+              class="flex items-center gap-2 text-muted-foreground"
+            >
+              <span class="truncate font-mono text-xs" :title="row.permission">
+                {{ row.permission }}
+              </span>
+              <button
+                class="hover:text-primary inline-flex shrink-0 p-1"
+                type="button"
+                :title="$t('business.copy')"
+                :aria-label="$t('business.copy')"
+                @click.stop="copyPermission(row.permission)"
+              >
+                <Copy class="size-4" />
+              </button>
+            </div>
+            <span
+              v-if="!row.routeName && !row.permission"
+              class="text-muted-foreground"
+            >
+              —
+            </span>
+          </template>
+          <template #type="{ row }">
+            <JoeDictTag
+              :dict-code="SysDictCode.SYS_RES_TYPE"
+              :code="row.sysResType"
+            />
           </template>
           <template #status="{ row }">
             <Tag v-if="!row.enabled">{{ $t('resource.disabled') }}</Tag>
@@ -398,10 +462,7 @@ onMounted(loadTree);
           </template>
           <template #empty>
             <div v-if="!loading" class="flex flex-col items-center gap-3 py-8">
-              <IconifyIcon
-                icon="lucide:folder-tree"
-                class="text-muted-foreground size-8"
-              />
+              <LayoutGrid class="text-muted-foreground size-8" />
               <span>{{
                 $t(
                   failed
@@ -411,21 +472,21 @@ onMounted(loadTree);
                       : 'resource.empty',
                 )
               }}</span>
-              <Button v-if="failed" @click="loadTree">
+              <Button v-if="failed" @click="loadSysResTree">
                 {{ $t('resource.retry') }}
               </Button>
             </div>
           </template>
         </Grid>
       </div>
-      <ImportDialog
+      <SysResImportModal
         v-if="importing && activeTree"
         :tree-code="activeTree.value"
         :tree-label="activeTree.label"
         @closed="importing = false"
         @saved="refreshResources()"
       />
-      <Editor
+      <SysResEditor
         v-if="editor && tree && activeTree"
         v-bind="editor"
         :tree="tree"

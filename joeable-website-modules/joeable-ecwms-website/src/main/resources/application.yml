@@ -1,3 +1,8 @@
+server:
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,application/json
+
 spring:
   profiles:
     active: dev

@@ -1,9 +1,12 @@
+import type { InternalAxiosRequestConfig } from '@vben/request';
+
 import type { ValidationRequestConfig } from '../src/api/request';
 import type {
   LoginContextResult,
   SysResMenu,
 } from '../src/api/system/login/model';
 
+import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
@@ -12,18 +15,30 @@ import { message } from 'antdv-next';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { syncSysDicts } from '../src/api/basedata/sys-dict';
 import { requestClient } from '../src/api/request';
-import { authorizedPath, resetRoutes } from '../src/router/access';
+import BasicLayout from '../src/layouts/basic.vue';
+import {
+  authorizedPath,
+  businessViews,
+  resetRoutes,
+} from '../src/router/access';
 import { toMenuRoutes } from '../src/router/menu';
 import { useAuthStore } from '../src/store/auth';
 
 vi.mock('../src/views/dashboard/workspace/index.vue', () => ({ default: {} }));
 vi.mock('../src/views/dashboard/analytics/index.vue', () => ({ default: {} }));
+vi.mock('../src/views/basedata/sys-dict/index.vue', () => ({ default: {} }));
 vi.mock('../src/views/rights/sys-res/index.vue', () => ({ default: {} }));
-vi.mock('@vben/hooks', () => ({ useAppConfig: () => ({ apiURL: '/api' }) }));
+vi.mock('@vben/hooks', () => ({
+  useAppConfig: () => ({ apiURL: '/api' }),
+  useWatermark: () => ({ destroyWatermark: vi.fn() }),
+}));
 vi.mock('@vben/preferences', () => ({
+  usePreferences: () => ({ isDark: false }),
   preferences: {
     app: {
+      watermark: false,
       accessMode: 'mixed',
       defaultAvatar: '',
       defaultHomePath: '/dashboard/workspace',
@@ -42,7 +57,11 @@ vi.mock('vue-router', async (original) => ({
   ...(await original<typeof import('vue-router')>()),
   useRouter: () => router,
 }));
-vi.mock('../src/layouts/basic.vue', () => ({ default: {} }));
+vi.mock('@vben/layouts', () => ({
+  BasicLayout: 'section',
+  LockScreen: 'div',
+  UserDropdown: 'div',
+}));
 vi.mock('@vben/stores', async (original) => ({
   ...(await original<typeof import('@vben/stores')>()),
   resetAllStores() {
@@ -90,11 +109,45 @@ const context: LoginContextResult = {
   permissions: ['Admin:Rights:SysUser:Page'],
 };
 
+function failure(
+  config: InternalAxiosRequestConfig,
+  code: number,
+  data: unknown = null,
+) {
+  return {
+    config,
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    data: { code, message: '顶层提示', data },
+  };
+}
+
 describe('登录与路由', () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
+    vi.mocked(message.error).mockClear();
     resetRoutes(router);
     await router.replace('/auth/login');
+  });
+
+  it('业务页面选择保留权限管理入口，排除内部组件和超管页面', () => {
+    expect(businessViews).toEqual(
+      expect.arrayContaining([
+        '/rights/sys-org/index',
+        '/rights/sys-role/index',
+        '/rights/sys-user/index',
+      ]),
+    );
+    expect(
+      businessViews.some(
+        (path) =>
+          path.includes('/components/') ||
+          path.startsWith('/system/') ||
+          path.startsWith('/rights/sys-res/') ||
+          path.startsWith('/basedata/sys-dict/'),
+      ),
+    ).toBe(false);
   });
 
   it('只注册可解析的本地组件，目录可省略路由，配置不能放宽访问控制', () => {
@@ -151,11 +204,15 @@ describe('登录与路由', () => {
     });
     expect(await auth.initialize()).toBe(true);
     expect(router.resolve('/ops/sys-res').name).toBe('SysRes');
+    expect(router.resolve('/ops/sys-dict').name).toBe('SysDict');
     expect(access.accessMenus).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           path: '/ops',
-          children: [expect.objectContaining({ path: '/ops/sys-res' })],
+          children: [
+            expect.objectContaining({ path: '/ops/sys-res' }),
+            expect.objectContaining({ path: '/ops/sys-dict' }),
+          ],
         }),
       ]),
     );
@@ -166,13 +223,19 @@ describe('登录与路由', () => {
       permissions: ['Admin:Rights:SysRes:Tree'],
       menus: [
         { ...page, routeName: 'SysRes', routePath: '/alias' },
+        { ...page, routeName: 'SysDict', routePath: '/alias-dict' },
+        {
+          ...page,
+          routeName: 'DictAlias',
+          component: '/basedata/sys-dict/index',
+        },
         { ...page, routeName: 'SuperAdminOps', routePath: '/manager' },
         { ...page, routeName: 'PathAlias', routePath: '/OPS/sys-res' },
         { ...page, routeName: 'ViewAlias', component: '/rights/sys-res/index' },
         {
           ...page,
           routeName: 'EditorAlias',
-          component: '/rights/sys-res/editor',
+          component: '/rights/sys-res/components/editor',
         },
       ],
     };
@@ -180,6 +243,8 @@ describe('登录与路由', () => {
     expect(router.currentRoute.value.path).toBe('/dashboard/workspace');
     for (const name of [
       'SysRes',
+      'SysDict',
+      'DictAlias',
       'SuperAdminOps',
       'PathAlias',
       'ViewAlias',
@@ -190,6 +255,9 @@ describe('登录与路由', () => {
     expect(access.accessMenus.some((menu) => menu.path === '/ops')).toBe(false);
     expect(tabs.tabs).toHaveLength(0);
     expect(authorizedPath(router, '/ops/sys-res')).toBe('/dashboard/workspace');
+    expect(authorizedPath(router, '/ops/sys-dict')).toBe(
+      '/dashboard/workspace',
+    );
   });
 
   it('验密和选身份分别提交，只有正式令牌能加载上下文', async () => {
@@ -277,7 +345,7 @@ describe('登录与路由', () => {
     expect(useUserStore().userInfo).toBeNull();
   });
 
-  it('并发 403 同步一次，删除失效路由和页签，不重放写请求', async () => {
+  it('并发 4003 同步一次，删除失效路由和页签，不重放写请求', async () => {
     const auth = useAuthStore();
     const access = useAccessStore();
     access.setAccessToken('current');
@@ -296,10 +364,7 @@ describe('登录与路由', () => {
         };
       }
       writes++;
-      throw Object.assign(new Error('forbidden'), {
-        config,
-        response: { status: 403 },
-      });
+      return failure(config, 4003);
     };
     expect(await auth.initialize()).toBe(true);
     await router.replace('/stock');
@@ -310,6 +375,10 @@ describe('登录与路由', () => {
       requestClient.post('/business'),
     ]);
     expect([reads, writes]).toEqual([2, 2]);
+    expect(message.error).toHaveBeenCalledWith({
+      content: '顶层提示',
+      key: 'access-denied',
+    });
     expect(access.accessToken).toBe('current');
     expect(access.accessCodes).toEqual([]);
     expect(router.hasRoute('Stock')).toBe(false);
@@ -318,60 +387,72 @@ describe('登录与路由', () => {
     expect(auth.permissionRevision).toBe(1);
   });
 
-  it.each([401, 403, 503])(
+  it('同步字典只接管有效的冲突明细，其他失败保留统一提示', async () => {
+    useAccessStore().setAccessToken('current');
+    const showConflict = vi.fn();
+    const conflicts = ['手工字典占用固定编码：DATA_SCOPE'];
+    requestClient.instance.defaults.adapter = async (config) =>
+      failure(config, 5104, { conflicts });
+    await expect(syncSysDicts(showConflict)).rejects.toBeDefined();
+    expect(showConflict).toHaveBeenCalledExactlyOnceWith(conflicts);
+    expect(message.error).not.toHaveBeenCalled();
+    requestClient.instance.defaults.adapter = async (config) =>
+      failure(config, 5104, { conflicts: [] });
+    await expect(syncSysDicts(showConflict)).rejects.toBeDefined();
+    expect(showConflict).toHaveBeenCalledOnce();
+    expect(message.error).toHaveBeenCalledOnce();
+  });
+
+  it.each([4001, 4003, 5003])(
     '上下文 %i 不循环，只有未认证会清除令牌',
-    async (status) => {
+    async (code) => {
       const auth = useAuthStore();
       const access = useAccessStore();
       access.setAccessToken('current');
-      const request = vi.fn(async (config) => {
-        throw Object.assign(new Error('unavailable'), {
-          config,
-          response: { status },
-        });
-      });
+      const request = vi.fn(async (config) => failure(config, code));
       requestClient.instance.defaults.adapter = request;
       expect(await auth.initialize()).toBe(false);
       expect(request).toHaveBeenCalledTimes(1);
-      expect(access.accessToken).toBe(status === 401 ? null : 'current');
-      expect(auth.contextFailed).toBe(status !== 401);
+      expect(access.accessToken).toBe(code === 4001 ? null : 'current');
+      expect(auth.contextFailed).toBe(code !== 4001);
+      expect(message.error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          content: code === 5003 ? 'login.unavailable' : '顶层提示',
+        }),
+      );
       expect(access.isAccessChecked).toBe(false);
     },
   );
 
-  it.each([401, 403])('登录失败 %i 不触发登出或重新加载', async (status) => {
-    const request = vi.fn(async (config) => {
-      throw Object.assign(new Error('sign-in failed'), {
-        config,
-        response: { status },
-      });
-    });
-    requestClient.instance.defaults.adapter = request;
-    const auth = useAuthStore();
-    await expect(
-      auth.authLogin({ sysUserCode: 'tester', sysUserPwd: 'invalid' }),
-    ).rejects.toThrow('sign-in failed');
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(auth.loginLoading).toBe(false);
-    expect(useAccessStore().accessToken).toBeNull();
-    expect(router.currentRoute.value.fullPath).toBe('/auth/login');
-  });
+  it.each([4001, 4003, 4103, 4109])(
+    '登录失败 %i 不触发登出或重新加载',
+    async (code) => {
+      const request = vi.fn(async (config) => failure(config, code));
+      requestClient.instance.defaults.adapter = request;
+      const auth = useAuthStore();
+      await expect(
+        auth.authLogin({ sysUserCode: 'tester', sysUserPwd: 'invalid' }),
+      ).rejects.toMatchObject({ data: { code } });
+      expect(message.error).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ content: '顶层提示' }),
+      );
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(auth.loginLoading).toBe(false);
+      expect(useAccessStore().accessToken).toBeNull();
+      expect(router.currentRoute.value.fullPath).toBe('/auth/login');
+    },
+  );
 
-  it('业务请求 401 清除会话并保留站内目标，不再请求登出', async () => {
+  it('业务请求 4001 清除会话并保留站内目标，不再请求登出', async () => {
     const access = useAccessStore();
     access.setAccessToken('expired');
     access.setIsAccessChecked(true);
     await router.replace('/dashboard/workspace?tab=1');
-    const request = vi.fn(async (config) => {
-      throw Object.assign(new Error('unauthorized'), {
-        config,
-        response: { status: 401 },
-      });
-    });
+    const request = vi.fn(async (config) => failure(config, 4001));
     requestClient.instance.defaults.adapter = request;
-    await expect(requestClient.get('/business')).rejects.toThrow(
-      'unauthorized',
-    );
+    await expect(requestClient.get('/business')).rejects.toMatchObject({
+      data: { code: 4001 },
+    });
     expect(request).toHaveBeenCalledTimes(1);
     expect(access.accessToken).toBeNull();
     expect(router.currentRoute.value.path).toBe('/auth/login');
@@ -380,18 +461,80 @@ describe('登录与路由', () => {
     );
   });
 
+  it.each([
+    4004, 4005, 4008, 4009, 4010, 4013, 4015, 4022, 4029, 4102, 4103, 4104,
+    4109, 4110, 4111, 4114, 4124, 5001, 5002, 5004, 5007, 5101, 5109, 5199,
+  ])('业务错误 %i 只显示提示，保留当前会话且不重放请求', async (code) => {
+    const access = useAccessStore();
+    access.setAccessToken('current');
+    access.setIsAccessChecked(true);
+    const request = vi.fn(async (config) => failure(config, code));
+    requestClient.instance.defaults.adapter = request;
+    await expect(requestClient.post('/business')).rejects.toMatchObject({
+      data: { code },
+    });
+    expect(request).toHaveBeenCalledOnce();
+    expect(message.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ content: '顶层提示' }),
+    );
+    expect(access.accessToken).toBe('current');
+    expect(access.isAccessChecked).toBe(true);
+  });
+
+  it.each([401, 403, 502, 503])(
+    '网关 HTTP %i 不改变登录状态或重新加载权限',
+    async (status) => {
+      const access = useAccessStore();
+      access.setAccessToken('current');
+      access.setIsAccessChecked(true);
+      const request = vi.fn(async (config) => {
+        throw Object.assign(new Error('gateway'), {
+          config,
+          response: { status, data: '<html>gateway</html>' },
+        });
+      });
+      requestClient.instance.defaults.adapter = request;
+      await expect(requestClient.post('/business')).rejects.toThrow('gateway');
+      expect(request).toHaveBeenCalledOnce();
+      expect(message.error).toHaveBeenCalledOnce();
+      expect(access.accessToken).toBe('current');
+      expect(access.isAccessChecked).toBe(true);
+    },
+  );
+
+  it('清除会话时卸载业务布局，权限版本重置不会重新挂载旧页面', async () => {
+    const auth = useAuthStore();
+    useAccessStore().setAccessToken('current');
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data: { code: 0, data: context },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+    expect(await auth.initialize()).toBe(true);
+    auth.permissionRevision = 1;
+    const root = document.createElement('div');
+    const app = createApp(BasicLayout);
+    app.mount(root);
+    try {
+      expect(root.querySelector('section')).not.toBeNull();
+      await auth.expire();
+      expect(root.querySelector('section')).toBeNull();
+    } finally {
+      app.unmount();
+    }
+  });
+
   it('登出携带原令牌，服务端故障仍清空本地身份', async () => {
     const access = useAccessStore();
     access.setAccessToken('current');
     access.setAccessCodes(['old']);
-    const request = vi.fn(async (config) => {
-      throw Object.assign(new Error('unavailable'), {
-        config,
-        response: { status: 503 },
-      });
-    });
+    const request = vi.fn(async (config) => failure(config, 5003));
     requestClient.instance.defaults.adapter = request;
     await useAuthStore().logout();
+    expect(message.error).not.toHaveBeenCalled();
+    expect(message.warning).toHaveBeenCalledWith('login.logoutUnconfirmed');
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0]?.[0].headers.Authorization).toBe(
       'Bearer current',
@@ -412,23 +555,13 @@ describe('请求校验错误提示', () => {
     vi.mocked(message.error).mockClear();
   });
 
-  function respond(code: number, details: unknown, status = 400) {
-    requestClient.instance.defaults.adapter = async (config) => ({
-      config,
-      status,
-      statusText: '',
-      headers: {},
-      data: { code, message: '顶层提示', data: { errors: details } },
-    });
+  function respond(code: number, details: unknown) {
+    requestClient.instance.defaults.adapter = async (config) =>
+      failure(config, code, { errors: details });
   }
 
   it('登录请求透传字段处理器，全部显示后仍拒绝请求且不弹窗', async () => {
-    requestClient.instance.defaults.adapter = async (config) => {
-      throw Object.assign(new Error('validation'), {
-        config,
-        response: { status: 400, data: { code: 1000, data: { errors } } },
-      });
-    };
+    respond(4000, errors);
     const onValidationError = vi.fn(() => []);
     const auth = useAuthStore();
     await expect(
@@ -436,7 +569,7 @@ describe('请求校验错误提示', () => {
         { sysUserCode: 'tester', sysUserPwd: 'invalid' },
         { onValidationError },
       ),
-    ).rejects.toThrow('validation');
+    ).rejects.toMatchObject({ data: { code: 4000 } });
     expect(onValidationError).toHaveBeenCalledExactlyOnceWith(errors);
     expect(message.error).not.toHaveBeenCalled();
     expect(auth.loginLoading).toBe(false);
@@ -445,7 +578,7 @@ describe('请求校验错误提示', () => {
 
   it('未绑定的明细合并提示一次，非表单请求直接展示明细', async () => {
     const formError = { field: null, message: '两项不能同时提交' };
-    respond(1001, [...errors, formError, formError]);
+    respond(4101, [...errors, formError, formError]);
     const config: ValidationRequestConfig = {
       onValidationError: (items) => items.slice(1),
     };
@@ -453,7 +586,7 @@ describe('请求校验错误提示', () => {
     expect(message.error).toHaveBeenCalledExactlyOnceWith(
       '密码不能为空 · 两项不能同时提交',
     );
-    respond(1000, [null, {}, ...errors]);
+    respond(4000, [null, {}, ...errors]);
     await expect(requestClient.post('/enabled')).rejects.toBeDefined();
     expect(message.error).toHaveBeenLastCalledWith(
       '账号不能为空 · 密码不能为空',
@@ -462,15 +595,15 @@ describe('请求校验错误提示', () => {
   });
 
   it.each([
-    [400, 1000, [{ field: 'name', message: '  ' }, { message: '缺少字段名' }]],
-    [400, 1001, []],
-    [400, 3002, errors],
-    [200, 3002, errors],
-    [409, 1000, errors],
+    [4000, [{ field: 'name', message: '  ' }, { message: '缺少字段名' }]],
+    [4101, []],
+    [4009, errors],
+    [5000, errors],
+    [5199, errors],
   ] as const)(
-    '响应 HTTP %i、业务码 %i 且无匹配明细时仍使用顶层提示',
-    async (status, code, details) => {
-      respond(code, details, status);
+    '业务码 %i 且无匹配明细时仍使用顶层提示',
+    async (code, details) => {
+      respond(code, details);
       const onValidationError = vi.fn();
       const config: ValidationRequestConfig = { onValidationError };
       await expect(
@@ -488,15 +621,12 @@ describe('请求校验错误提示', () => {
     access.setAccessToken('old-session');
     requestClient.instance.defaults.adapter = async (config) => {
       access.setAccessToken('new-session');
-      throw Object.assign(new Error('old validation'), {
-        config,
-        response: { status: 400, data: { code: 1000, data: { errors } } },
-      });
+      return failure(config, 4000, { errors });
     };
     const onValidationError = vi.fn();
     const config: ValidationRequestConfig = { onValidationError };
-    await expect(requestClient.post('/save', {}, config)).rejects.toThrow(
-      'old validation',
+    await expect(requestClient.post('/save', {}, config)).rejects.toMatchObject(
+      { name: 'AbortError' },
     );
     expect(onValidationError).not.toHaveBeenCalled();
     expect(message.error).not.toHaveBeenCalled();

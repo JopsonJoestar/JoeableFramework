@@ -1,18 +1,21 @@
-import { createApp, watchEffect } from 'vue';
+import { createApp, watch, watchEffect } from 'vue';
 
 import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui/es/loading';
 import { preferences } from '@vben/preferences';
-import { initStores } from '@vben/stores';
+import { initStores, useAccessStore } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antdv-next';
 
+import { joeDictKey } from '@joeable/ui';
 import { useTitle } from '@vueuse/core';
 
 import { $t, setupI18n } from '#/locales';
+import { createSysDictSource } from '#/services/sys-dict-source';
 
 import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm } from './adapter/form';
+import { getSysDictOptions } from './api/basedata/sys-dict';
 import App from './app.vue';
 import { router } from './router';
 
@@ -45,6 +48,11 @@ async function bootstrap(namespace: string) {
 
   // 配置 pinia-tore
   await initStores(app, { namespace });
+
+  const dictSource = createSysDictSource(getSysDictOptions);
+  const access = useAccessStore();
+  watch(() => access.accessToken, dictSource.clear, { flush: 'sync' });
+  app.provide(joeDictKey, dictSource);
 
   // 安装权限指令
   registerAccessDirective(app);

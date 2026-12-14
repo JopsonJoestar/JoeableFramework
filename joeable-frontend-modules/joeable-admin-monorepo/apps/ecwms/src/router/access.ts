@@ -15,9 +15,10 @@ import { accessRoutes, coreRouteNames, routes } from './routes';
 
 const pageMap: ComponentRecordType = import.meta.glob([
   '../views/**/*.vue',
-  '!../views/_core/**',
+  '!../views/system/**',
   '!../views/rights/**/components/**',
   '!../views/rights/sys-res/**',
+  '!../views/basedata/sys-dict/**',
 ]);
 
 export const businessViews = Object.keys(pageMap).map((file) =>
@@ -39,13 +40,14 @@ export function generateAccess(router: Router, context: LoginContextResult) {
     'Dashboard',
     'FallbackNotFound',
     'SuperAdminOps',
+    'SysDict',
     'SysRes',
     'Workspace',
   ]);
   const menus = toMenuRoutes(context.menus, pageMap, reserved);
   return generateAccessible(preferences.app.accessMode, {
     fetchMenuListAsync: async () => menus,
-    forbiddenComponent: () => import('#/views/_core/fallback/forbidden.vue'),
+    forbiddenComponent: () => import('#/views/system/fallback/forbidden.vue'),
     layoutMap: { BasicLayout },
     pageMap,
     roles: [context.currentRights.sysRoleCode],

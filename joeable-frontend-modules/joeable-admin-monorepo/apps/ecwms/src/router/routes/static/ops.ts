@@ -23,5 +23,16 @@ export default {
         title: $t('resource.title'),
       },
     },
+    {
+      name: 'SysDict',
+      path: 'sys-dict',
+      component: () => import('#/views/basedata/sys-dict/index.vue'),
+      meta: {
+        authority: ['ADMINISTRATOR'],
+        fullPathKey: false,
+        icon: 'lucide:book-open',
+        title: $t('dict.title'),
+      },
+    },
   ],
 } satisfies RouteRecordRaw;

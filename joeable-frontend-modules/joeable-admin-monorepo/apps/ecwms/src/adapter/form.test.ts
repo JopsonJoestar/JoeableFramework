@@ -1,22 +1,149 @@
-import { nextTick } from 'vue';
+import type { VbenFormProps, VbenFormSchema } from './form';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isReactive, nextTick, reactive } from 'vue';
 
-import { formValidation, initSetupVbenForm } from './form';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
+
+import {
+  formValidation,
+  getEnabledFilterSchema,
+  initSetupVbenForm,
+  queryFormOptions,
+  useVbenForm,
+} from './form';
 
 const mocks = vi.hoisted(() => ({
   setupVbenForm: vi.fn(),
+  setupVbenVxeTable:
+    vi.fn<
+      (config: { useVbenForm: (options: VbenFormProps) => void }) => void
+    >(),
+  useVbenForm: vi.fn<(options: VbenFormProps) => void>(),
 }));
 
 vi.mock('@vben/common-ui', () => ({
   setupVbenForm: mocks.setupVbenForm,
-  useVbenForm: vi.fn(),
+  useVbenForm: mocks.useVbenForm,
   z: {},
 }));
 
 vi.mock('@vben/locales', () => ({
   $t: (key: string) => key,
 }));
+
+vi.mock('@vben/plugins/vxe-table', () => ({
+  setupVbenVxeTable: mocks.setupVbenVxeTable,
+  useVbenVxeGrid: vi.fn(),
+}));
+
+vi.mock('antdv-next', () => ({ Button: {}, Image: {} }));
+
+describe('表单布局', () => {
+  it('编辑表单自动对齐标签，保留字段和联动回调', () => {
+    const schema: VbenFormSchema[] = [
+      { component: 'Input', fieldName: 'name' },
+    ];
+    const handleValuesChange = vi.fn();
+    useVbenForm({ schema, handleValuesChange });
+    const options = mocks.useVbenForm.mock.lastCall?.[0];
+    expect(options).toMatchObject({
+      commonConfig: { labelWidth: 'auto' },
+      wrapperClass:
+        'grid-cols-1 @[520px]:grid-cols-2 @[800px]:grid-cols-3 @[1080px]:grid-cols-4',
+      showDefaultActions: false,
+      scrollToFirstError: true,
+    });
+    expect(options?.schema).toBe(schema);
+    expect(options?.handleValuesChange).toBe(handleValuesChange);
+  });
+
+  it('保留 Vben 对响应式配置中 schema 整体替换的监听', () => {
+    const options = reactive({
+      schema: [{ component: 'Input' as const, fieldName: 'name' }],
+    });
+    useVbenForm(options);
+    const merged = mocks.useVbenForm.mock.lastCall?.[0];
+    expect(isReactive(merged)).toBe(true);
+    options.schema = [];
+    expect(merged?.schema).toBe(options.schema);
+  });
+
+  it('页面可单独覆盖嵌套设置，不影响其他表单', () => {
+    useVbenForm({
+      commonConfig: { componentProps: { disabled: true } },
+      wrapperClass: 'grid-cols-1',
+      showDefaultActions: true,
+      scrollToFirstError: false,
+    });
+    expect(mocks.useVbenForm.mock.lastCall?.[0]).toMatchObject({
+      commonConfig: { labelWidth: 'auto', componentProps: { disabled: true } },
+      wrapperClass: 'grid-cols-1',
+      showDefaultActions: true,
+      scrollToFirstError: false,
+    });
+    useVbenForm({ commonConfig: { labelWidth: 120 } });
+    expect(mocks.useVbenForm.mock.lastCall?.[0].commonConfig).toEqual({
+      labelWidth: 120,
+    });
+  });
+
+  it('独立查询可覆盖为字典单列折叠布局，启停选项保留数值编码', () => {
+    useVbenForm({
+      ...queryFormOptions,
+      wrapperClass: 'grid-cols-1',
+      showDefaultActions: false,
+      showCollapseButton: true,
+      schema: [getEnabledFilterSchema()],
+    });
+    expect(mocks.useVbenForm.mock.lastCall?.[0]).toMatchObject({
+      wrapperClass: 'grid-cols-1',
+      showDefaultActions: false,
+      showCollapseButton: true,
+      submitOnEnter: true,
+      schema: [
+        {
+          component: 'Select',
+          fieldName: 'enabled',
+          componentProps: {
+            allowClear: true,
+            options: [{ value: 1 }, { value: 0 }],
+          },
+        },
+      ],
+    });
+  });
+
+  it('表格查询覆盖框架布局，保留代理查询和重置，编辑表单不继承查询选项', async () => {
+    await import('./vxe-table');
+    const grid = mocks.setupVbenVxeTable.mock.lastCall?.[0];
+    assert.isDefined(grid);
+    const handleSubmit = vi.fn();
+    const handleReset = vi.fn();
+    grid.useVbenForm({
+      wrapperClass: 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3',
+      showCollapseButton: true,
+      handleSubmit,
+      handleReset,
+    });
+    expect(mocks.useVbenForm.mock.lastCall?.[0]).toMatchObject({
+      commonConfig: { labelWidth: 'auto', componentProps: { class: 'w-full' } },
+      wrapperClass:
+        'grid-cols-1 @[500px]:grid-cols-2 @[740px]:grid-cols-3 @[980px]:grid-cols-4',
+      compact: true,
+      submitOnEnter: true,
+      showDefaultActions: true,
+      showCollapseButton: false,
+      actionButtonsReverse: true,
+      scrollToFirstError: false,
+      handleSubmit,
+      handleReset,
+    });
+    useVbenForm({ schema: [] });
+    const editor = mocks.useVbenForm.mock.lastCall?.[0];
+    expect(editor).toMatchObject({ showDefaultActions: false, schema: [] });
+    expect(editor?.submitOnEnter).toBeUndefined();
+  });
+});
 
 describe('antdv-next form adapter', () => {
   it('keeps VbenTiptap on the standard Vue model protocol', async () => {
@@ -52,11 +179,11 @@ describe('请求级表单校验', () => {
     const fragment = document.createTextNode('');
     container.append(input, disabled, hidden, fragment);
     const controls = new Map<string, unknown>([
-      ['username', input],
       ['disabled', disabled],
+      ['extraOrgIds', { $el: fragment }],
       ['hidden', hidden],
       ['icon', { $el: fragment }],
-      ['extraOrgIds', { $el: fragment }],
+      ['username', input],
     ]);
     const form = { values: {}, setFieldError: vi.fn() };
     const api = {

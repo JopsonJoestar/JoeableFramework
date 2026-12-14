@@ -9,14 +9,19 @@ JoeableFramework 的后台前端，采用 Vben Admin 的 Antdv Next 应用。
 ├── apps/                  # 应用
 │   └── ecwms/             # ECWMS 后台应用
 │       ├── public/        # 静态资源
-│       └── src/           # 应用源码
-│           ├── adapter/   # 组件和表单适配
-│           ├── api/       # 后端接口和请求配置
-│           ├── layouts/   # 应用布局
-│           ├── locales/   # 应用翻译和语言配置
-│           ├── router/    # 路由和导航守卫
-│           ├── store/     # 应用状态
-│           └── views/     # 应用页面
+│       ├── src/           # 应用源码
+│       │   ├── adapter/   # Vben 组件、表单和表格适配
+│       │   ├── api/       # 后端接口和请求配置
+│       │   ├── hooks/     # 应用内复用的 Vue 组合式函数
+│       │   ├── layouts/   # 应用布局
+│       │   ├── locales/   # 应用翻译和语言配置
+│       │   ├── resources/ # 内置资源配置
+│       │   ├── router/    # 路由和导航守卫
+│       │   ├── services/  # 字典数据源等应用服务
+│       │   ├── store/     # 应用状态
+│       │   ├── utils/     # 应用工具函数
+│       │   └── views/     # 应用页面
+│       └── tests/         # 应用业务测试
 ├── internal/              # 共用工程配置与工具
 │   ├── lint-configs/      # 代码检查和格式化配置
 │   ├── node-utils/        # Node.js 工程工具
@@ -63,16 +68,16 @@ pnpm run dev:ecwms
 
 默认开发端口为 `5999`。 [本地开发地址](http://localhost:5999)
 
-开发和生产均使用同源 `/api`。开发代理默认转发至 `http://127.0.0.1:8080`，自动移除 `/api` 前缀。使用 [Docker Website](../../joeable-website-modules/joeable-ecwms-website/_docker/README.md) 时，在 `apps/ecwms/.env.development.local` 设置 `VITE_API_PROXY_TARGET=http://127.0.0.1:18081`，再启动前端。
+开发环境使用同源 `/api`。开发代理默认转发至 `http://127.0.0.1:8080`，自动移除 `/api` 前缀。使用 [Docker Website](../../joeable-website-modules/joeable-ecwms-website/_docker/README.md) 时，在 `apps/ecwms/.env.development.local` 设置 `VITE_API_PROXY_TARGET=http://127.0.0.1:18081`，再启动前端。
 
-生产网关需移除 `/api` 前缀并转发 `Authorization` 请求头。使用已分配有效身份的账号登录，多身份账号选择组织和角色后进入工作台。详见[系统登录](../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)。
+生产环境使用 [Website 一体化打包](../../joeable-website-modules/joeable-ecwms-website/_document/run.md#一体化打包)，页面直接请求同源的后端路径。使用已分配有效身份的账号登录，多身份账号选择组织和角色后进入工作台。详见[系统登录](../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)。
 
 ## 检查与构建
 
 ```powershell
 pnpm run check:type
-pnpm run test:unit apps/ecwms/tests
+pnpm run test:unit apps/ecwms/
 pnpm run build:ecwms
 ```
 
-构建目录为 `apps/ecwms/dist/`，压缩包为 `apps/ecwms/dist.zip`。
+构建目录为 `apps/ecwms/dist/`。发布时 Maven 自动构建并打入 Website JAR，无需单独发布前端文件。

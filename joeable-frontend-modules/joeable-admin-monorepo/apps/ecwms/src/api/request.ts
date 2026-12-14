@@ -17,6 +17,17 @@ import { useAuthStore } from '#/store';
 
 import { loginPath } from './system/login';
 
+const ResultCode = {
+  SUCCESS: 0,
+  INVALID_ARGUMENT: 4000,
+  UNAUTHENTICATED: 4001,
+  FORBIDDEN: 4003,
+  REQUIRED_ARGUMENT_MISSING: 4101,
+  IMPORT_VALIDATION_FAILED: 4124,
+  SERVICE_UNAVAILABLE: 5003,
+  CONFIGURATION_ERROR: 5104,
+} as const;
+
 export interface ValidationError {
   field: null | string;
   message: string;
@@ -29,6 +40,12 @@ export interface ValidationResult {
 export interface ValidationRequestConfig extends RequestClientConfig {
   /** 返回无法在当前表单显示的错误，由请求层合并提示。 */
   onValidationError?: (errors: ValidationError[]) => ValidationError[];
+}
+
+export interface ApiRequestConfig extends ValidationRequestConfig {
+  /** 仅在当前页面已展示导入校验明细时返回 true，请求仍然失败。 */
+  onImportValidationError?: (data: unknown) => boolean;
+  onDictSyncConflict?: (data: unknown) => boolean;
 }
 
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
@@ -66,7 +83,7 @@ requestClient.addResponseInterceptor(
   defaultResponseInterceptor({
     codeField: 'code',
     dataField: 'data',
-    successCode: 0,
+    successCode: ResultCode.SUCCESS,
   }),
 );
 
@@ -82,10 +99,12 @@ requestClient.addResponseInterceptor(
     ) {
       return;
     }
-    const body: HttpResponse<ValidationResult> | undefined = response?.data;
+    const options: ApiRequestConfig | undefined = config;
+    const body: HttpResponse<ValidationResult> | undefined =
+      response?.status === 200 ? response.data : undefined;
     if (
-      response?.status === 400 &&
-      (body?.code === 1000 || body?.code === 1001) &&
+      (body?.code === ResultCode.INVALID_ARGUMENT ||
+        body?.code === ResultCode.REQUIRED_ARGUMENT_MISSING) &&
       Array.isArray(body.data?.errors)
     ) {
       const errors = body.data.errors.filter(
@@ -96,7 +115,6 @@ requestClient.addResponseInterceptor(
           item.message.trim(),
       );
       if (errors.length > 0) {
-        const options: ValidationRequestConfig | undefined = config;
         const remaining = options?.onValidationError?.(errors) ?? errors;
         if (remaining.length > 0) {
           message.error(
@@ -107,12 +125,28 @@ requestClient.addResponseInterceptor(
       }
     }
 
+    if (
+      body?.code === ResultCode.IMPORT_VALIDATION_FAILED &&
+      options?.onImportValidationError?.(body.data)
+    ) {
+      return;
+    }
+
+    if (
+      body?.code === ResultCode.CONFIGURATION_ERROR &&
+      options?.onDictSyncConflict?.(body.data)
+    ) {
+      return;
+    }
+
+    const detail = typeof body?.message === 'string' && body.message;
     message.error({
       content:
+        body?.code === ResultCode.SERVICE_UNAVAILABLE ||
         response?.status === 503
           ? $t('login.unavailable')
-          : body?.message || fallback,
-      key: response?.status === 403 ? 'access-denied' : undefined,
+          : detail || fallback,
+      key: body?.code === ResultCode.FORBIDDEN ? 'access-denied' : undefined,
     });
   }),
 );
@@ -127,11 +161,12 @@ requestClient.addResponseInterceptor({
       config?.headers?.Authorization === `Bearer ${token}` &&
       config.url !== `${loginPath}/sign-out`
     ) {
+      const code = response?.status === 200 ? response.data?.code : undefined;
       const auth = useAuthStore();
-      if (response?.status === 401) {
+      if (code === ResultCode.UNAUTHENTICATED) {
         await auth.expire();
       } else if (
-        response?.status === 403 &&
+        code === ResultCode.FORBIDDEN &&
         config.url !== `${loginPath}/context` &&
         useAccessStore().isAccessChecked
       ) {

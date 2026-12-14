@@ -2,6 +2,7 @@ import type { FormValues } from '@vben/common-ui';
 import type { VxeTableGridOptions } from '@vben/plugins/vxe-table';
 
 import type { ComponentPropsMap, ComponentType } from './component';
+import type { VbenFormProps } from './form';
 
 import { h } from 'vue';
 
@@ -9,10 +10,11 @@ import {
   setupVbenVxeTable,
   useVbenVxeGrid as useGrid,
 } from '@vben/plugins/vxe-table';
+import { mergeWithArrayOverride } from '@vben/utils';
 
 import { Button, Image } from 'antdv-next';
 
-import { useVbenForm } from './form';
+import { queryFormOptions, useVbenForm } from './form';
 
 setupVbenVxeTable({
   configVxeTable: (vxeUI) => {
@@ -68,7 +70,9 @@ setupVbenVxeTable({
     // 这里可以自行扩展 vxe-table 的全局配置，比如自定义格式化
     // vxeUI.formats.add
   },
-  useVbenForm,
+  // Vben 先创建查询表单，再将页面的 formOptions 合入表单状态。
+  useVbenForm: (options: VbenFormProps) =>
+    useVbenForm(mergeWithArrayOverride(queryFormOptions, options)),
 });
 
 export const useVbenVxeGrid = <

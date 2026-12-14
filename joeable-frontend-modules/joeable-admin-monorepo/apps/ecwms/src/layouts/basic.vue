@@ -59,9 +59,10 @@ watch(
 
 <template>
   <BasicLayout
+    v-if="user"
     :key="authStore.permissionRevision"
     :avatar
-    :text="user?.realName"
+    :text="user.realName"
     @clear-preferences-and-logout="authStore.logout"
     @logout="authStore.logout"
   >
@@ -69,9 +70,9 @@ watch(
       <UserDropdown
         :avatar
         :menus="[]"
-        :text="user?.realName"
-        :description="[user?.username, user?.sysOrgName].join(' · ')"
-        :tag-text="user?.sysRoleName"
+        :text="user.realName"
+        :description="[user.username, user.sysOrgName].join(' · ')"
+        :tag-text="user.sysRoleName"
         @clear-preferences-and-logout="authStore.logout"
         @logout="authStore.logout"
       />

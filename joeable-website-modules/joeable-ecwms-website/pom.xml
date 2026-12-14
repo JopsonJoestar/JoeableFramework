@@ -14,6 +14,12 @@
     <artifactId>joeable-ecwms-website</artifactId>
     <packaging>jar</packaging>
 
+    <properties>
+        <frontend.dir>${project.basedir}/../../joeable-frontend-modules/joeable-admin-monorepo</frontend.dir>
+        <ecwms.dist>${frontend.dir}/apps/ecwms/dist</ecwms.dist>
+        <maven.jar.forceCreation>true</maven.jar.forceCreation>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.joeableframework</groupId>
@@ -49,6 +55,60 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>build-ecwms-ui</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <condition property="pnpm.bin" value="pnpm.cmd" else="pnpm">
+                                    <os family="windows"/>
+                                </condition>
+                                <exec executable="${pnpm.bin}" dir="${frontend.dir}" failonerror="true">
+                                    <env key="CI" value="true"/>
+                                    <arg value="install"/>
+                                    <arg value="--frozen-lockfile"/>
+                                </exec>
+                                <exec executable="${pnpm.bin}" dir="${frontend.dir}" failonerror="true">
+                                    <env key="TURBO_FORCE" value="true"/>
+                                    <arg value="run"/>
+                                    <arg value="build:ecwms"/>
+                                </exec>
+                                <fail message="ECWMS 前端构建产物不完整">
+                                    <condition>
+                                        <not>
+                                            <and>
+                                                <available file="${ecwms.dist}/index.html"/>
+                                                <available file="${ecwms.dist}/favicon.ico"/>
+                                                <resourcecount count="1">
+                                                    <fileset dir="${ecwms.dist}" includes="_app-config-*.js"/>
+                                                </resourcecount>
+                                                <resourcecount when="greater" count="0">
+                                                    <fileset dir="${ecwms.dist}" includes="assets/js/entry-*.js"/>
+                                                </resourcecount>
+                                                <resourcecount when="greater" count="0">
+                                                    <fileset dir="${ecwms.dist}" includes="assets/css/*.css"/>
+                                                </resourcecount>
+                                            </and>
+                                        </not>
+                                    </condition>
+                                </fail>
+                                <sync todir="${project.build.outputDirectory}/static" overwrite="true">
+                                    <fileset dir="${ecwms.dist}" includes="index.html,favicon.ico,_app-config-*.js,assets/**"
+                                             excludes="**/*.map,**/*.zip,**/node_modules/**"/>
+                                </sync>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

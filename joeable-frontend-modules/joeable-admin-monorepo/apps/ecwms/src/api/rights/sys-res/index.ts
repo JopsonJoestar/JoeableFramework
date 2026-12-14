@@ -1,5 +1,3 @@
-import type { HttpResponse } from '@vben/request';
-
 import type {
   ImportResult,
   ResourceImport,
@@ -9,28 +7,27 @@ import type {
   SysResTree,
 } from './model';
 
-import type { ValidationRequestConfig } from '#/api/request';
+import type { ApiRequestConfig, ValidationRequestConfig } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 
+import { ImportAction } from './model';
+
 const base = '/rights/sys-res';
 
-export function getResourceTree(treeCode: ResourceTreeCode) {
+export function getSysResTree(treeCode: ResourceTreeCode) {
   return requestClient.get<SysResTree>(`${base}/tree`, {
     params: { treeCode },
   });
 }
 
-export function getResource(sysResId: string) {
+export function getSysResById(sysResId: string) {
   return requestClient.get<SysResDetail>(`${base}/get-by-id`, {
     params: { sysResId },
   });
 }
 
-export function saveResource(
-  data: SysResSave,
-  config?: ValidationRequestConfig,
-) {
+export function saveSysRes(data: SysResSave, config?: ValidationRequestConfig) {
   return requestClient.post<string>(
     `${base}/${data.sysResId ? 'update-by-id' : 'create'}`,
     data,
@@ -38,22 +35,42 @@ export function saveResource(
   );
 }
 
-export function setResourceEnabled(sysResId: string, enabled: boolean) {
+export function setSysResEnabled(sysResId: string, enabled: boolean) {
   return requestClient.post<boolean>(`${base}/enabled`, { sysResId, enabled });
 }
 
-export function deleteResource(sysResId: string) {
+export function deleteSysResById(sysResId: string) {
   return requestClient.post<null>(`${base}/delete-by-id`, undefined, {
     params: { sysResId },
   });
 }
 
-export function importResources(data: ResourceImport) {
-  return requestClient.post<HttpResponse<ImportResult | null>>(
-    `${base}/import`,
-    data,
-    {
-      responseReturn: 'body',
+export function importSysRes(
+  data: ResourceImport,
+  showConflict: (result: ImportResult) => void,
+) {
+  const config: ApiRequestConfig = {
+    onImportValidationError(details) {
+      const result = details as ImportResult | null;
+      if (
+        !result ||
+        result.created !== 0 ||
+        result.skipped !== 0 ||
+        !Array.isArray(result.items) ||
+        result.items.length === 0 ||
+        result.conflicts !== result.items.length ||
+        !result.items.every(
+          (item) =>
+            item?.action === ImportAction.CONFLICT &&
+            typeof item.path === 'string' &&
+            typeof item.message === 'string',
+        )
+      ) {
+        return false;
+      }
+      showConflict(result);
+      return true;
     },
-  );
+  };
+  return requestClient.post<ImportResult>(`${base}/import`, data, config);
 }
