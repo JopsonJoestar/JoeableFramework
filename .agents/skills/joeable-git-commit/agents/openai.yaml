@@ -1,4 +1,4 @@
 interface:
   display_name: "Joeable Git 智能提交"
-  short_description: "分析 JoeableFramework 工程变更，生成中文提交消息并完成本地 Git 提交"
-  default_prompt: "使用 $joeable-git-commit 分析本仓库改动，按默认范围生成中文消息并在检查通过后提交到本地。"
+  short_description: "分析 JoeableFramework 变更，生成中文消息，提交并推送到当前分支上游"
+  default_prompt: "使用 $joeable-git-commit 按默认范围检查并生成中文消息，提交后向当前分支上游推送全部待推送提交，工作区干净时也检查并补推。"
