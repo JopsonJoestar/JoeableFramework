@@ -23,11 +23,11 @@ public class SysUser extends CrudEntity {
     private String sysUserId;
 
     @TableField(value = "sys_user_code", updateStrategy = FieldStrategy.NEVER)
-    @Schema(description = "登录账号")
+    @Schema(description = "用户代码")
     private String sysUserCode;
 
     @TableField(value = "sys_user_name")
-    @Schema(description = "显示名称")
+    @Schema(description = "用户名称")
     private String sysUserName;
 
     @JsonIgnore

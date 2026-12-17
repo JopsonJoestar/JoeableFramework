@@ -1,56 +1,47 @@
 package com.joeableframework.admin.modules.rights.domain.dto.result;
 
+import com.joeableframework.core.domain.result.AuditResult;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.Value;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-@Value
+@Getter
+@Setter
 @Schema(description = "系统用户详情")
-public class SysUserDetail {
+public class SysUserDetail extends AuditResult {
 
     @Schema(description = "用户 ID")
-    String sysUserId;
+    private String sysUserId;
 
-    @Schema(description = "登录账号")
-    String sysUserCode;
+    @Schema(description = "用户代码")
+    private String sysUserCode;
 
-    @Schema(description = "显示名称")
-    String sysUserName;
+    @Schema(description = "用户名称")
+    private String sysUserName;
 
     @Schema(description = "是否启用")
-    Boolean enabled;
+    private Boolean enabled;
 
     @Schema(description = "手机号")
-    String sysUserMobile;
+    private String sysUserMobile;
 
     @Schema(description = "邮箱")
-    String sysUserEmail;
+    private String sysUserEmail;
 
     @Schema(description = "头像文件 ID")
-    String avatarFileId;
+    private String avatarFileId;
 
     @Schema(description = "最近成功登录时间")
-    LocalDateTime lastLoginTime;
-
-    @Schema(description = "创建时间")
-    LocalDateTime createTime;
+    private LocalDateTime lastLoginTime;
 
     @Schema(description = "备注")
-    String remark;
+    private String remark;
 
     @Schema(description = "最近成功登录 IP")
-    String lastLoginIp;
+    private String lastLoginIp;
 
     @Schema(description = "登录锁定截止时间")
-    LocalDateTime loginLockedUntil;
-
-    @Schema(description = "创建人用户 ID")
-    String createId;
-
-    @Schema(description = "最近更新人用户 ID")
-    String updateId;
-
-    @Schema(description = "更新时间")
-    LocalDateTime updateTime;
+    private LocalDateTime loginLockedUntil;
 }

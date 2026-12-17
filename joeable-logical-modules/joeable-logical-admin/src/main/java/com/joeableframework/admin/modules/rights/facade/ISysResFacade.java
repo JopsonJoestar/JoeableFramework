@@ -7,13 +7,13 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysResImportPa
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysResUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResDetail;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResImportResult;
-import com.joeableframework.admin.modules.rights.domain.dto.result.SysResTree;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysResManageTree;
 import com.joeableframework.core.domain.result.R;
 import org.jspecify.annotations.Nullable;
 
 public interface ISysResFacade {
 
-    SysResTree doGetTree(SysResTreeEnum treeCode);
+    SysResManageTree doGetTree(SysResTreeEnum treeCode);
 
     @Nullable SysResDetail doGetById(String sysResId);
 

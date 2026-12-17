@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 352" role="img" aria-labelledby="title description">
+  <title id="title">ECWMS 前后端交互</title>
+  <desc id="description">开发时浏览器经 Vite 代理访问 Website，部署后页面和接口同源。Admin 使用数据库、Redis 和私有文件存储。</desc>
+  <style>
+    svg { --bg: #f6f7f9; --line: #cbd5db; --ink: #202e37; --muted: #495965; --brand: #006654; --wash: #e5f6f1; --edge: #60817f }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #24282e; --line: #48515c; --ink: #f0f2f4; --muted: #c0c9d5; --brand: #67dcc3; --wash: #133c38; --edge: #78b6ab }
+    }
+    text { font: 600 16px system-ui, 'Microsoft YaHei', sans-serif; text-anchor: middle; fill: var(--ink) }
+    .note { font-size: 13px; font-weight: 450; fill: var(--muted) }
+    rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.2 }
+    .accent rect { fill: var(--wash); stroke: var(--brand) }
+    .accent text { fill: var(--brand) }
+    path { stroke: var(--edge); stroke-width: 1.6; fill: none; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto">
+      <polygon points="0,0 6,3 0,6" fill="var(--edge)"/>
+    </marker>
+  </defs>
+  <g transform="translate(12, 9)">
+    <rect width="214" height="58" rx="9"/>
+    <text x="107" y="24">开发页面</text>
+    <text x="107" y="44" class="note">Vite · localhost:5999</text>
+  </g>
+  <g transform="translate(274, 9)">
+    <rect width="214" height="58" rx="9"/>
+    <text x="107" y="24">部署页面</text>
+    <text x="107" y="44" class="note">浏览器直接访问应用</text>
+  </g>
+  <g transform="translate(130, 130)" class="accent">
+    <rect width="240" height="58" rx="9"/>
+    <text x="120" y="24">ECWMS Website</text>
+    <text x="120" y="44" class="note">静态页面与 Admin 接口</text>
+  </g>
+  <g transform="translate(3, 277)">
+    <rect width="152" height="58" rx="9"/>
+    <text x="76" y="24">MySQL</text>
+    <text x="76" y="44" class="note">业务表与日志</text>
+  </g>
+  <g transform="translate(174, 277)">
+    <rect width="152" height="58" rx="9"/>
+    <text x="76" y="24">Redis</text>
+    <text x="76" y="44" class="note">登录会话与缓存</text>
+  </g>
+  <g transform="translate(345, 277)">
+    <rect width="152" height="58" rx="9"/>
+    <text x="76" y="24">文件存储</text>
+    <text x="76" y="44" class="note">私有文件与头像</text>
+  </g>
+  <path d="M119 67V103H184V129" marker-end="url(#arrow)"/>
+  <path d="M381 67V103H316V129" marker-end="url(#arrow)"/>
+  <text x="62" y="94" class="note">代理 /api</text>
+  <text x="432" y="94" class="note">同源请求</text>
+  <path d="M250 188V276" marker-end="url(#arrow)"/>
+  <path d="M250 230H79V276" marker-end="url(#arrow)"/>
+  <path d="M250 230H421V276" marker-end="url(#arrow)"/>
+</svg>

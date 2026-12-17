@@ -16,6 +16,9 @@ public @interface DataScope {
 
     String userColumn() default "create_id";
 
+    /** 仅本人模式同时限定当前所属组织，额外组织仍按等值合并。 */
+    boolean selfWithinOrg() default false;
+
     /** Exact, case-sensitive table names for standalone reads, including any schema prefix. */
     String[] ignoreTables() default {};
 }

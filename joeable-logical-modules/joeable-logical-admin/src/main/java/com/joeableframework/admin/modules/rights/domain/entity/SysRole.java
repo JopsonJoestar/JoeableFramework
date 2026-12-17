@@ -19,7 +19,7 @@ public class SysRole extends CrudEntity {
     @Schema(description = "角色 ID")
     private String sysRoleId;
 
-    @TableField(value = "parent_id")
+    @TableField(value = "parent_id", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "上级 ID")
     private String parentId;
 

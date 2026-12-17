@@ -1,8 +1,8 @@
 package com.joeableframework.admin.modules.basedata.facade.impl;
 
+import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
 import com.joeableframework.admin.modules.basedata.convert.SysDictConvert;
 import com.joeableframework.admin.modules.basedata.convert.SysDictItemConvert;
-import com.joeableframework.admin.modules.basedata.dict.SysDictEnumRegistry;
 import com.joeableframework.admin.modules.basedata.domain.SysDictDefinition;
 import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictCreateParam;
 import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictEnabledParam;
@@ -23,6 +23,7 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.enums.IBaseEnum;
 import com.joeableframework.core.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,19 +50,23 @@ public class SysDictFacade implements ISysDictFacade {
     @Override
     public R<PageResult<SysDictRow>> doPageGrid(SysDictPageQuery query) {
         var page = sysDictService.listPage(query);
-        return R.ok(new PageResult<>(page.getItems().stream().map(sysDictConvert::toRow).toList(), page.getTotal()));
+        var rows = page.getItems().stream()
+                .map(sysDictConvert::toRow)
+                .toList();
+        return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    @Transactional
     public R<String> doCreate(SysDictCreateParam param) {
         if (sysDictEnumRegistry.getDefinitions().containsKey(param.getSysDictCode())
                 || sysDictEnumRegistry.getConflictingCodes().contains(param.getSysDictCode())
                 || sysDictService.existsBySysDictCode(param.getSysDictCode())) {
-            return R.fail(ResultCode.DUPLICATE_RECORD, "字典编码已存在或已由枚举定义");
+            return R.fail(ResultCode.DUPLICATE_RECORD, AdminUniqueKeyEnum.DICT_CODE.getMessage());
         }
         SysDict sysDict = sysDictConvert.toEntity(param);
-        return sysDictService.save(sysDict) ? R.ok(sysDict.getSysDictId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
+        return AdminUniqueKeyEnum.DICT_CODE.write(() -> sysDictService.save(sysDict))
+                ? R.ok(sysDict.getSysDictId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
@@ -82,7 +87,7 @@ public class SysDictFacade implements ISysDictFacade {
         SysDict sysDict = sysDictService.getOptById(param.getSysDictId())
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
         if (!Boolean.FALSE.equals(sysDict.getFixed())) {
-            return R.fail(ResultCode.RESOURCE_PROTECTED, "固定字典不能启停");
+            return R.fail(ResultCode.RESOURCE_PROTECTED, "内置字典不能启停");
         }
         return sysDictService.updateEnabledById(sysDict, param.getEnabled())
                 ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
@@ -94,7 +99,7 @@ public class SysDictFacade implements ISysDictFacade {
         SysDict sysDict = sysDictService.getOptById(sysDictId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
         if (!Boolean.FALSE.equals(sysDict.getFixed())) {
-            return R.fail(ResultCode.RESOURCE_PROTECTED, "固定字典不能删除");
+            return R.fail(ResultCode.RESOURCE_PROTECTED, "内置字典不能删除");
         }
         if (sysDictItemService.existsBySysDictId(sysDict.getSysDictId())) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先删除字典明细");
@@ -120,7 +125,7 @@ public class SysDictFacade implements ISysDictFacade {
             SysDictDefinition definition = sysDictEnumRegistry.getDefinitions().get(code);
             List<SysDictItem> items = dict == null ? List.of() : byDict.getOrDefault(dict.getSysDictId(), List.of());
             if (definition != null) {
-                // 只有当前枚举项可选。未同步的枚举项使用默认配置，手工同名项不能覆盖它们。
+                // 只有当前枚举项可选。未同步的枚举项使用默认配置，同编码的自定义字典不能覆盖这些配置。
                 items = fixedOptions(definition, dict != null && Boolean.TRUE.equals(dict.getFixed()) ? items : List.of());
             } else if (dict == null || !Boolean.FALSE.equals(dict.getFixed())) {
                 result.put(code, List.of());
@@ -149,6 +154,17 @@ public class SysDictFacade implements ISysDictFacade {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<SysDictSyncResult> doSync() {
+        try {
+            return syncDefinitions();
+        } catch (DuplicateKeyException failure) {
+            if (AdminUniqueKeyEnum.DICT_CODE.matches(failure) || AdminUniqueKeyEnum.DICT_ITEM_CODE.matches(failure)) {
+                throw new BusinessException(ResultCode.CONCURRENT_MODIFICATION, "字典数据已变化，请刷新后重新同步");
+            }
+            throw failure;
+        }
+    }
+
+    private R<SysDictSyncResult> syncDefinitions() {
         var definitions = sysDictEnumRegistry.getDefinitions();
         var conflicts = new ArrayList<>(sysDictEnumRegistry.getConflicts());
         var removed = new ArrayList<String>();
@@ -157,7 +173,7 @@ public class SysDictFacade implements ISysDictFacade {
         for (SysDict dict : stored) {
             String code = dict.getSysDictCode();
             if (!Boolean.TRUE.equals(dict.getFixed())) {
-                conflicts.add("手工字典占用固定编码：" + code);
+                conflicts.add("自定义字典占用内置字典编码：" + code);
             } else if (sysDictEnumRegistry.getConflictingCodes().contains(code)) {
                 continue;
             } else if (!definitions.containsKey(code)) {

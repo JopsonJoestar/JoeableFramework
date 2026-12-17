@@ -37,7 +37,7 @@ public abstract class CrudEntity extends BaseEntity {
     @Version
     private Long version;
 
-    @Schema(description = "逻辑删除状态，0 为有效，1 为已删除", example = "0")
+    @Schema(description = "逻辑删除状态，默认 0 为有效，NULL 为已删除", example = "0")
     @TableField(value = "deleted", fill = FieldFill.INSERT)
     @TableLogic
     private Integer deleted;

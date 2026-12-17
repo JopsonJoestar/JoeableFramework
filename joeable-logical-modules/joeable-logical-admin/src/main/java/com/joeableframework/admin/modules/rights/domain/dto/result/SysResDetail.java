@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Getter
 @Setter
 @Schema(description = "资源详情")
@@ -45,8 +47,11 @@ public class SysResDetail {
     @Schema(description = "路由展示配置", type = "object")
     private String routeMeta;
 
-    @Schema(description = "是否有未撤销的角色授权")
-    private Boolean granted;
+    @Schema(description = "创建时间")
+    private LocalDateTime createTime;
+
+    @Schema(description = "更新时间")
+    private LocalDateTime updateTime;
 
     @Schema(description = "备注")
     private String remark;

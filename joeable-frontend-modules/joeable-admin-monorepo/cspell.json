@@ -20,6 +20,7 @@
     "dotenv",
     "echart",
     "echarts",
+    "ecwms",
     "ependencies",
     "esbuild",
     "esno",
@@ -44,6 +45,7 @@
     "nolebase",
     "noopener",
     "noreferrer",
+    "noto",
     "nprogress",
     "nuxt",
     "organisation",
@@ -80,6 +82,25 @@
     "vnode",
     "vueuse",
     "yxxx"
+  ],
+  "overrides": [
+    {
+      "filename": "packages/@core/composables/src/use-simple-locale/messages.ts",
+      "words": [
+        "إرسال",
+        "إعادة",
+        "إلغاء",
+        "التأكيد",
+        "التعيين",
+        "الجانبي",
+        "الشريط",
+        "تأكيد",
+        "تبديل",
+        "تنبيه",
+        "توسيع",
+        "يرجى"
+      ]
+    }
   ],
   "ignorePaths": [
     "**/*-dist/**",

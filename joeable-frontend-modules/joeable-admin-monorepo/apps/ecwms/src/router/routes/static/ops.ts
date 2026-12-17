@@ -1,15 +1,16 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 import { $t } from '#/locales';
+import { ADMINISTRATOR_ROLE_CODE } from '#/utils/hierarchy';
 
 export default {
   name: 'SuperAdminOps',
   path: '/ops',
   redirect: '/ops/sys-res',
   meta: {
-    authority: ['ADMINISTRATOR'],
+    authority: [ADMINISTRATOR_ROLE_CODE],
     icon: 'lucide:shield-check',
-    title: $t('resource.ops'),
+    title: $t('admin.sysRes.ops'),
   },
   children: [
     {
@@ -17,10 +18,10 @@ export default {
       path: 'sys-res',
       component: () => import('#/views/rights/sys-res/index.vue'),
       meta: {
-        authority: ['ADMINISTRATOR'],
+        authority: [ADMINISTRATOR_ROLE_CODE],
         fullPathKey: false,
         icon: 'lucide:network',
-        title: $t('resource.title'),
+        title: $t('admin.sysRes.title'),
       },
     },
     {
@@ -28,10 +29,10 @@ export default {
       path: 'sys-dict',
       component: () => import('#/views/basedata/sys-dict/index.vue'),
       meta: {
-        authority: ['ADMINISTRATOR'],
+        authority: [ADMINISTRATOR_ROLE_CODE],
         fullPathKey: false,
         icon: 'lucide:book-open',
-        title: $t('dict.title'),
+        title: $t('admin.sysDict.title'),
       },
     },
   ],

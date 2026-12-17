@@ -57,7 +57,7 @@ HTTP 业务沿 `Controller → Facade → Service → Mapper` 调用。业务类
 - 字段名、方法名和参数名要表达业务含义。同一资源沿用一致的业务前缀，公开的 Java 字段、JSON 键和前端字段同名。数据对象的类和字段用 OpenAPI `@Schema(description = "...")` 说明业务含义，按契约填写 `example` 和 `defaultValue`。
 - 当前认证主体 `LoginUserDetails` 统一命名为 `loginUser`，同步用于 Mapper 参数和 XML。被管理对象按业务名命名，如 `sysUser`、`sysRights`。注入字段写明服务或转换器名称，如 `sysRoleService`、`sysRoleConvert`。
 - 取值有限、业务语义明确的类型使用枚举，优先复用已有枚举。接口与数据库按约定编码映射，禁止依赖枚举序号或在业务代码中散落编码判断。
-- 业务 DTO 按用途独立定义，禁止仅为复用字段建立新增、修改参数或查询结果的继承链。保留 `CrudEntity`、`PageQuery` 等框架要求的继承关系。
+- 业务 DTO 按用途独立定义。查询结果可按需继承 `AuditResult` 等框架公共返回基类，禁止直接继承持久化实体。禁止仅为复用业务字段建立新增、修改参数或查询结果的多层继承关系。保留 `CrudEntity`、`PageQuery` 等框架要求的继承关系。
 - Domain 只表达数据契约。单字段校验使用字段注解，禁止在 Domain 编写业务判断、跨字段校验实现或业务默认赋值。只有明确要求先规范化再校验的输入，才在绑定时使用专用转换。跨字段校验按[方法边界](tools.md#方法边界)放在入口或校验组件。
 - 必填属性由调用方显式赋值，在入参边界校验。可选属性缺省且无约定默认值时保留 `null`。`false` 和 `0` 按实际传值校验，不能当作缺省值。空字符串按字段契约处理。
 - 创建时约定的默认值优先由 Convert 提供。仅省略字段时生效的默认值，须在绑定时按契约区分缺省和显式 `null`。
@@ -98,5 +98,5 @@ HTTP 业务沿 `Controller → Facade → Service → Mapper` 调用。业务类
 
 - **参数绑定**　在 `SysUserController` 的 `/rights/sys-user` 下，`GET /page` 用 `@Valid @ModelAttribute` 绑定 `SysUserPageQuery`，`POST /delete-by-id` 用 `@RequestParam` 接收 `sysUserId`。`POST /enabled` 将 `sysUserId` 和 `enabled` 作为一个 `SysUserEnabledParam`，用 `@Valid @RequestBody` 接收。
 - **权限身份查询**　`LoginFacade` 调用 `ISysRightsService.listBySysUserId`，`SysRightsService` 通过 `getBaseMapper()` 调用 `SysRightsMapper`。以 `sys_rights` 为主表关联用户、组织、角色，返回 `SysRightsDetail`。按登录场景另建 `LoginRightsMapper` 会重复表级职责。
-- **资料编辑**　`POST /rights/sys-user/update-by-id` 进入 `doUpdateById`。Facade 读出用户，通过 `SysUserConvert` 合并表单，再[保存完整状态](database.md#示例)。用户不存在和写入未命中分别按[账号契约](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-user.md#写入规则)处理。
-- **输入差异**　[创建账号](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-user.md#账号维护)会去除账号首尾空白。[登录](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)直接校验并传递原值，`"  Account  "` 的大小写和空格均保留。
+- **资料编辑**　`POST /rights/sys-user/update-by-id` 进入 `doUpdateById`。Facade 读出用户，通过 `SysUserConvert` 合并表单，再[保存完整状态](database.md#示例)。用户不存在和写入未命中分别按[账号契约](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-user.md#写入规则)处理。
+- **输入差异**　[创建账号](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-user.md#账号维护)会去除账号首尾空白。[登录](../../../../joeable-document-modules/joeable-coding-document/src/admin/system/sys-login.md)直接校验并传递原值，`"  Account  "` 的大小写和空格均保留。

@@ -67,6 +67,10 @@ public class MybatisPlusAutoConfiguration {
             if (!binder.bind("mybatis-plus.global-config.db-config.logic-delete-field", String.class).isBound()) {
                 dbConfig.setLogicDeleteField("deleted");
             }
+            // 有效记录以 0 参与联合唯一索引，删除后允许相同业务键保留多条历史记录。
+            if (!binder.bind("mybatis-plus.global-config.db-config.logic-delete-value", String.class).isBound()) {
+                dbConfig.setLogicDeleteValue("NULL");
+            }
             if (!binder.bind("mybatis-plus.global-config.db-config.update-strategy", FieldStrategy.class).isBound()) {
                 dbConfig.setUpdateStrategy(FieldStrategy.ALWAYS);
             }

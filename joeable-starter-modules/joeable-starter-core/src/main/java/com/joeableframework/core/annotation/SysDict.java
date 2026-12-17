@@ -6,7 +6,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** 将实现 IBaseEnum 的枚举声明为固定字典。 */
+/** 将实现 IBaseEnum 的枚举声明为内置字典。 */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented

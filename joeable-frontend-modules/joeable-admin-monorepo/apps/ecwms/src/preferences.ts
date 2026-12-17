@@ -1,21 +1,24 @@
+import { joeKnightAvatar } from '@vben/icons/avatar';
+import { joeLogo, joeLogoWhite } from '@vben/icons/logo';
 import {
   appCopyrightPreferences,
   defineOverridesPreferences,
 } from '@vben/preferences';
 
-/**
- * @description 项目配置文件
- * 只需要覆盖项目中的一部分配置，不需要的配置不用覆盖，会自动使用默认配置
- * !!! 更改配置后请清空缓存，否则可能不生效
- */
+export const brandPreferences = {
+  app: { defaultAvatar: joeKnightAvatar },
+  logo: { source: joeLogo, sourceDark: joeLogoWhite },
+};
+
 export const overridesPreferences = defineOverridesPreferences({
-  // overrides
   app: {
+    ...brandPreferences.app,
     accessMode: 'mixed',
     defaultHomePath: '/dashboard/workspace',
     name: import.meta.env.VITE_APP_TITLE,
   },
   copyright: appCopyrightPreferences,
+  logo: brandPreferences.logo,
   theme: {
     mode: 'light',
     semiDarkHeader: false,

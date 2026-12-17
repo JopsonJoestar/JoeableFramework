@@ -17,7 +17,7 @@ const logoDark = computed(() => preferences.logo.sourceDark);
     :app-name="appName"
     :logo="logo"
     :logo-dark="logoDark"
-    :page-description="$t('login.description')"
-    :page-title="$t('login.product')"
+    :page-description="$t('ecwms.app.description')"
+    :page-title="$t('ecwms.app.name')"
   />
 </template>

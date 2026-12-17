@@ -88,6 +88,12 @@
               "sysResType": "BUTTON",
               "permission": "Admin:Rights:SysRights:DeleteById",
               "sortNo": 110
+            },
+            {
+              "sysResName": "账号管理",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Rights:SysUser:ManageAll",
+              "sortNo": 120
             }
           ]
         },

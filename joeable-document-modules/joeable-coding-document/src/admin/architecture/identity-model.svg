@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 382" role="img" aria-labelledby="title description">
+  <title id="title">账号、身份和角色授权</title>
+  <desc id="description">一个账号可关联多个身份，每个身份选择一个组织和一个角色，可指定额外组织。角色通过授权关联多项资源。</desc>
+  <style>
+    svg { --bg: #f6f7f9; --line: #cbd5db; --ink: #202e37; --muted: #495965; --brand: #006654; --wash: #e5f6f1; --edge: #60817f }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #24282e; --line: #48515c; --ink: #f0f2f4; --muted: #c0c9d5; --brand: #67dcc3; --wash: #133c38; --edge: #78b6ab }
+    }
+    text { font: 600 16px system-ui, 'Microsoft YaHei', sans-serif; text-anchor: middle; fill: var(--ink) }
+    .note { font-size: 13px; font-weight: 450; fill: var(--muted) }
+    rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.2 }
+    .accent rect { fill: var(--wash); stroke: var(--brand) }
+    .accent text { fill: var(--brand) }
+    path { stroke: var(--edge); stroke-width: 1.6; fill: none; stroke-linejoin: round }
+  </style>
+  <g transform="translate(4, 12)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">用户账号</text>
+    <text x="70" y="44" class="note">sys_user</text>
+  </g>
+  <g transform="translate(180, 12)" class="accent">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">权限身份</text>
+    <text x="70" y="44" class="note">sys_rights</text>
+  </g>
+  <g transform="translate(356, 12)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">所属组织</text>
+    <text x="70" y="44" class="note">sys_org</text>
+  </g>
+  <g transform="translate(180, 126)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">额外组织授权</text>
+    <text x="70" y="44" class="note">sys_rights_extra</text>
+  </g>
+  <g transform="translate(356, 126)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">额外组织</text>
+    <text x="70" y="44" class="note">sys_org</text>
+  </g>
+  <g transform="translate(4, 230)" class="accent">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">角色</text>
+    <text x="70" y="44" class="note">sys_role</text>
+  </g>
+  <g transform="translate(180, 230)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">角色授权</text>
+    <text x="70" y="44" class="note">sys_role_auth</text>
+  </g>
+  <g transform="translate(356, 230)">
+    <rect width="140" height="58" rx="9"/>
+    <text x="70" y="24">资源</text>
+    <text x="70" y="44" class="note">sys_res</text>
+  </g>
+  <path d="M144 41H180"/>
+  <path d="M320 41H356"/>
+  <path d="M250 70V126"/>
+  <path d="M320 155H356"/>
+  <path d="M198 70V96H74V230"/>
+  <path d="M144 259H180"/>
+  <path d="M320 259H356"/>
+  <text x="162" y="34" class="note">1:N</text>
+  <text x="338" y="34" class="note">N:1</text>
+  <text x="269" y="102" class="note">1:N</text>
+  <text x="338" y="148" class="note">N:1</text>
+  <text x="123" y="89" class="note">N:1</text>
+  <text x="162" y="252" class="note">1:N</text>
+  <text x="338" y="252" class="note">N:1</text>
+  <text x="250" y="328" class="note">1:N  一对多      /      N:1  多对一</text>
+  <text x="250" y="354" class="note">所属组织与额外组织共用组织表</text>
+</svg>

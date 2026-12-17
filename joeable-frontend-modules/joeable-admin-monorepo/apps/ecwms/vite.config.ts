@@ -1,4 +1,5 @@
 import { cwd } from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from '@vben/vite-config';
 
@@ -16,6 +17,17 @@ export default defineConfig(async ({ mode }) => {
             entryFileNames: 'assets/js/entry-[name]-[hash].js',
           },
         },
+      },
+      resolve: {
+        alias: [
+          {
+            // 只替换动态入口，离线实现继续从 @iconify/vue/offline 加载。
+            find: /^@iconify\/vue$/,
+            replacement: fileURLToPath(
+              new URL('src/adapter/icons.ts', import.meta.url),
+            ),
+          },
+        ],
       },
       server: {
         proxy: {

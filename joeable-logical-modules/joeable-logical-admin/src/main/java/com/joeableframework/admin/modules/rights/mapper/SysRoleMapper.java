@@ -4,9 +4,10 @@ import com.joeableframework.admin.modules.rights.domain.entity.SysRole;
 import com.joeableframework.mybatisplus.mapper.CrudMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.jspecify.annotations.Nullable;
 
 @Mapper
 public interface SysRoleMapper extends CrudMapper<SysRole> {
 
-    boolean existsBySysRoleCode(@Param("sysRoleCode") String sysRoleCode);
+    @Nullable String getMaxSysRoleCodeByParentId(@Param("parentId") String parentId);
 }

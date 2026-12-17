@@ -15,9 +15,9 @@ import lombok.RequiredArgsConstructor;
 @SysDict(code = "SYS_RES_TYPE", label = "资源类型")
 public enum SysResTypeEnum implements IBaseEnum {
 
-    FOLDER("FOLDER", "目录", "blue"),
-    MENU("MENU", "菜单", "cyan"),
-    BUTTON("BUTTON", "按钮", "purple");
+    FOLDER("FOLDER", "目录", SysDictColorEnum.BLUE.getCode()),
+    MENU("MENU", "菜单", SysDictColorEnum.CYAN.getCode()),
+    BUTTON("BUTTON", "按钮", SysDictColorEnum.PURPLE.getCode());
 
     @EnumValue
     @JsonValue

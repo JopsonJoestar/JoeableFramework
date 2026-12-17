@@ -6,7 +6,7 @@ import lombok.Value;
 import java.util.List;
 
 @Value
-@Schema(description = "资源管理树")
+@Schema(description = "角色授权资源树")
 public class SysResTree {
 
     @Schema(description = "首层资源使用的父级标识")

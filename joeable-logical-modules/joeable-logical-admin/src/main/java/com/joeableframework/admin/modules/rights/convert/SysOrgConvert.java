@@ -14,7 +14,6 @@ import org.mapstruct.NullValuePropertyMappingStrategy;
 public interface SysOrgConvert {
 
     @BeanMapping(ignoreByDefault = true)
-    @Mapping(target = "parentId", source = "parentId")
     @Mapping(target = "sysOrgType", source = "sysOrgType")
     @Mapping(target = "sysOrgName", source = "sysOrgName")
     @Mapping(target = "sortNo", source = "sortNo", defaultValue = "0")

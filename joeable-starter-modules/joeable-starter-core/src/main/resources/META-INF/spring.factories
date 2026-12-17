@@ -1,4 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 com.joeableframework.core.processor.LoggingEnvPostProcessor,\
-com.joeableframework.core.processor.ArthasEnvPostProcessor,\
-com.joeableframework.core.processor.XFileStorageEnvPostProcessor
+com.joeableframework.core.processor.ArthasEnvPostProcessor

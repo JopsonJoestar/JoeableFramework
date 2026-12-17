@@ -3,10 +3,10 @@ package com.joeableframework.admin.modules.rights.domain.dto.param;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import com.joeableframework.admin.common.enums.SysOrgTypeEnum;
+import com.joeableframework.admin.common.validation.RequiredId;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,8 +16,7 @@ import lombok.Setter;
 @Schema(description = "新增组织")
 public class SysOrgCreateParam {
 
-    @Size(max = 32)
-    @Pattern(regexp = "(?s).*\\S.*")
+    @RequiredId
     @Schema(description = "上级 ID")
     private String parentId;
 

@@ -1,7 +1,8 @@
 <script setup lang="ts" generic="T, K extends number | string">
 import { computed } from 'vue';
 
-import { Card, ScrollArea, VbenSpinner } from '@vben-core/shadcn-ui';
+import Card from 'antdv-next/dist/card/index';
+import Spin from 'antdv-next/dist/spin/index';
 
 const props = defineProps<{
   items: readonly T[];
@@ -35,7 +36,9 @@ const cards = computed(() =>
 
 <template>
   <Card
-    class="min-h-0 min-w-0 gap-0 overflow-hidden rounded-lg py-0 shadow-none"
+    class="flex min-h-0 min-w-0 flex-col overflow-hidden"
+    :classes="{ body: 'flex min-h-0 flex-1 flex-col' }"
+    :styles="{ body: { padding: 0 } }"
     :aria-busy="loading"
   >
     <div v-if="$slots.header" class="shrink-0 px-4 py-3">
@@ -48,28 +51,26 @@ const cards = computed(() =>
       <slot name="filters"></slot>
     </div>
     <div class="relative min-h-0 flex-1">
-      <ScrollArea :key="cards[0]?.key" class="h-full">
+      <div :key="cards[0]?.key" class="h-full overflow-y-auto">
         <div class="flex min-w-0 flex-col gap-2 p-3">
-          <div
+          <Card
             v-for="{ item, key, selected } in cards"
             :key="key"
-            class="min-w-0 rounded-lg border transition-colors"
-            :class="[
-              selected
-                ? 'border-primary bg-primary/7 dark:bg-primary/15'
-                : 'border-border bg-card',
-              {
-                'hover:border-primary/40 hover:bg-accent/60':
-                  !selected && !blocked,
-                'opacity-60': disabled,
-              },
-            ]"
+            size="small"
+            :styles="{ body: { padding: 0 } }"
+            class="min-w-0 transition-colors"
+            :class="{
+              'border-primary! bg-primary/7! dark:bg-primary/15!': selected,
+              'hover:border-primary/50! hover:bg-primary/4!':
+                !selected && !blocked,
+              'opacity-60': disabled,
+            }"
           >
             <button
               type="button"
               :aria-pressed="selected"
               :disabled="blocked"
-              class="focus-visible:ring-ring block w-full min-w-0 rounded-lg px-3 pt-3 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed"
+              class="focus-visible:ring-primary block w-full min-w-0 rounded-[inherit] px-3 pt-3 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset disabled:cursor-not-allowed"
               :class="$slots['item-actions'] ? 'pb-2' : 'pb-3'"
               @click="!selected && emit('update:modelValue', key)"
             >
@@ -87,11 +88,16 @@ const cards = computed(() =>
                 :selected="selected"
               ></slot>
             </fieldset>
-          </div>
+          </Card>
           <slot v-if="!loading && cards.length === 0" name="empty"></slot>
         </div>
-      </ScrollArea>
-      <VbenSpinner :spinning="loading" />
+      </div>
+      <div
+        v-if="loading"
+        class="absolute inset-0 flex items-center justify-center bg-background/50"
+      >
+        <Spin />
+      </div>
     </div>
     <div v-if="$slots.footer" class="shrink-0 border-t px-3 py-2.5">
       <slot name="footer"></slot>

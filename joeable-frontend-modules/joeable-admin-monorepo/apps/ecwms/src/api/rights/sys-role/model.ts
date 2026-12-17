@@ -11,9 +11,8 @@ export interface SysRoleRow {
 export type SysRoleSave = Pick<
   SysRoleRow,
   'remark' | 'sortNo' | 'sysRoleName'
-> & {
-  sysRoleId?: string;
-  parentId?: null | string;
-  enabled?: boolean;
-  sysRoleCode?: string;
-};
+> &
+  (
+    | { sysRoleId: string }
+    | { sysRoleId?: never; parentId: string; enabled: boolean }
+  );

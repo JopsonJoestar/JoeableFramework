@@ -12,6 +12,10 @@ import lombok.Setter;
 public class SysDictPageQuery extends PageQuery {
 
     @Size(max = 100)
+    @Schema(description = "字典编码或名称")
+    private String keyword;
+
+    @Size(max = 100)
     @Schema(description = "字典编码")
     private String sysDictCode;
 
@@ -19,7 +23,7 @@ public class SysDictPageQuery extends PageQuery {
     @Schema(description = "字典名称")
     private String sysDictName;
 
-    @Schema(description = "是否固定")
+    @Schema(description = "是否内置")
     private Boolean fixed;
 
     @Schema(description = "是否启用")

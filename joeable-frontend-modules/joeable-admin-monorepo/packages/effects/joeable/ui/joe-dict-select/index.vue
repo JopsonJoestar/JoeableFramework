@@ -1,93 +1,53 @@
 <script setup lang="ts">
 import type { JoeDictSelectProps } from '../../dict/types';
 
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@vben-core/shadcn-ui';
+import Select from 'antdv-next/dist/select/index';
 
 import { useJoeDict } from '../../hooks/use-joe-dict';
 
-defineOptions({ inheritAttrs: false });
 const props = defineProps<JoeDictSelectProps>();
-const emit = defineEmits<{ blur: [event: FocusEvent] }>();
 const model = defineModel<string | string[]>();
-const open = ref(false);
-const dict = useJoeDict(() => props.dictCode);
-const { loading } = dict;
-const selected = computed(() => {
-  if (Array.isArray(model.value)) return model.value;
-  return model.value ? [model.value] : [];
+const { items, loading } = useJoeDict(() => props.dictCode);
+
+const options = computed(() => {
+  const selected = Array.isArray(model.value) ? model.value : [model.value];
+  return items.value.flatMap(({ code, enabled, label }) => {
+    const available =
+      enabled && (!props.allowedCodes || props.allowedCodes.includes(code));
+    // 停用或超出当前范围的旧值仅供回显。
+    if (!available && !selected.includes(code)) return [];
+    return [
+      {
+        value: code,
+        label,
+        disabled: !available || props.disabledCodes?.includes(code),
+      },
+    ];
+  });
 });
-const display = computed(() => selected.value.map(dict.getLabel).join(', '));
-const choices = computed(() =>
-  dict.items.value.filter(
-    ({ code, enabled }) =>
-      (enabled && (!props.allowedCodes || props.allowedCodes.includes(code))) ||
-      selected.value.includes(code),
-  ),
-);
 
 function update(value: unknown) {
-  if (typeof value === 'string' || Array.isArray(value)) model.value = value;
-}
-
-function onBlur(event: FocusEvent) {
-  if (!open.value) emit('blur', event);
+  if (props.multiple) {
+    model.value = Array.isArray(value) ? value : [];
+  } else {
+    model.value = typeof value === 'string' ? value : undefined;
+  }
 }
 </script>
 
 <template>
-  <div class="relative flex min-w-0 items-center" :class="$attrs.class">
-    <Select
-      v-model:open="open"
-      :model-value="model"
-      :multiple="multiple"
-      :disabled="disabled || loading"
-      @update:model-value="update"
-    >
-      <SelectTrigger
-        v-bind="{ ...$attrs, class: undefined }"
-        :aria-busy="loading"
-        class="data-[size=default]:h-8 w-full min-w-0 rounded-md"
-        :class="{ 'pe-12': allowClear && display }"
-        @blur="onBlur"
-      >
-        <SelectValue
-          :placeholder="placeholder"
-          class="min-w-0 flex-1 truncate text-start"
-        >
-          <span class="truncate">{{ display || placeholder }}</span>
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem
-          v-for="item in choices"
-          :key="item.code"
-          :value="item.code"
-          :disabled="
-            !item.enabled ||
-            disabledCodes?.includes(item.code) ||
-            (!!allowedCodes && !allowedCodes.includes(item.code))
-          "
-        >
-          {{ item.label }}
-        </SelectItem>
-      </SelectContent>
-    </Select>
-    <button
-      v-if="allowClear && display && !disabled && !loading"
-      class="text-muted-foreground hover:text-foreground absolute end-7 size-6 rounded-sm text-base"
-      type="button"
-      aria-label="Clear"
-      @click.stop="model = multiple ? [] : undefined"
-    >
-      ×
-    </button>
-  </div>
+  <Select
+    class="w-full"
+    :value="model"
+    :mode="multiple ? 'multiple' : undefined"
+    :options="options"
+    :allow-clear="allowClear"
+    :disabled="disabled || loading"
+    :loading="loading"
+    :aria-busy="loading"
+    :placeholder="placeholder"
+    @update:value="update"
+  />
 </template>

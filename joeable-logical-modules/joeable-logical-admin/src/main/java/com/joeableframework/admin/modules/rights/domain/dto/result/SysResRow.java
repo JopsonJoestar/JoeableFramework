@@ -7,11 +7,14 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@Schema(description = "资源管理列表字段")
+@Schema(description = "资源及父级链节点")
 public class SysResRow {
 
     @Schema(description = "资源 ID")
     private String sysResId;
+
+    @Schema(description = "所属应用主键")
+    private String sysAppId;
 
     @Schema(description = "上级资源 ID 或根标识")
     private String parentId;

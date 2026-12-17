@@ -7,9 +7,9 @@ vi.mock('#/api/rights/sys-role-auth', () => ({
   getSysResTreeOptions: vi.fn(),
 }));
 vi.mock('@vben/locales', () => ({
-  $te: (key: string) => key === 'resource.SYS_RES_WEB_TREE',
+  $te: (key: string) => key === 'admin.sysRes.tree.SYS_RES_WEB_TREE',
   $t: (key: string) =>
-    key === 'resource.SYS_RES_WEB_TREE' ? 'Web console' : key,
+    key === 'admin.sysRes.tree.SYS_RES_WEB_TREE' ? 'Web console' : key,
 }));
 
 describe('资源树选项', () => {

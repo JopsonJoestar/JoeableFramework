@@ -9,7 +9,7 @@ import java.util.List;
 
 @Getter
 @Setter
-@Schema(description = "资源管理树节点")
+@Schema(description = "角色授权资源树节点")
 public class SysResNode {
 
     @Schema(description = "资源 ID")

@@ -46,6 +46,8 @@ export interface ApiRequestConfig extends ValidationRequestConfig {
   /** 仅在当前页面已展示导入校验明细时返回 true，请求仍然失败。 */
   onImportValidationError?: (data: unknown) => boolean;
   onDictSyncConflict?: (data: unknown) => boolean;
+  /** 调用方提供失败回退时关闭提示，仍保留统一会话处理。 */
+  silent?: boolean;
 }
 
 const { apiURL } = useAppConfig(import.meta.env, import.meta.env.PROD);
@@ -67,7 +69,16 @@ requestClient.addRequestInterceptor({
 });
 
 requestClient.addResponseInterceptor({
-  fulfilled(response) {
+  async fulfilled(response) {
+    // 文件流请求的业务失败仍是 HTTP 200 JSON，交给统一错误和会话处理。
+    if (
+      response.config.responseType === 'blob' &&
+      response.data instanceof Blob &&
+      response.data.type.startsWith('application/json')
+    ) {
+      response.data = JSON.parse(await response.data.text());
+      response.config.responseReturn = 'data';
+    }
     const authorization = response.config.headers?.Authorization;
     if (
       authorization &&
@@ -100,6 +111,7 @@ requestClient.addResponseInterceptor(
       return;
     }
     const options: ApiRequestConfig | undefined = config;
+    if (options?.silent) return;
     const body: HttpResponse<ValidationResult> | undefined =
       response?.status === 200 ? response.data : undefined;
     if (
@@ -144,7 +156,7 @@ requestClient.addResponseInterceptor(
       content:
         body?.code === ResultCode.SERVICE_UNAVAILABLE ||
         response?.status === 503
-          ? $t('login.unavailable')
+          ? $t('admin.login.unavailable')
           : detail || fallback,
       key: body?.code === ResultCode.FORBIDDEN ? 'access-denied' : undefined,
     });

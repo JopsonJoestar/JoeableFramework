@@ -12,7 +12,7 @@ import lombok.Setter;
 public class LoginParam {
 
     @Size(max = 50)
-    @Schema(description = "登录账号")
+    @Schema(description = "用户代码")
     private String sysUserCode;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

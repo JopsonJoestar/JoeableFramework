@@ -19,6 +19,8 @@ import { getSysDictOptions } from './api/basedata/sys-dict';
 import App from './app.vue';
 import { router } from './router';
 
+import './adapter/icons';
+
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
   await initComponentAdapter();

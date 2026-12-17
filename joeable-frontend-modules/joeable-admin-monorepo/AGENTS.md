@@ -1,6 +1,6 @@
 # ECWMS 前端工作区
 
-以下路径相对于本目录。先按使用范围选择目录，再按[前端编码规范](../../.agents/skills/joeable-coding-guide/references/frontend.md)实现。环境和命令见[工作区 README](README.md)。
+以下路径相对于本目录。先按使用范围选择目录，再按[前端编码规范](../../.agents/skills/joeable-coding-guide/references/frontend.md)实现。环境和命令见[前端工程](../../joeable-document-modules/joeable-coding-document/src/framework/frontend/architecture/index.md)，业务操作见[业务文档](../../joeable-document-modules/joeable-business-document/src/index.md)。
 
 ## ECWMS 专用功能
 

@@ -1,9 +1,11 @@
 import type {
   ResourceTypeCode,
+  SysResManageNode,
   SysResNode,
   SysResTree,
 } from '#/api/rights/sys-res/model';
 
+import { resolveAppIcon } from '#/adapter/icons';
 import { ResourceType } from '#/api/rights/sys-res/model';
 
 export interface SysResTreeFilter {
@@ -12,17 +14,19 @@ export interface SysResTreeFilter {
   type?: ResourceTypeCode;
 }
 
-export interface SysResTreeRow extends SysResNode {
+export interface SysResTreeRow extends SysResManageNode {
+  icon?: string;
+  hasChildren: boolean;
   blocked: boolean;
   children: SysResTreeRow[];
 }
 
 export function filterSysResTree(
-  nodes: SysResNode[],
+  nodes: SysResManageNode[],
   filter: SysResTreeFilter,
 ) {
   const keyword = filter.keyword.toLowerCase();
-  function visit(items: SysResNode[], blocked: boolean): SysResTreeRow[] {
+  function visit(items: SysResManageNode[], blocked: boolean): SysResTreeRow[] {
     const result: SysResTreeRow[] = [];
     for (const item of items) {
       const children = visit(item.children, blocked || !item.enabled);
@@ -30,16 +34,59 @@ export function filterSysResTree(
         (filter.enabled === undefined || item.enabled === filter.enabled) &&
         (!filter.type || item.sysResType === filter.type) &&
         (!keyword ||
-          [item.sysResName, item.routeName, item.permission].some((text) =>
-            text?.toLowerCase().includes(keyword),
-          ));
+          [
+            item.sysResName,
+            item.routeName,
+            item.routePath,
+            item.component,
+            item.permission,
+          ].some((text) => text?.toLowerCase().includes(keyword)));
       if (matches || children.length > 0) {
-        result.push({ ...item, blocked, children });
+        result.push({
+          ...item,
+          icon: resolveAppIcon(item.routeMeta?.icon),
+          blocked,
+          hasChildren: item.children.length > 0,
+          children,
+        });
       }
     }
     return result;
   }
   return visit(nodes, false);
+}
+
+// 仅处理本次提交的 JSON，其他资源字段和业务冲突仍由服务端校验。
+export function prepareSysResIcons(
+  nodes: unknown[],
+  parent = '',
+): string | undefined {
+  for (const item of nodes) {
+    if (!item || typeof item !== 'object') continue;
+    const name =
+      'sysResName' in item && typeof item.sysResName === 'string'
+        ? item.sysResName
+        : '';
+    const path = parent ? `${parent} / ${name}` : name;
+    const meta = 'routeMeta' in item && item.routeMeta;
+    if (
+      meta &&
+      typeof meta === 'object' &&
+      'icon' in meta &&
+      meta.icon !== null &&
+      meta.icon !== undefined &&
+      meta.icon !== ''
+    ) {
+      const icon = resolveAppIcon(meta.icon);
+      if (!icon) return path;
+      meta.icon = icon;
+    }
+    if ('children' in item && Array.isArray(item.children)) {
+      const invalid = prepareSysResIcons(item.children, path);
+      if (invalid !== undefined) return invalid;
+    }
+  }
+  return undefined;
 }
 
 interface SysResParentOption {

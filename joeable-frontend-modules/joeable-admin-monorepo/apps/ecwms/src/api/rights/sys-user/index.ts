@@ -1,13 +1,21 @@
 import type { PageResult } from '@vben/types';
 
-import type { ValidationRequestConfig } from '#/api/request';
+import type {
+  SysUserDetail,
+  SysUserQuery,
+  SysUserRow,
+  SysUserSave,
+} from './model';
 
-import type { SysUserQuery, SysUserRow, SysUserSave } from './model';
+import type { ApiRequestConfig, ValidationRequestConfig } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 const base = '/rights/sys-user';
-export function getSysUserPage(params: SysUserQuery) {
-  return requestClient.get<PageResult<SysUserRow>>(`${base}/page`, { params });
+export function getSysUserPage(params: SysUserQuery, signal?: AbortSignal) {
+  return requestClient.get<PageResult<SysUserRow>>(`${base}/page`, {
+    params,
+    signal,
+  });
 }
 export function resetSysUserPassword(
   sysUserId: string,
@@ -24,8 +32,17 @@ export function resetSysUserPassword(
   );
 }
 
+export function getSysUserAvatar(sysUserId: string, signal: AbortSignal) {
+  const config = {
+    params: { sysUserId, thumbnail: true },
+    signal,
+    silent: true,
+  } satisfies ApiRequestConfig;
+  return requestClient.download(`${base}/avatar`, config);
+}
+
 export function getSysUserById(sysUserId: string) {
-  return requestClient.get<SysUserRow>(`${base}/get-by-id`, {
+  return requestClient.get<SysUserDetail>(`${base}/get-by-id`, {
     params: { sysUserId },
   });
 }

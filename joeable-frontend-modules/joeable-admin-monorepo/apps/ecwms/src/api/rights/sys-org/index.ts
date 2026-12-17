@@ -1,14 +1,11 @@
-import type { ValidationRequestConfig } from '#/api/request';
-
 import type { SysOrgRow, SysOrgSave } from './model';
+
+import type { ValidationRequestConfig } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 const base = '/rights/sys-org';
 export function getSysOrgTree() {
   return requestClient.get<SysOrgRow[]>(`${base}/tree`);
-}
-export function getSysOrgOptions() {
-  return requestClient.get<SysOrgRow[]>(`${base}/options`);
 }
 export function getSysOrgById(sysOrgId: string) {
   return requestClient.get<SysOrgRow>(`${base}/get-by-id`, {

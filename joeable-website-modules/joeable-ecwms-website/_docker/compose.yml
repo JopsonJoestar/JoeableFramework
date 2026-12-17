@@ -1,33 +1,35 @@
-name: joeable-admin-local
-
-x-mysql: &mysql
-  image: mysql:8.4.9
-  environment:
-    MYSQL_DATABASE: joeable_admin
-    MYSQL_USER: joeable
-    MYSQL_PASSWORD: 'joeable@123'
-    MYSQL_ROOT_PASSWORD: joeable-local-root
-  healthcheck:
-    test:
-      - CMD-SHELL
-      - >-
-        MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE"
-        -e 'SELECT 1 FROM sys_dict_item LIMIT 0'
-    start_period: 10s
-    interval: 2s
-    timeout: 3s
-    retries: 25
+name: joeable-ecwms-local
 
 services:
   mysql:
-    <<: *mysql
+    image: mysql:8.4.9
+    environment:
+      MYSQL_DATABASE: joeable_admin
+      MYSQL_USER: joeable
+      MYSQL_PASSWORD: 'joeable@123'
+      MYSQL_ROOT_PASSWORD: joeable-local-root
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE"
+          -e 'SELECT 1 FROM sys_dict_item LIMIT 0'
+      start_period: 10s
+      interval: 2s
+      timeout: 3s
+      retries: 25
     restart: unless-stopped
     volumes:
       - mysql-data:/var/lib/mysql
-      - &admin-schema
-        type: bind
+      - type: bind
         source: ../../../joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql
         target: /docker-entrypoint-initdb.d/01-admin-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../../joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-init-data.sql
+        target: /docker-entrypoint-initdb.d/02-admin-init-data.sql
         read_only: true
         bind:
           create_host_path: false
@@ -73,16 +75,6 @@ services:
     volumes:
       - website-logs:/app/logs
       - website-uploads:/app/uploads
-
-  mysql-it:
-    <<: *mysql
-    profiles: [it]
-    ports:
-      - "127.0.0.1:13306:3306"
-    tmpfs:
-      - /var/lib/mysql
-    volumes:
-      - *admin-schema
 
 volumes:
   mysql-data:

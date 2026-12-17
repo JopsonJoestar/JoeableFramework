@@ -39,20 +39,20 @@ export const queryFormOptions = {
   showCollapseButton: false,
   actionButtonsReverse: true,
   scrollToFirstError: false,
-  submitButtonOptions: { content: computed(() => $t('resource.search')) },
+  submitButtonOptions: { content: computed(() => $t('common.action.search')) },
 } satisfies VbenFormProps;
 
 export function getEnabledFilterSchema(): VbenFormSchema {
   return {
     component: 'Select',
     fieldName: 'enabled',
-    label: $t('resource.status'),
+    label: $t('common.field.status'),
     componentProps: {
       allowClear: true,
-      placeholder: $t('resource.allStatus'),
+      placeholder: $t('common.field.allStatus'),
       options: [
-        { label: $t('resource.enabled'), value: 1 },
-        { label: $t('resource.disabled'), value: 0 },
+        { label: $t('common.status.enabled'), value: 1 },
+        { label: $t('common.status.disabled'), value: 0 },
       ],
     },
   };
@@ -67,9 +67,8 @@ async function initSetupVbenForm() {
       // 一些组件是 v-model:checked 或者 v-model:fileList
       modelPropNameMap: {
         Checkbox: 'checked',
-        // IconPicker uses Vue's standard modelValue/update:modelValue pair.
-        IconPicker: 'modelValue',
         JoeDictSelect: 'modelValue',
+        JoeIconSelect: 'modelValue',
         Radio: 'checked',
         // VbenTiptap uses Vue's standard modelValue/update:modelValue pair.
         RichEditor: 'modelValue',
@@ -153,7 +152,7 @@ export function formValidation(
         const control = api.getFieldComponentRef<
           ComponentPublicInstance<{ disabled?: boolean }> | HTMLElement
         >(name);
-        // Select、IconPicker 等复合控件可能以 Vue 片段渲染，$el 是占位节点。
+        // Select、JoeIconSelect 等复合控件可能以 Vue 片段渲染，$el 是占位节点。
         const root: Node | undefined =
           control instanceof HTMLElement ? control : control?.$el;
         const element =

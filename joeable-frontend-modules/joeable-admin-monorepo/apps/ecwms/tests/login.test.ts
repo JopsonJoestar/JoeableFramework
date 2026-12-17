@@ -40,7 +40,7 @@ vi.mock('@vben/preferences', () => ({
     app: {
       watermark: false,
       accessMode: 'mixed',
-      defaultAvatar: '',
+      defaultAvatar: '/default-avatar.png',
       defaultHomePath: '/dashboard/workspace',
     },
   },
@@ -93,12 +93,13 @@ const page: SysResMenu = {
 };
 
 const context: LoginContextResult = {
+  avatarFileId: null,
   currentRights: {
     sysOrgCode: 'SZ',
     sysOrgId: '1',
     sysOrgName: '深圳仓库',
     sysRightsId: 'r',
-    sysRoleCode: 'STAFF',
+    sysRoleCode: '001001',
     sysRoleId: '2',
     sysRoleName: '仓管员',
     sysUserCode: 'tester',
@@ -131,9 +132,12 @@ describe('登录与路由', () => {
     await router.replace('/auth/login');
   });
 
-  it('业务页面选择保留权限管理入口，排除内部组件和超管页面', () => {
+  it('业务页面选择包含权限、文件和日志入口，排除内部组件和超管页面', () => {
     expect(businessViews).toEqual(
       expect.arrayContaining([
+        '/basedata/sys-file/index',
+        '/logging/sys-log/index',
+        '/logging/sys-login-log/index',
         '/rights/sys-org/index',
         '/rights/sys-role/index',
         '/rights/sys-user/index',
@@ -148,6 +152,223 @@ describe('登录与路由', () => {
           path.startsWith('/basedata/sys-dict/'),
       ),
     ).toBe(false);
+  });
+
+  it('个人中心对普通身份开放，头像只带登录头读取，刷新复用并在退出时释放', async () => {
+    const auth = useAuthStore();
+    const access = useAccessStore();
+    const users = useUserStore();
+    access.setAccessToken('mine');
+    const avatars: string[] = [];
+    const decode = vi.spyOn(Image.prototype, 'decode').mockResolvedValue();
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:avatar');
+    const revoke = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {});
+    try {
+      requestClient.instance.defaults.adapter = async (config) => {
+        const avatar = config.url === '/system/profile/avatar';
+        if (avatar) avatars.push(String(config.headers.Authorization));
+        return {
+          config,
+          data: avatar
+            ? new Blob(['png'], { type: 'image/png' })
+            : { code: 0, data: { ...context, avatarFileId: 'file-id' } },
+          headers: {},
+          status: 200,
+          statusText: 'OK',
+        };
+      };
+      expect(await auth.initialize()).toBe(true);
+      expect(router.resolve('/system/profile').name).toBe('Profile');
+      expect(router.resolve('/system/profile').meta.hideInMenu).toBe(true);
+      await vi.waitFor(() =>
+        expect(users.userInfo?.avatar).toBe('blob:avatar'),
+      );
+      await auth.initialize();
+      expect(avatars).toEqual(['Bearer mine']);
+      auth.updateProfile('新名称', 'file-id');
+      expect(users.userInfo).toMatchObject({
+        realName: '新名称',
+        sysUserName: '新名称',
+        roles: ['001001'],
+      });
+      expect(create).toHaveBeenCalledTimes(1);
+      await auth.expire();
+      expect(revoke).toHaveBeenCalledWith('blob:avatar');
+      expect(auth.avatarFileId).toBeNull();
+    } finally {
+      decode.mockRestore();
+      create.mockRestore();
+      revoke.mockRestore();
+    }
+  });
+
+  it('删除历史文件不影响当前头像，删除正在使用的文件立即恢复默认头像', async () => {
+    const auth = useAuthStore();
+    const users = useUserStore();
+    useAccessStore().setAccessToken('mine');
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data:
+        config.url === '/system/profile/avatar'
+          ? new Blob(['image'], { type: 'image/png' })
+          : { code: 0, data: { ...context, avatarFileId: 'active' } },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+    const decode = vi
+      .spyOn(HTMLImageElement.prototype, 'decode')
+      .mockResolvedValue();
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValue('blob:current');
+    const revoke = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockImplementation(() => {});
+    try {
+      await auth.initialize();
+      await vi.waitFor(() =>
+        expect(users.userInfo?.avatar).toBe('blob:current'),
+      );
+      auth.onAvatarFileDeleted('history');
+      expect(users.userInfo?.avatar).toBe('blob:current');
+      auth.onAvatarFileDeleted('active');
+      expect(auth.avatarFileId).toBeNull();
+      expect(users.userInfo?.avatar).toBe('/default-avatar.png');
+      expect(revoke).toHaveBeenCalledWith('blob:current');
+    } finally {
+      decode.mockRestore();
+      create.mockRestore();
+      revoke.mockRestore();
+    }
+  });
+
+  it('头像解码失败保留默认图，重试期间恢复默认也不能回填旧图', async () => {
+    const auth = useAuthStore();
+    const users = useUserStore();
+    useAccessStore().setAccessToken('mine');
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data: { code: 0, data: context },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+    await auth.initialize();
+    const pending = Promise.withResolvers<undefined>();
+    const download = vi
+      .spyOn(requestClient, 'download')
+      .mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+    const decode = vi
+      .spyOn(Image.prototype, 'decode')
+      .mockRejectedValueOnce(new Error('invalid image'))
+      .mockReturnValueOnce(pending.promise);
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    try {
+      await auth.loadAvatar('file-id');
+      expect(users.userInfo?.avatar).toBe('/default-avatar.png');
+      expect(auth.avatarFailed).toBe(true);
+      expect(revoke).toHaveBeenCalledTimes(1);
+      const retry = auth.loadAvatar('file-id');
+      await vi.waitFor(() => expect(decode).toHaveBeenCalledTimes(2));
+      await auth.loadAvatar(null);
+      pending.resolve(undefined);
+      await retry;
+      expect(users.userInfo?.avatar).toBe('/default-avatar.png');
+      expect(auth.avatarFailed).toBe(false);
+      expect(revoke).toHaveBeenCalledTimes(2);
+    } finally {
+      download.mockRestore();
+      decode.mockRestore();
+      revoke.mockRestore();
+    }
+  });
+
+  it('恢复默认头像后忽略旧的图片请求，切换账号后不回填旧头像', async () => {
+    const auth = useAuthStore();
+    const access = useAccessStore();
+    access.setAccessToken('first');
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data: { code: 0, data: context },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+    await auth.initialize();
+    const pending = Promise.withResolvers<Blob>();
+    const download = vi
+      .spyOn(requestClient, 'download')
+      .mockReturnValue(pending.promise);
+    try {
+      const stale = auth.loadAvatar('old');
+      await auth.loadAvatar(null);
+      access.setAccessToken('second');
+      pending.resolve(new Blob(['old'], { type: 'image/png' }));
+      await stale;
+      expect(useUserStore().userInfo?.avatar).toBe('/default-avatar.png');
+      expect(auth.avatarFailed).toBe(false);
+    } finally {
+      download.mockRestore();
+    }
+  });
+
+  it('静态入口不被同名目录、相对路径或大小写不同的菜单覆盖', async () => {
+    const auth = useAuthStore();
+    useAccessStore().setAccessToken('current');
+    const folder: SysResMenu = {
+      ...page,
+      component: null,
+      routeName: 'Profile',
+      routePath: '/other',
+      sysResType: 'FOLDER',
+      children: [{ ...page, routeName: 'HiddenChild' }],
+    };
+    const menus: SysResMenu[] = [
+      folder,
+      {
+        ...folder,
+        routeName: 'BusinessSystem',
+        routePath: 'system',
+        children: [
+          { ...page, routeName: 'ProfileAlias', routePath: 'PROFILE' },
+          { ...page, routeName: 'ProfileList', routePath: 'profile-list' },
+        ],
+      },
+      { ...page, routeName: 'DashboardAlias', routePath: '/DASHBOARD' },
+      {
+        ...page,
+        routeName: 'WorkspaceAlias',
+        routePath: '/dashboard/workspace',
+      },
+      { ...page, routeName: 'AuthAlias', routePath: '/AUTH/other' },
+      { ...page, routeName: 'profile', routePath: '/business/profile' },
+    ];
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data: { code: 0, data: { ...context, menus } },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+
+    expect(await auth.initialize()).toBe(true);
+    expect(router.resolve('/system/profile').name).toBe('Profile');
+    expect(router.resolve('/system/profile-list').name).toBe('ProfileList');
+    expect(router.resolve('/business/profile').name).toBe('profile');
+    for (const name of [
+      'HiddenChild',
+      'ProfileAlias',
+      'DashboardAlias',
+      'WorkspaceAlias',
+      'AuthAlias',
+    ]) {
+      expect(router.hasRoute(name)).toBe(false);
+    }
   });
 
   it('只注册可解析的本地组件，目录可省略路由，配置不能放宽访问控制', () => {
@@ -183,6 +404,49 @@ describe('登录与路由', () => {
       redirect: '/stock',
     });
     expect(routes[0]?.meta).not.toHaveProperty('ignoreAccess');
+    expect(routes[0]?.meta?.icon).toBe('lucide:box');
+  });
+
+  it.each([
+    ['mdi:home-outline', 'lucide:house'],
+    ['https://example.invalid/image.svg', undefined],
+    ['lucide:no-such-icon', undefined],
+    ['', undefined],
+  ])('菜单图标 %s 只使用已注册的本地编码', (icon, expected) => {
+    const [route] = toMenuRoutes(
+      [{ ...page, routeMeta: { icon } }],
+      { '../views/dashboard/analytics/index.vue': async () => ({}) },
+      new Set(),
+    );
+    expect(route).toBeDefined();
+    expect(route?.meta?.icon).toBe(expected);
+  });
+
+  it('刷新资源后，已打开的页签与菜单同步更新和清空图标', async () => {
+    const auth = useAuthStore();
+    const tabs = useTabbarStore();
+    const access = useAccessStore();
+    access.setAccessToken('current');
+    const menu = { ...page, component: '/rights/sys-user/index' };
+    requestClient.instance.defaults.adapter = async (config) => ({
+      config,
+      data: { code: 0, data: { ...context, menus: [menu] } },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+    expect(await auth.initialize()).toBe(true);
+    tabs.addTab({ ...router.resolve('/stock') });
+    expect(tabs.tabs[0]?.meta.icon).toBe('lucide:box');
+    for (const icon of ['lucide:warehouse', undefined]) {
+      menu.routeMeta = { icon };
+      expect(await auth.initialize()).toBe(true);
+      expect(tabs.tabs).toHaveLength(1);
+      expect(tabs.tabs[0]?.meta.icon).toBe(icon);
+      expect(
+        access.accessMenus.find((item) => item.path === '/stock')?.icon,
+      ).toBe(icon);
+    }
   });
 
   it('超管入口不依赖资源表，切到普通身份后路由、菜单和页签都被移除', async () => {
@@ -191,7 +455,8 @@ describe('登录与路由', () => {
     access.setAccessToken('current');
     const tabs = useTabbarStore();
     let data: LoginContextResult = {
-      currentRights: { ...context.currentRights, sysRoleCode: 'ADMINISTRATOR' },
+      avatarFileId: null,
+      currentRights: { ...context.currentRights, sysRoleCode: '001' },
       menus: [],
       permissions: [],
     };
@@ -302,7 +567,7 @@ describe('登录与路由', () => {
     expect(access.isAccessChecked).toBe(true);
     expect(access.accessCodes).toEqual(context.permissions);
     expect(useUserStore().userInfo).toMatchObject({
-      roles: ['STAFF'],
+      roles: ['001001'],
       username: 'tester',
     });
     expect(authorizedPath(router, '/stock?key=1')).toBe('/stock?key=1');
@@ -390,7 +655,7 @@ describe('登录与路由', () => {
   it('同步字典只接管有效的冲突明细，其他失败保留统一提示', async () => {
     useAccessStore().setAccessToken('current');
     const showConflict = vi.fn();
-    const conflicts = ['手工字典占用固定编码：DATA_SCOPE'];
+    const conflicts = ['自定义字典占用内置字典编码：DATA_SCOPE'];
     requestClient.instance.defaults.adapter = async (config) =>
       failure(config, 5104, { conflicts });
     await expect(syncSysDicts(showConflict)).rejects.toBeDefined();
@@ -417,7 +682,7 @@ describe('登录与路由', () => {
       expect(auth.contextFailed).toBe(code !== 4001);
       expect(message.error).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          content: code === 5003 ? 'login.unavailable' : '顶层提示',
+          content: code === 5003 ? 'admin.login.unavailable' : '顶层提示',
         }),
       );
       expect(access.isAccessChecked).toBe(false);
@@ -534,7 +799,9 @@ describe('登录与路由', () => {
     requestClient.instance.defaults.adapter = request;
     await useAuthStore().logout();
     expect(message.error).not.toHaveBeenCalled();
-    expect(message.warning).toHaveBeenCalledWith('login.logoutUnconfirmed');
+    expect(message.warning).toHaveBeenCalledWith(
+      'admin.login.logoutUnconfirmed',
+    );
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0]?.[0].headers.Authorization).toBe(
       'Bearer current',
@@ -547,7 +814,7 @@ describe('登录与路由', () => {
 
 describe('请求校验错误提示', () => {
   const errors = [
-    { field: 'sysUserCode', message: '账号不能为空' },
+    { field: 'sysUserCode', message: '用户代码不能为空' },
     { field: 'sysUserPwd', message: '密码不能为空' },
   ];
   beforeEach(() => {
@@ -589,7 +856,7 @@ describe('请求校验错误提示', () => {
     respond(4000, [null, {}, ...errors]);
     await expect(requestClient.post('/enabled')).rejects.toBeDefined();
     expect(message.error).toHaveBeenLastCalledWith(
-      '账号不能为空 · 密码不能为空',
+      '用户代码不能为空 · 密码不能为空',
     );
     expect(message.error).toHaveBeenCalledTimes(2);
   });

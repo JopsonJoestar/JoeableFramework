@@ -1,0 +1,2 @@
+com.joeableframework.core.config.XFileStorageAutoConfiguration
+com.joeableframework.core.config.XFileWebMvcAutoConfiguration

@@ -5,6 +5,7 @@ import type {
 
 import type { SysResMenu } from '#/api/system/login/model';
 
+import { resolveAppIcon } from '#/adapter/icons';
 import { ResourceType } from '#/api/rights/sys-res/model';
 
 export function toMenuRoutes(
@@ -13,7 +14,12 @@ export function toMenuRoutes(
   reserved: Set<string>,
 ) {
   const names = new Set(reserved);
-  const paths = new Set(['/', '/dashboard', '/dashboard/workspace']);
+  const paths = new Set([
+    '/',
+    '/dashboard',
+    '/dashboard/workspace',
+    '/system/profile',
+  ]);
 
   function build(nodes: SysResMenu[], parent: string) {
     const routes: RouteRecordStringComponent[] = [];
@@ -44,10 +50,7 @@ export function toMenuRoutes(
       paths.add(path.toLowerCase());
       const meta = {
         hideInMenu: node.routeMeta?.hideInMenu === true,
-        icon:
-          typeof node.routeMeta?.icon === 'string'
-            ? node.routeMeta.icon
-            : undefined,
+        icon: resolveAppIcon(node.routeMeta?.icon),
         keepAlive: node.routeMeta?.keepAlive === true,
         title: node.sysResName,
       };

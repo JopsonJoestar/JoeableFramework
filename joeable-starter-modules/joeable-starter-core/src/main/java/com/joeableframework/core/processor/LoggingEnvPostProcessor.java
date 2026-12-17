@@ -1,6 +1,5 @@
 package com.joeableframework.core.processor;
 
-import com.joeableframework.core.constant.AccessLogConstant;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.bootstrap.ConfigurableBootstrapContext;
@@ -19,12 +18,7 @@ public class LoggingEnvPostProcessor implements EnvironmentPostProcessor {
 
     private static final Map<String, Object> LOGGING_DEFAULTS = Map.of(
             "logging.logback.rollingpolicy.max-file-size", "50MB",
-            "logging.logback.rollingpolicy.max-history", "14",
-            "server.tomcat.accesslog.enabled", true,
-            "server.tomcat.accesslog.directory", "${user.dir}/logs",
-            "server.tomcat.accesslog.prefix", "${spring.application.name:joeable}-access",
-            "server.tomcat.accesslog.max-days", 14,
-            "server.tomcat.accesslog.pattern", AccessLogConstant.DEFAULT_PATTERN);
+            "logging.logback.rollingpolicy.max-history", "14");
 
     public LoggingEnvPostProcessor(ConfigurableBootstrapContext bootstrapContext) {
         bootstrapContext.addCloseListener(event -> event.getApplicationContext().getBeanFactory()

@@ -14,7 +14,7 @@ export interface SysOrgRow {
 
 export type SysOrgSave = Pick<SysOrgRow, 'remark' | 'sortNo' | 'sysOrgName'> & {
   sysOrgId?: string;
-  parentId?: null | string;
+  parentId?: string;
   enabled?: boolean;
   sysOrgType?: OrgTypeCode;
 };

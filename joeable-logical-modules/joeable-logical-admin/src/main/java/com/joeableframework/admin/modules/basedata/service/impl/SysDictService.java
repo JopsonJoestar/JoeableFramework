@@ -18,7 +18,12 @@ public class SysDictService extends CrudService<SysDictMapper, SysDict> implemen
 
     @Override
     public PageResult<SysDict> listPage(SysDictPageQuery query) {
+        String keyword = query.getKeyword();
         return listPage(query, Wrappers.<SysDict>lambdaQuery()
+                // 编码列按大小写区分，搜索时忽略大小写，并把下划线和百分号当作普通字符。
+                .and(StrUtil.isNotBlank(keyword), fields -> fields
+                        .apply("LOCATE(LOWER({0}), LOWER(sys_dict_code)) > 0", keyword)
+                        .or().apply("LOCATE({0}, sys_dict_name) > 0", keyword))
                 .like(StrUtil.isNotBlank(query.getSysDictCode()), SysDict::getSysDictCode, query.getSysDictCode())
                 .like(StrUtil.isNotBlank(query.getSysDictName()), SysDict::getSysDictName, query.getSysDictName())
                 .eq(query.getFixed() != null, SysDict::getFixed, query.getFixed())
@@ -34,7 +39,7 @@ public class SysDictService extends CrudService<SysDictMapper, SysDict> implemen
 
     @Override
     public List<SysDict> listForSync(Collection<String> fixedCodes) {
-        // 同时检查已移除的定义和被手工字典占用的编码。
+        // 同时检查已移除的定义和被自定义字典占用的内置字典编码。
         return list(Wrappers.<SysDict>lambdaQuery().eq(SysDict::getFixed, true)
                 .or(!fixedCodes.isEmpty()).in(!fixedCodes.isEmpty(), SysDict::getSysDictCode, fixedCodes));
     }

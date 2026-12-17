@@ -3,7 +3,7 @@
 ## 先确定改动归属
 
 - [根 POM](pom.xml) 列出 Maven 模块。Starter 提供可复用能力，Logical 实现具体业务，Website 负责应用组装和运行配置。业务表、业务状态和应用专用流程留在对应业务模块。
-- [README](README.md) 用于导航。Starter 的公共契约和接入示例见 [Starter 文档](joeable-starter-modules/_document/)，业务规则见对应模块的 `_document/`，例如 [Admin 业务文档](joeable-logical-modules/joeable-logical-admin/_document/)。改动契约时同步维护对应文档。
+- 项目文档统一放在 [文档工程](joeable-document-modules/)。框架接入、接口、实现与部署维护在[技术文档](joeable-document-modules/joeable-coding-document/src/index.md)，业务规则、操作和验收维护在[业务文档](joeable-document-modules/joeable-business-document/src/index.md)。改动契约时同步维护对应文档，代码工程不保留 README、`_document` 或跳转页。
 - 进入前端工作区前，先读[前端 AGENTS.md](joeable-frontend-modules/joeable-admin-monorepo/AGENTS.md)，从仓库根目录发起的任务也适用。
 - 编写、修改或审查代码、SQL、表结构和测试前，先读 [joeable-coding-guide](.agents/skills/joeable-coding-guide/SKILL.md)，按本次涉及的操作选读规范。
 

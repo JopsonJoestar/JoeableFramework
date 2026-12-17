@@ -43,7 +43,8 @@ public class BearerTokenAuthenticationProvider implements AuthenticationProvider
                 sysRights.getSysOrgId(), sysRights.getSysOrgCode(), sysRights.getSysOrgName(),
                 sysRightsExtraService.listOrgCodesBySysRightsId(sysRights.getSysRightsId()),
                 sysRights.getSysRoleId(), sysRights.getSysRoleCode(), sysRights.getSysRoleName(),
-                sysResService.listPermissionsBySysRoleId(sysRights.getSysRoleId(), sysRights.getSysRoleCode()));
+                sysResService.listPermissionsBySysRoleId(sysRights.getSysRoleId(), sysRights.getSysRoleCode()),
+                sysRights.getDataScopeCode());
         return new PreAuthenticatedAuthenticationToken(loginUser, null, loginUser.getAuthorities());
     }
 

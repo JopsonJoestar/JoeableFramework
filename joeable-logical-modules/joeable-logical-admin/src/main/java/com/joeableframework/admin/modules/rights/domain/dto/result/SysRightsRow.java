@@ -38,4 +38,10 @@ public class SysRightsRow {
 
     @Schema(description = "角色名称")
     private String sysRoleName;
+
+    @Schema(description = "当前身份可维护，仍需对应的按钮权限")
+    private boolean manageable;
+
+    @Schema(description = "只读原因")
+    private String readOnlyReason;
 }

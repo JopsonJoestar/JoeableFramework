@@ -15,6 +15,16 @@ import java.util.Optional;
 public class SysRightsService extends CrudService<SysRightsMapper, SysRights> implements ISysRightsService {
 
     @Override
+    public boolean hasAdministratorIdentity(String userId) {
+        return getBaseMapper().hasAdministratorIdentity(userId);
+    }
+
+    @Override
+    public List<String> lockActiveAdministratorUserIds() {
+        return getBaseMapper().lockActiveAdministratorUserIds();
+    }
+
+    @Override
     public List<SysRightsDetail> listBySysUserId(String sysUserId) {
         return getBaseMapper().listBySysUserId(sysUserId);
     }

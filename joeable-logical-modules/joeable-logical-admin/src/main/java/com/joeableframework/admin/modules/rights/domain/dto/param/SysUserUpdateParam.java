@@ -17,9 +17,9 @@ public class SysUserUpdateParam {
     @Schema(description = "用户 ID", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserId;
 
-    @NotBlank(message = "显示名称不能为空")
-    @Size(max = 100, message = "显示名称最多 100 个字符")
-    @Schema(description = "显示名称", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "用户名称不能为空")
+    @Size(max = 100, message = "用户名称最多 100 个字符")
+    @Schema(description = "用户名称", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserName;
 
     @Size(max = 30)

@@ -1,6 +1,6 @@
-import type { ValidationRequestConfig } from '#/api/request';
-
 import type { LoginContextResult, LoginParam, LoginResult } from './model';
+
+import type { ValidationRequestConfig } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 

@@ -1,0 +1,2 @@
+com.joeableframework.core.config.SysLogAutoConfiguration
+com.joeableframework.core.config.SysLogWebAutoConfiguration

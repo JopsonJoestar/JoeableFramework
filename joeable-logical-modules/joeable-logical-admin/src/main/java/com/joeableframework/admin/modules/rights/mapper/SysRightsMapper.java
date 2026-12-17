@@ -12,6 +12,10 @@ import java.util.Optional;
 @Mapper
 public interface SysRightsMapper extends CrudMapper<SysRights> {
 
+    boolean hasAdministratorIdentity(@Param("userId") String userId);
+
+    List<String> lockActiveAdministratorUserIds();
+
     List<SysRightsDetail> listBySysUserId(@Param("sysUserId") String sysUserId);
 
     Optional<SysRightsDetail> getBySysUserIdAndSysRightsId(@Param("sysUserId") String sysUserId,

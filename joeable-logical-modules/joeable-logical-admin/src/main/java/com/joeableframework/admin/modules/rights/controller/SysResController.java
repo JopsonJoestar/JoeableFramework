@@ -8,7 +8,7 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysResImportPa
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysResUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResDetail;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResImportResult;
-import com.joeableframework.admin.modules.rights.domain.dto.result.SysResTree;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysResManageTree;
 import com.joeableframework.admin.modules.rights.facade.ISysResFacade;
 import com.joeableframework.core.constant.RequestPathConstant;
 import com.joeableframework.core.domain.result.R;
@@ -34,7 +34,7 @@ public class SysResController {
     private final ISysResFacade sysResFacade;
 
     @GetMapping(RequestPathConstant.TREE)
-    public R<SysResTree> doGetTree(@RequestParam("treeCode") SysResTreeEnum treeCode) {
+    public R<SysResManageTree> doGetTree(@RequestParam("treeCode") SysResTreeEnum treeCode) {
         return R.ok(sysResFacade.doGetTree(treeCode));
     }
 

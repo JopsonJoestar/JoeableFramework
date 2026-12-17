@@ -1,18 +1,37 @@
 package com.joeableframework.website.ecwms;
 
 import com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure;
+import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import com.joeableframework.admin.common.constant.AdminLoginProperties;
 import com.joeableframework.admin.modules.basedata.controller.SysDictController;
 import com.joeableframework.admin.modules.basedata.controller.SysDictItemController;
+import com.joeableframework.admin.modules.basedata.controller.SysFileController;
 import com.joeableframework.admin.modules.basedata.convert.SysDictConvert;
 import com.joeableframework.admin.modules.basedata.convert.SysDictItemConvert;
-import com.joeableframework.admin.modules.basedata.dict.SysDictEnumRegistry;
+import com.joeableframework.admin.modules.basedata.convert.SysFileConvert;
 import com.joeableframework.admin.modules.basedata.facade.ISysDictFacade;
 import com.joeableframework.admin.modules.basedata.facade.ISysDictItemFacade;
+import com.joeableframework.admin.modules.basedata.facade.ISysFileFacade;
+import com.joeableframework.admin.modules.basedata.facade.impl.SysDictEnumRegistry;
+import com.joeableframework.admin.modules.basedata.facade.impl.SysFileRecorder;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictItemMapper;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysFileMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysFilePartMapper;
 import com.joeableframework.admin.modules.basedata.service.ISysDictItemService;
 import com.joeableframework.admin.modules.basedata.service.ISysDictService;
+import com.joeableframework.admin.modules.basedata.service.ISysFilePartService;
+import com.joeableframework.admin.modules.basedata.service.ISysFileService;
+import com.joeableframework.admin.modules.logging.controller.SysLogController;
+import com.joeableframework.admin.modules.logging.convert.SysLogConvert;
+import com.joeableframework.admin.modules.logging.convert.SysLoginLogConvert;
+import com.joeableframework.admin.modules.logging.facade.ISysLogFacade;
+import com.joeableframework.admin.modules.logging.filter.TraceIdFilter;
+import com.joeableframework.admin.modules.logging.mapper.SysLogMapper;
+import com.joeableframework.admin.modules.logging.mapper.SysLoginLogMapper;
+import com.joeableframework.admin.modules.logging.recorder.SysLogRecordService;
+import com.joeableframework.admin.modules.logging.recorder.SysLoginLogRecorder;
+import com.joeableframework.admin.modules.logging.service.ISysLogService;
 import com.joeableframework.admin.modules.rights.controller.SysOrgController;
 import com.joeableframework.admin.modules.rights.controller.SysResController;
 import com.joeableframework.admin.modules.rights.controller.SysRightsController;
@@ -24,6 +43,7 @@ import com.joeableframework.admin.modules.rights.convert.SysResConvert;
 import com.joeableframework.admin.modules.rights.convert.SysRightsConvert;
 import com.joeableframework.admin.modules.rights.convert.SysRoleConvert;
 import com.joeableframework.admin.modules.rights.convert.SysUserConvert;
+import com.joeableframework.admin.modules.rights.credential.AccountCredentialRevoker;
 import com.joeableframework.admin.modules.rights.facade.ISysOrgFacade;
 import com.joeableframework.admin.modules.rights.facade.ISysResFacade;
 import com.joeableframework.admin.modules.rights.facade.ISysRightsFacade;
@@ -31,6 +51,7 @@ import com.joeableframework.admin.modules.rights.facade.ISysRoleAuthFacade;
 import com.joeableframework.admin.modules.rights.facade.ISysRoleFacade;
 import com.joeableframework.admin.modules.rights.facade.ISysUserFacade;
 import com.joeableframework.admin.modules.rights.handler.RightsExceptionHandler;
+import com.joeableframework.admin.modules.rights.importer.SysResImportPlanner;
 import com.joeableframework.admin.modules.rights.mapper.SysOrgMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysResMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysRightsExtraMapper;
@@ -45,14 +66,27 @@ import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
+import com.joeableframework.admin.modules.rights.validation.SysResValidator;
+import com.joeableframework.admin.modules.system.audit.LoginAuditAdvice;
+import com.joeableframework.admin.modules.system.audit.LoginAuditRecorder;
+import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
 import com.joeableframework.admin.modules.system.controller.LoginController;
+import com.joeableframework.admin.modules.system.controller.ProfileController;
+import com.joeableframework.admin.modules.system.convert.LoginAuditConvert;
+import com.joeableframework.admin.modules.system.convert.ProfileConvert;
 import com.joeableframework.admin.modules.system.facade.ILoginFacade;
+import com.joeableframework.admin.modules.system.facade.IProfileFacade;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
 import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
+import com.joeableframework.core.logging.ISysLogRecordService;
+import com.joeableframework.core.logging.SysLogAspect;
+import com.joeableframework.core.logging.SysLogRecorder;
 import jakarta.validation.Validator;
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.dromara.x.file.storage.core.FileStorageService;
+import org.dromara.x.file.storage.core.recorder.FileRecorder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -64,6 +98,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
@@ -92,9 +127,20 @@ class AdminAutoConfigurationTest {
 
     @Test
     void discoversAdminComponentsOnce(@Autowired ApplicationContext context) {
+        assertThat(context.getBean(FileStorageService.class).getFileRecorder())
+                .isSameAs(context.getBean(SysFileRecorder.class));
+        assertThat(context.getBean(AccountCredentialRevoker.class)).isSameAs(context.getBean(LoginCredentialStore.class));
+        assertThat(context.getBean(LoginAuditRecorder.class)).isSameAs(context.getBean(SysLoginLogRecorder.class));
+        assertThat(context.getBean(ISysLogRecordService.class)).isSameAs(context.getBean(SysLogRecordService.class));
         for (Class<?> type : List.of(SysDictController.class, SysDictItemController.class, SysDictEnumRegistry.class,
+                FileStorageService.class, FileRecorder.class,
+                SysFileController.class, ISysFileFacade.class, ISysFileService.class, ISysFilePartService.class,
+                SysLogController.class, ISysLogFacade.class, ISysLogService.class, TraceIdFilter.class,
+                ISysLogRecordService.class, SysLogRecorder.class, SysLogAspect.class,
                 ISysDictFacade.class, ISysDictItemFacade.class, ISysDictService.class, ISysDictItemService.class,
-                AdminLoginProperties.class, LoginController.class, ILoginFacade.class,
+                AdminLoginProperties.class, LoginController.class, ILoginFacade.class, LoginAuditAdvice.class,
+                AccountCredentialRevoker.class, LoginAuditRecorder.class,
+                ProfileController.class, IProfileFacade.class,
                 LoginUserDetailsService.class, LoginCredentialStore.class, GlobalExceptionHandler.class,
                 RightsExceptionHandler.class, ISysRightsExtraService.class,
                 SysUserController.class, ISysUserFacade.class, ISysUserService.class,
@@ -102,10 +148,21 @@ class AdminAutoConfigurationTest {
                 SysRoleController.class, ISysRoleFacade.class, ISysRoleService.class,
                 SysRoleAuthController.class, ISysRoleAuthFacade.class, ISysRoleAuthService.class,
                 SysRightsController.class, ISysRightsFacade.class, ISysRightsService.class,
-                SysResController.class, ISysResFacade.class, ISysResService.class)) {
+                SysResController.class, ISysResFacade.class, ISysResService.class,
+                SysResValidator.class, SysResImportPlanner.class, SysFileUploader.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).hasSize(1);
         }
         assertThat(context.getBeansOfType(BearerTokenAuthenticationProvider.class)).isEmpty();
+    }
+
+    @Test
+    void keepsOperationAndLoginLogExecutorsSeparate(@Autowired ApplicationContext context) {
+        var operations = context.getBean("joeableSysLogExecutor", ThreadPoolTaskExecutor.class);
+        var logins = context.getBean("sysLoginLogExecutor", ThreadPoolTaskExecutor.class);
+
+        assertThat(operations).isNotSameAs(logins);
+        assertThat(operations.getThreadNamePrefix()).isEqualTo("joeable-sys-log-");
+        assertThat(logins.getThreadNamePrefix()).isEqualTo("joeable-login-log-");
     }
 
     @ParameterizedTest
@@ -122,10 +179,26 @@ class AdminAutoConfigurationTest {
     }
 
     @Test
+    void reusableBusinessKeysRequireSqlNullOnDelete(@Autowired SqlSessionFactory sqlSessionFactory) {
+        var configuration = sqlSessionFactory.getConfiguration();
+        var db = GlobalConfigUtils.getGlobalConfig(configuration).getDbConfig();
+        assertThat(db.getLogicNotDeleteValue()).isEqualTo("0");
+        assertThat(db.getLogicDeleteValue()).isEqualToIgnoringCase("NULL");
+        for (var mapper : List.of(SysUserMapper.class, SysRoleMapper.class, SysOrgMapper.class, SysResMapper.class,
+                SysRightsMapper.class, SysRightsExtraMapper.class, SysRoleAuthMapper.class, SysDictMapper.class,
+                SysDictItemMapper.class)) {
+            var statement = configuration.getMappedStatement(mapper.getName() + ".deleteById");
+            assertThat(statement.getBoundSql("id").getSql().replaceAll("\\s+", "")).as(mapper.getSimpleName())
+                    .containsIgnoringCase("deleted=null").contains("deleted=0");
+        }
+    }
+
+    @Test
     void separatesMyBatisMappersFromMapStructConverters(@Autowired ApplicationContext context,
                                                        @Autowired SqlSessionFactory sqlSessionFactory) {
         var configuration = sqlSessionFactory.getConfiguration();
         for (Class<?> type : List.of(SysDictMapper.class, SysDictItemMapper.class,
+                SysFileMapper.class, SysFilePartMapper.class, SysLogMapper.class, SysLoginLogMapper.class,
                 SysOrgMapper.class, SysResMapper.class, SysRightsExtraMapper.class,
                 SysRightsMapper.class, SysRoleAuthMapper.class, SysRoleMapper.class, SysUserMapper.class)) {
             String[] names = context.getBeanNamesForType(type);
@@ -133,7 +206,8 @@ class AdminAutoConfigurationTest {
             assertThat(context.getBean("&" + names[0])).isInstanceOf(MapperFactoryBean.class);
             assertThat(configuration.hasMapper(type)).as(type.getSimpleName()).isTrue();
         }
-        for (Class<?> type : List.of(SysDictConvert.class, SysDictItemConvert.class,
+        for (Class<?> type : List.of(SysDictConvert.class, SysDictItemConvert.class, SysFileConvert.class,
+                SysLogConvert.class, SysLoginLogConvert.class, LoginAuditConvert.class, ProfileConvert.class,
                 SysOrgConvert.class, SysResConvert.class, SysRightsConvert.class,
                 SysRoleConvert.class, SysUserConvert.class)) {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).hasSize(1);

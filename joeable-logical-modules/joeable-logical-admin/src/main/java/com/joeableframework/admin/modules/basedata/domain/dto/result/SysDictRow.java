@@ -18,7 +18,7 @@ public class SysDictRow {
     @Schema(description = "字典名称")
     private String sysDictName;
 
-    @Schema(description = "是否固定")
+    @Schema(description = "是否内置")
     private Boolean fixed;
 
     @Schema(description = "排序号")

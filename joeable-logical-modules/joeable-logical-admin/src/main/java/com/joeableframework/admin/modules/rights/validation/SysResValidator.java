@@ -1,21 +1,36 @@
 package com.joeableframework.admin.modules.rights.validation;
 
 import cn.hutool.core.util.StrUtil;
+import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysResRouteMeta;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
+import com.joeableframework.admin.modules.rights.service.ISysResService;
+import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.domain.result.ValidationError;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.RequiredArgsConstructor;
+import lombok.Value;
 import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
 
-public final class SysResValidator {
+import java.util.Locale;
+import java.util.Map;
 
-    private SysResValidator() {
-    }
+@Component
+@RequiredArgsConstructor
+public class SysResValidator {
+
+    private static final Map<String, String> RESERVED_NAMES = Map.of(
+            "Root", "根布局", "Authentication", "登录认证", "Login", "登录认证",
+            "Dashboard", "工作台", "Workspace", "工作台", "Profile", "个人中心", "FallbackNotFound", "异常兜底");
+
+    private final ISysResService sysResService;
 
     /** 普通写入和逐项导入共用同一套类型、路由及展示配置约束。 */
-    public static @Nullable ValidationError validateFields(SysResTreeEnum treeCode, SysRes sysRes,
-                                                           @Nullable SysResRouteMeta routeMeta) {
+    public @Nullable ValidationError validateFields(SysResTreeEnum treeCode, SysRes sysRes,
+                                                    @Nullable SysResRouteMeta routeMeta) {
         String path = sysRes.getRoutePath();
         String component = sysRes.getComponent();
         if (sysRes.getSysResType() == SysResTypeEnum.BUTTON) {
@@ -36,8 +51,8 @@ public final class SysResValidator {
                 return new ValidationError(missingRouteName ? "routeName" : "routePath", "菜单必须指定路由名称和路径");
             }
         }
-        if (treeCode == SysResTreeEnum.SYS_RES_WEB_ROOT) {
-            if (path != null && !path.matches("/?[\\w-]+(?:/[\\w-]+)*")) {
+        if (treeCode == SysResTreeEnum.SYS_RES_WEB_TREE) {
+            if (path != null && !"/".equals(path) && !path.matches("/?[\\w-]+(?:/[\\w-]+)*")) {
                 return new ValidationError("routePath", "网页路由路径格式错误");
             }
             if (sysRes.getSysResType() == SysResTypeEnum.MENU && (component == null || !component.matches("(/[\\w-]+)+"))) {
@@ -45,5 +60,83 @@ public final class SysResValidator {
             }
         }
         return null;
+    }
+
+    /** 根节点的路径为 ""。无路径目录由前端生成独立路径，其相对子项不会占用静态入口。 */
+    public static @Nullable String resolveRoutePath(@Nullable String parentPath, @Nullable String path) {
+        if (path == null || path.startsWith("/")) {
+            return path;
+        }
+        return parentPath == null ? null : parentPath + "/" + path;
+    }
+
+    public @Nullable KeyConflict validateReservedRoute(SysRes sysRes, SysResTreeEnum tree, @Nullable String parentPath) {
+        if (tree != SysResTreeEnum.SYS_RES_WEB_TREE) {
+            return null;
+        }
+        String name = sysRes.getRouteName();
+        String resolved = resolveRoutePath(parentPath, sysRes.getRoutePath());
+        String component = sysRes.getComponent();
+        if (StrUtil.equals(name, "SuperAdminOps") || StrUtil.equals(name, "SysRes") || StrUtil.equals(name, "SysDict")
+                || resolved != null && resolved.matches("(?i)/ops(/.*)?")
+                || component != null && component.matches("(?i)/(rights/sys-res|basedata/sys-dict)(/.*)?")) {
+            return new KeyConflict(ResultCode.RESOURCE_PROTECTED, "超管运维入口由前端静态路由维护");
+        }
+        String nameOwner = name == null ? null : RESERVED_NAMES.get(name);
+        if (nameOwner != null) {
+            return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
+                    "路由名称 " + name + " 已由" + nameOwner + "使用，请更换路由名称");
+        }
+        if (resolved == null) {
+            return null;
+        }
+        String normalized = resolved.toLowerCase(Locale.ROOT);
+        String owner = switch (normalized) {
+            case "/" -> "根布局";
+            case "/auth" -> "登录认证";
+            case "/dashboard", "/dashboard/workspace" -> "工作台";
+            case "/system/profile" -> "个人中心";
+            default -> normalized.startsWith("/auth/") ? "登录认证" : null;
+        };
+        if (owner != null) {
+            return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
+                    "路由路径 " + resolved + " 已由" + owner + "使用，请更换路由路径");
+        }
+        // /system 是唯一允许业务目录占用的保留路径前缀，只有直接子项 profile 会因移动目录而冲突。
+        if ("/system".equals(normalized) && sysRes.getSysResType() == SysResTypeEnum.FOLDER
+                && sysRes.getSysResId() != null
+                && sysResService.existsByParentIdAndRoutePath(sysRes.getSysResId(), "profile")) {
+            return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
+                    "下级资源的路由路径 /system/profile 已由个人中心使用，请更换目录或下级资源的路由路径");
+        }
+        return null;
+    }
+
+    public @Nullable KeyConflict validateResourceKeys(SysRes sysRes, @Nullable String resourceId, SysResTreeEnum tree,
+                                                      @Nullable String parentPath) {
+        var reserved = validateReservedRoute(sysRes, tree, parentPath);
+        if (reserved != null) {
+            return reserved;
+        }
+        String name = sysRes.getRouteName();
+        if (name != null && sysResService.existsByRootIdAndRouteName(tree.getId(), name, resourceId)) {
+            return new KeyConflict(ResultCode.DUPLICATE_RECORD, AdminUniqueKeyEnum.RES_ROUTE_NAME.getMessage());
+        }
+        String permission = sysRes.getPermission();
+        if (permission != null && sysResService.existsByPermission(permission, resourceId)) {
+            return new KeyConflict(ResultCode.DUPLICATE_RECORD, AdminUniqueKeyEnum.RES_PERMISSION.getMessage());
+        }
+        return null;
+    }
+
+    @Value
+    @Schema(description = "资源路由或权限码冲突")
+    public static class KeyConflict {
+
+        @Schema(description = "普通资源维护时返回的业务码")
+        ResultCode resultCode;
+
+        @Schema(description = "资源冲突原因")
+        String message;
     }
 }

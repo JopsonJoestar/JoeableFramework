@@ -26,4 +26,8 @@ public class SysRightsExtra extends CrudEntity {
     @TableField(value = "sys_org_id", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "额外组织 ID")
     private String sysOrgId;
+
+    @TableField(value = "sys_org_code", updateStrategy = FieldStrategy.NEVER)
+    @Schema(description = "额外组织编码")
+    private String sysOrgCode;
 }

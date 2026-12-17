@@ -10,7 +10,17 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
-    }
+    },
+    "./avatar": {
+      "types": "./src/avatar/index.ts",
+      "default": "./src/avatar/index.ts"
+    },
+    "./avatar/png/*.png": "./src/avatar/png/*.png",
+    "./logo": {
+      "types": "./src/logo/index.ts",
+      "default": "./src/logo/index.ts"
+    },
+    "./logo/png/*.png": "./src/logo/png/*.png"
   },
   "dependencies": {
     "@vben-core/icons": "workspace:*"

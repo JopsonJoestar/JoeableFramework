@@ -28,7 +28,7 @@ public class SysDict extends CrudEntity {
     private String sysDictName;
 
     @TableField(value = "fixed", updateStrategy = FieldStrategy.NEVER)
-    @Schema(description = "是否固定")
+    @Schema(description = "是否内置")
     private Boolean fixed;
 
     @TableField(value = "sort_no")

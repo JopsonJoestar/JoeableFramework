@@ -14,6 +14,7 @@ import { message } from 'antdv-next';
 
 import { formValidation, useVbenForm, z } from '#/adapter/form';
 import { saveSysRole } from '#/api/rights/sys-role';
+import { useEditorGuard } from '#/hooks/use-editor-guard';
 import { useSysRights } from '#/hooks/use-sys-rights';
 import { $t } from '#/locales';
 import { buildTreeNodes } from '#/utils/tree-util';
@@ -27,34 +28,34 @@ const props = defineProps<{
 const emit = defineEmits<{ closed: []; saved: [] }>();
 const { detail, parent, readonly } = props;
 const { isAdmin } = useSysRights();
-const parents = buildTreeNodes(props.rows, {
-  getId: (row) => row.sysRoleId,
-  getTitle: (row) => `${row.sysRoleName} · ${row.sysRoleCode}`,
-  excludeId: detail?.sysRoleId,
-});
+const canSelectParent = !detail && isAdmin.value;
+const roleLabel = (row: SysRoleRow) =>
+  [row.sysRoleName, row.sysRoleCode].filter(Boolean).join(' · ');
 const required = z
-  .string({ error: $t('resource.required') })
-  .regex(/\S/, $t('resource.required'));
+  .string({ error: $t('common.message.required') })
+  .regex(/\S/, $t('common.message.required'));
 const schema: VbenFormSchema[] = [
   {
     type: 'group',
-    title: $t('business.basic'),
+    title: $t('common.field.basic'),
     collapsible: false,
     children: [
-      {
-        component: 'Input',
-        componentProps: { maxlength: 50 },
-        fieldName: 'sysRoleCode',
-        label: $t('rights.roleCode'),
-        defaultValue: detail?.sysRoleCode,
-        disabled: !!detail,
-        rules: required.max(50).regex(/^(?!ROLE_)/, $t('rights.roleError')),
-      },
+      ...(detail
+        ? [
+            {
+              component: 'Input' as const,
+              fieldName: 'sysRoleCode',
+              label: $t('admin.sysRole.code'),
+              defaultValue: detail.sysRoleCode,
+              disabled: true,
+            },
+          ]
+        : []),
       {
         component: 'Input',
         componentProps: { maxlength: 100 },
         fieldName: 'sysRoleName',
-        label: $t('rights.roleName'),
+        label: $t('admin.sysRole.name'),
         defaultValue: detail?.sysRoleName,
         rules: required.max(100),
       },
@@ -62,41 +63,51 @@ const schema: VbenFormSchema[] = [
   },
   {
     type: 'group',
-    title: $t('business.hierarchy'),
+    title: $t('common.field.hierarchy'),
     collapsible: false,
     children: [
-      {
-        component: 'TreeSelect',
-        componentProps: {
-          treeDefaultExpandAll: true,
-          treeData: parents,
-          class: 'w-full',
-        },
-        label: $t('rights.roleParent'),
-        fieldName: 'parentId',
-        defaultValue: parent?.sysRoleId,
-        disabled: !isAdmin.value,
-        rules: 'selectRequired',
-      },
+      canSelectParent
+        ? {
+            component: 'TreeSelect',
+            componentProps: {
+              treeDefaultExpandAll: true,
+              treeData: buildTreeNodes(props.rows, {
+                getId: (row) => row.sysRoleId,
+                getTitle: roleLabel,
+              }),
+              class: 'w-full',
+            },
+            label: $t('admin.sysRole.parent'),
+            fieldName: 'parentId',
+            defaultValue: parent?.sysRoleId,
+            rules: 'selectRequired',
+          }
+        : {
+            component: 'Input',
+            label: $t('admin.sysRole.parent'),
+            fieldName: 'parent',
+            defaultValue: parent && roleLabel(parent),
+            disabled: true,
+          },
     ],
   },
   {
     type: 'group',
-    title: $t('business.other'),
+    title: $t('common.field.other'),
     collapsible: false,
     children: [
       {
         component: 'InputNumber',
         componentProps: { precision: 0, class: 'w-full' },
         fieldName: 'sortNo',
-        label: $t('resource.sort'),
+        label: $t('common.field.sort'),
         defaultValue: detail?.sortNo ?? 0,
         rules: z.number().int(),
       },
       {
         component: 'Switch',
         fieldName: 'enabled',
-        label: $t('resource.enabled'),
+        label: $t('common.status.enabled'),
         defaultValue: detail?.enabled ?? true,
         disabled: !!detail,
       },
@@ -105,50 +116,50 @@ const schema: VbenFormSchema[] = [
         componentProps: { maxlength: 500, rows: 3 },
         fieldName: 'remark',
         formItemClass: 'col-span-full',
-        label: $t('resource.remark'),
+        label: $t('common.field.remark'),
         defaultValue: detail?.remark ?? undefined,
       },
     ],
   },
 ];
 const [Form, form] = useVbenForm({ schema });
-const editTitle = detail ? 'rights.editRole' : 'rights.addRole';
+const editTitle = detail ? 'admin.sysRole.edit' : 'admin.sysRole.add';
+const guard = useEditorGuard(form);
 const [Drawer, drawer] = useVbenDrawer({
   class: 'w-full sm:w-[500px]',
   contentClass: '@container p-5',
-  title: $t(readonly ? 'business.roleDetail' : editTitle),
+  title: $t(readonly ? 'admin.sysRole.detail' : editTitle),
   showConfirmButton: !readonly,
-  cancelText: readonly ? $t('rights.close') : undefined,
-  confirmText: $t('resource.save'),
+  cancelText: readonly ? $t('common.action.close') : undefined,
+  confirmText: $t('common.action.save'),
   onClosed: () => emit('closed'),
-  async onConfirm() {
+  closeOnPressEscape: true,
+  onBeforeClose: guard.onBeforeClose,
+  async onConfirm(): Promise<void> {
     if (readonly) return;
-
-    const { valid } = await form.validate();
-    if (!valid) return;
-    drawer.lock();
-    try {
-      const values = await form.getValues();
-      await saveSysRole(
-        {
-          sysRoleId: detail?.sysRoleId,
-          sysRoleName: values.sysRoleName,
-          sortNo: values.sortNo,
-          remark: values.remark ?? null,
-          parentId: isAdmin.value ? values.parentId : parent?.sysRoleId,
-          ...(!detail && {
-            sysRoleCode: values.sysRoleCode,
-            enabled: values.enabled,
-          }),
-        },
-        formValidation(form),
-      );
-      message.success($t('resource.saved'));
-      await drawer.close();
-      emit('saved');
-    } catch {
-      drawer.unlock();
-    }
+    await guard.submit(
+      drawer,
+      async (values) => {
+        await saveSysRole(
+          {
+            sysRoleName: values.sysRoleName,
+            sortNo: values.sortNo,
+            remark: values.remark ?? null,
+            ...(detail
+              ? { sysRoleId: detail.sysRoleId }
+              : {
+                  parentId: canSelectParent
+                    ? values.parentId
+                    : parent?.sysRoleId,
+                  enabled: values.enabled,
+                }),
+          },
+          formValidation(form),
+        );
+        message.success($t('common.message.saved'));
+      },
+      () => emit('saved'),
+    );
   },
 });
 onMounted(() => drawer.open());
@@ -162,24 +173,28 @@ onMounted(() => drawer.open());
       size="middle"
       :content-style="{ overflowWrap: 'anywhere' }"
     >
-      <VbenDescriptionsItem :label="$t('rights.roleName')">
+      <VbenDescriptionsItem :label="$t('admin.sysRole.name')">
         {{ detail.sysRoleName }}
       </VbenDescriptionsItem>
-      <VbenDescriptionsItem :label="$t('rights.roleCode')">
+      <VbenDescriptionsItem :label="$t('admin.sysRole.code')">
         <span class="font-mono">{{ detail.sysRoleCode }}</span>
       </VbenDescriptionsItem>
-      <VbenDescriptionsItem :label="$t('rights.roleParent')">
-        {{ parent?.sysRoleName || '—' }}
+      <VbenDescriptionsItem :label="$t('admin.sysRole.parent')">
+        {{ parent?.sysRoleName }}
       </VbenDescriptionsItem>
 
-      <VbenDescriptionsItem :label="$t('resource.sort')">
+      <VbenDescriptionsItem :label="$t('common.field.sort')">
         {{ detail.sortNo }}
       </VbenDescriptionsItem>
-      <VbenDescriptionsItem :label="$t('resource.status')">
-        {{ $t(detail.enabled ? 'resource.enabled' : 'resource.disabled') }}
+      <VbenDescriptionsItem :label="$t('common.field.status')">
+        {{
+          $t(
+            detail.enabled ? 'common.status.enabled' : 'common.status.disabled',
+          )
+        }}
       </VbenDescriptionsItem>
-      <VbenDescriptionsItem :label="$t('resource.remark')">
-        {{ detail.remark || '—' }}
+      <VbenDescriptionsItem :label="$t('common.field.remark')">
+        {{ detail.remark }}
       </VbenDescriptionsItem>
     </VbenDescriptions>
     <Form v-else />

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 370" role="img" aria-labelledby="title description">
+  <title id="title">登录与身份选择</title>
+  <desc id="description">验密后无可用身份时拒绝登录，一个身份时直接签发会话，多个身份时先选择并提交票据，成功后读取登录上下文。</desc>
+  <style>
+    svg { --bg: #f6f7f9; --line: #cbd5db; --ink: #202e37; --muted: #495965; --brand: #006654; --wash: #e5f6f1; --edge: #60817f }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #24282e; --line: #48515c; --ink: #f0f2f4; --muted: #c0c9d5; --brand: #67dcc3; --wash: #133c38; --edge: #78b6ab }
+    }
+    text { font: 600 16px system-ui, 'Microsoft YaHei', sans-serif; text-anchor: middle; fill: var(--ink) }
+    .note { font-size: 13px; font-weight: 450; fill: var(--muted) }
+    rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.2 }
+    .accent rect { fill: var(--wash); stroke: var(--brand) }
+    .accent text { fill: var(--brand) }
+    path { stroke: var(--edge); stroke-width: 1.6; fill: none; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto">
+      <polygon points="0,0 6,3 0,6" fill="var(--edge)"/>
+    </marker>
+  </defs>
+  <g transform="translate(141, 4)" class="accent">
+    <rect width="218" height="58" rx="9"/>
+    <text x="109" y="24">验证账号和密码</text>
+    <text x="109" y="44" class="note">通过后检查可用身份数量</text>
+  </g>
+  <g transform="translate(5, 107)">
+    <rect width="150" height="58" rx="9"/>
+    <text x="75" y="24">没有可用身份</text>
+    <text x="75" y="44" class="note">返回 4003</text>
+  </g>
+  <g transform="translate(175, 107)">
+    <rect width="150" height="58" rx="9"/>
+    <text x="75" y="24">一个身份</text>
+    <text x="75" y="44" class="note">直接确认</text>
+  </g>
+  <g transform="translate(345, 107)">
+    <rect width="150" height="58" rx="9"/>
+    <text x="75" y="24">多个身份</text>
+    <text x="75" y="44" class="note">返回一次性票据</text>
+  </g>
+  <g transform="translate(345, 204)">
+    <rect width="150" height="58" rx="9"/>
+    <text x="75" y="24">选择工作身份</text>
+    <text x="75" y="44" class="note">提交票据和身份</text>
+  </g>
+  <g transform="translate(175, 204)" class="accent">
+    <rect width="150" height="58" rx="9"/>
+    <text x="75" y="24">签发会话</text>
+    <text x="75" y="44" class="note">返回访问令牌</text>
+  </g>
+  <g transform="translate(141, 303)">
+    <rect width="218" height="58" rx="9"/>
+    <text x="109" y="24">获取登录上下文</text>
+    <text x="109" y="44" class="note">当前身份、权限码、菜单</text>
+  </g>
+  <path d="M250 62V84H80V106" marker-end="url(#arrow)"/>
+  <path d="M250 62V106" marker-end="url(#arrow)"/>
+  <path d="M250 84H420V106" marker-end="url(#arrow)"/>
+  <path d="M250 165V203" marker-end="url(#arrow)"/>
+  <path d="M420 165V203" marker-end="url(#arrow)"/>
+  <path d="M250 262V302" marker-end="url(#arrow)"/>
+  <path d="M345 233H326" marker-end="url(#arrow)"/>
+</svg>

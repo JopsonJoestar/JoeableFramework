@@ -5,6 +5,6 @@ export interface PageQuery {
 }
 
 export interface PageResult<T> {
-  items: T[] | null;
+  items: null | T[];
   total: number;
 }

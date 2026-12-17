@@ -1,0 +1,10 @@
+packages:
+  - joeable-coding-document
+  - joeable-business-document
+
+allowBuilds:
+  esbuild: true
+
+catalog:
+  vitepress: 1.6.4
+  vue: 3.5.47

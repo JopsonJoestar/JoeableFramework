@@ -104,6 +104,9 @@ class DataScopeIntegrationTest {
             facade.orders();
             login("U_1", "002006");
             facade.orders();
+            String deepestCode = "001".repeat(15) + "999";
+            login("U_1", deepestCode);
+            facade.orders();
             provider.set(DataScopeEnum.ALL);
             facade.orders();
             assertEquals(1, facade.update(4));
@@ -111,8 +114,32 @@ class DataScopeIntegrationTest {
                     "SELECT id FROM orders WHERE orders.create_id = 'U_1' ORDER BY id",
                     "SELECT id FROM orders WHERE orders.sys_org_code LIKE '001%' ORDER BY id",
                     "SELECT id FROM orders WHERE orders.sys_org_code LIKE '002006%' ORDER BY id",
+                    "SELECT id FROM orders WHERE orders.sys_org_code LIKE '" + deepestCode + "%' ORDER BY id",
                     "SELECT id FROM orders ORDER BY id",
                     "UPDATE orders SET changed = 1 WHERE id = ?"), recorder.takeSql());
+        }
+    }
+
+    @Test
+    void restrictsOwnerToCurrentOrgBeforeAddingExplicitOrganizations() {
+        try (var app = start(ProviderConfiguration.class)) {
+            app.getBean(TestScopeProvider.class).set(DataScopeEnum.SELF);
+            var facade = app.getBean(OrdersFacade.class);
+            var recorder = app.getBean(RecordingExecutor.class);
+            login("owner", "001001", Set.of("001003"));
+            facade.localPage(new Page<>(1, 1));
+            var sql = recorder.takeSql();
+            assertEquals(2, sql.size());
+            for (String statement : sql) {
+                assertTrue(statement.contains("orders.create_id = 'owner' AND orders.sys_org_code = '001001'"), statement);
+                assertTrue(statement.contains("OR orders.sys_org_code IN ('001003')"), statement);
+            }
+            login("owner", "001002");
+            facade.localPage(new Page<>(1, 1));
+            recorder.takeSql().forEach(statement -> assertTrue(statement.contains("orders.sys_org_code = '001002'")));
+            login("owner", null);
+            assertTrue(facade.localPage(new Page<>(1, 1)).isEmpty());
+            assertTrue(recorder.takeSql().isEmpty());
         }
     }
 
@@ -192,7 +219,10 @@ class DataScopeIntegrationTest {
             OrdersFacade facade = app.getBean(OrdersFacade.class);
 
             provider.set(DataScopeEnum.SUBTREE);
-            for (String orgCode : List.of("", "00", "0011", "000", "001000", "001%", "001_01", "001".repeat(17))) {
+            login("U_1", null);
+            assertTrue(facade.orders().isEmpty());
+            for (String orgCode : List.of("", "00", "0011", "000", "001000", "001000002",
+                    "001%", "001_01", "001".repeat(17))) {
                 login("U_1", orgCode);
                 assertTrue(facade.orders().isEmpty(), () -> "Expected invalid organization code " + orgCode);
             }
@@ -436,6 +466,11 @@ class DataScopeIntegrationTest {
 
         public List<Integer> orders() {
             return mapper.orders();
+        }
+
+        @DataScope(selfWithinOrg = true)
+        public List<Integer> localPage(Page<Integer> page) {
+            return mapper.page(page);
         }
 
         @DataScope(orgColumn = "alternate_org")

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.joeableframework.admin.modules.rights.mapper.SysRoleMapper">
-    <!-- 编码分配包含历史记录，逻辑删除后不可复用。 -->
-    <select id="existsBySysRoleCode" resultType="boolean">
-        SELECT EXISTS(SELECT 1 FROM sys_role WHERE sys_role_code = #{sysRoleCode})
+    <!-- 历史最大序号包含已删除角色，达到上限后才允许回填。 -->
+    <select id="getMaxSysRoleCodeByParentId" resultType="string">
+        SELECT MAX(sys_role_code) FROM sys_role
+         WHERE parent_id = #{parentId}
     </select>
 </mapper>

@@ -12,8 +12,6 @@ public interface ISysOrgFacade {
 
     R<List<SysOrgRow>> doGetTree();
 
-    R<List<SysOrgRow>> doListOptions();
-
     R<SysOrgRow> doGetById(String sysOrgId);
 
     R<String> doCreate(SysOrgCreateParam param);

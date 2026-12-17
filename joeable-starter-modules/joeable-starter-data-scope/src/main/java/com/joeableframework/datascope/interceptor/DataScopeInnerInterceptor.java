@@ -9,6 +9,7 @@ import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.datascope.aop.DataScopeContext;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
 import com.joeableframework.datascope.authorization.DataScopeProvider;
+import com.joeableframework.datascope.authorization.SysOrgCodePath;
 import com.joeableframework.mybatisplus.util.MyBatisUtil;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
@@ -46,7 +47,6 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
 
     private static final Pattern COLUMN_NAME = Pattern.compile("[a-zA-Z_][a-zA-Z0-9_]*");
     private static final Pattern AUTHORIZATION_VALUE = Pattern.compile("[a-zA-Z0-9_-]{1,64}");
-    private static final Pattern ORGANIZATION_PATH = Pattern.compile("(?:(?!000)[0-9]{3}){1,16}");
     private static final String PROCESSED_PARAMETER = "__joeableDataScopeProcessed";
     private static final Object PROCESSED = new Object();
 
@@ -206,13 +206,19 @@ public final class DataScopeInnerInterceptor implements InnerInterceptor {
         String sysUserId = loginUser.getSysUserId();
         String sysOrgCode = loginUser.getSysOrgCode();
         return switch (scope) {
-            case SELF -> !isAuthorizationValue(sysUserId) ? null : new EqualsTo(
-                    MyBatisUtil.buildColumn(table, validateColumn(rule.userColumn())),
-                    new StringValue(sysUserId));
+            case SELF -> {
+                if (!isAuthorizationValue(sysUserId) || rule.selfWithinOrg() && !isAuthorizationValue(sysOrgCode)) {
+                    yield null;
+                }
+                var owner = new EqualsTo(MyBatisUtil.buildColumn(table, validateColumn(rule.userColumn())),
+                        new StringValue(sysUserId));
+                yield rule.selfWithinOrg() ? new AndExpression(owner, new EqualsTo(
+                        MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())), new StringValue(sysOrgCode))) : owner;
+            }
             case DEPARTMENT -> !isAuthorizationValue(sysOrgCode) ? null : new EqualsTo(
                     MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())),
                     new StringValue(sysOrgCode));
-            case SUBTREE -> sysOrgCode == null || !ORGANIZATION_PATH.matcher(sysOrgCode).matches() ? null
+            case SUBTREE -> !SysOrgCodePath.isValid(sysOrgCode) ? null
                     : new LikeExpression()
                             .withLeftExpression(MyBatisUtil.buildColumn(table, validateColumn(rule.orgColumn())))
                             .withRightExpression(new StringValue(sysOrgCode + "%"));

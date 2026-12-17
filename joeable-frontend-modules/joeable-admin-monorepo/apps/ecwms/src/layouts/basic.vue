@@ -1,13 +1,24 @@
 <script lang="ts" setup>
 import { computed, watch } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useWatermark } from '@vben/hooks';
+import { UserRoundPen } from '@vben/icons';
 import { BasicLayout, LockScreen, UserDropdown } from '@vben/layouts';
 import { preferences, usePreferences } from '@vben/preferences';
 import { useUserStore } from '@vben/stores';
 
+import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 
+const router = useRouter();
+const menus = computed(() => [
+  {
+    icon: UserRoundPen,
+    text: $t('admin.profile.title'),
+    handler: () => router.push({ name: 'Profile' }),
+  },
+]);
 const userStore = useUserStore();
 const authStore = useAuthStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
@@ -69,9 +80,11 @@ watch(
     <template #user-dropdown>
       <UserDropdown
         :avatar
-        :menus="[]"
+        :menus
         :text="user.realName"
-        :description="[user.username, user.sysOrgName].join(' · ')"
+        :description="
+          [user.username, user.sysOrgName].filter(Boolean).join(' · ')
+        "
         :tag-text="user.sysRoleName"
         @clear-preferences-and-logout="authStore.logout"
         @logout="authStore.logout"

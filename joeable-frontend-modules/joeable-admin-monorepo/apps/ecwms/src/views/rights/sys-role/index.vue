@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import type { JoeTableActionItem } from '@joeable/ui';
+
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SysRoleRow } from '#/api/rights/sys-role/model';
 import type { TreeNode } from '#/utils/tree-util';
 
-import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 
-import { Page, VbenTableAction } from '@vben/common-ui';
+import { Page } from '@vben/common-ui';
 import {
   ChevronsDown,
   LockKeyhole,
@@ -15,6 +17,7 @@ import {
 } from '@vben/icons';
 import { usePreferences } from '@vben/preferences';
 
+import { JoeTableAction } from '@joeable/ui';
 import { Button, message, Modal, Tag } from 'antdv-next';
 
 import {
@@ -29,8 +32,12 @@ import {
   getSysRoleTree,
   setSysRoleEnabled,
 } from '#/api/rights/sys-role';
+import { useQueryLayout } from '#/hooks/use-query-layout';
 import { useSysRights } from '#/hooks/use-sys-rights';
+import { useTableActions } from '#/hooks/use-table-actions';
+import { useTreeQuery } from '#/hooks/use-tree-query';
 import { $t } from '#/locales';
+import { ADMINISTRATOR_ROLE_CODE } from '#/utils/hierarchy';
 import { buildTreeNodes } from '#/utils/tree-util';
 import SysRoleAuthDrawer from '#/views/rights/sys-role-auth/components/drawer.vue';
 
@@ -39,27 +46,45 @@ import SysRoleEditor from './components/editor.vue';
 defineOptions({ name: 'SysRole' });
 const { currentRights, isAdmin, hasPermission } = useSysRights();
 const { isMobile } = usePreferences();
-const rows = shallowRef<SysRoleRow[]>([]);
+const actionContainer = useTemplateRef<HTMLElement>('actionContainer');
 const editor = shallowRef<{
   parent?: SysRoleRow;
   detail?: SysRoleRow;
   readonly?: boolean;
 }>();
 const grants = shallowRef<SysRoleRow>();
-const failed = ref(false);
-const loading = ref(false);
 const permission = 'Admin:Rights:SysRole:';
+const { actionWidth, maxVisible } = useTableActions(actionContainer, () =>
+  hasPermission([
+    `${permission}Create`,
+    `${permission}UpdateById`,
+    `${permission}DeleteById`,
+    `${permission}Enabled`,
+    'Admin:Rights:SysRoleAuth:Tree',
+  ])
+    ? 'standard'
+    : 'view',
+);
 
 const [QueryForm, formApi] = useVbenForm({
   ...queryFormOptions,
   schema: [
     {
       component: 'Input',
-      fieldName: 'keyword',
-      label: $t('business.keyword'),
+      fieldName: 'sysRoleName',
+      label: $t('admin.sysRole.name'),
       componentProps: {
         allowClear: true,
-        placeholder: $t('rights.roleSearch'),
+        placeholder: $t('admin.sysRole.nameSearch'),
+      },
+    },
+    {
+      component: 'Input',
+      fieldName: 'sysRoleCode',
+      label: $t('admin.sysRole.code'),
+      componentProps: {
+        allowClear: true,
+        placeholder: $t('admin.sysRole.codeSearch'),
       },
     },
     getEnabledFilterSchema(),
@@ -71,83 +96,101 @@ const [QueryForm, formApi] = useVbenForm({
   },
 });
 
+const cellConfig = computed(() => ({ height: isMobile.value ? 56 : 44 }));
 const columns = computed<VxeTableGridOptions<TreeNode<SysRoleRow>>['columns']>(
-  () => [
-    {
-      title: $t('rights.roleName'),
-      field: 'title',
-      treeNode: true,
-      align: 'left',
-      minWidth: 220,
-      slots: { default: 'name' },
-    },
-    {
-      title: $t('rights.roleCode'),
-      field: 'row.sysRoleCode',
-      align: 'left',
-      minWidth: 170,
-      slots: { default: 'code' },
-    },
-    { title: $t('resource.sort'), field: 'row.sortNo', width: 94 },
-    {
-      title: $t('resource.status'),
+  () => {
+    const status = {
+      title: $t('common.field.status'),
       field: 'row.enabled',
-      width: 106,
+      width: isMobile.value ? '23%' : 96,
       slots: { default: 'status' },
-    },
-    {
-      title: $t('resource.operation'),
-      field: 'operation',
-      width: isMobile.value ? 82 : 235,
-      fixed: 'right',
-      slots: { default: 'actions' },
-    },
-  ],
+    };
+    return [
+      {
+        title: $t('admin.sysRole.name'),
+        field: 'title',
+        treeNode: true,
+        align: 'left',
+        minWidth: isMobile.value ? '54%' : 220,
+        slots: { default: 'name' },
+      },
+      ...(isMobile.value ? [status] : []),
+      {
+        title: $t('admin.sysRole.code'),
+        field: 'row.sysRoleCode',
+        align: 'left',
+        showOverflow: 'tooltip',
+        width: 176,
+        slots: { default: 'code' },
+      },
+      {
+        title: $t('common.field.sort'),
+        field: 'row.sortNo',
+        width: 76,
+        align: 'right',
+        headerAlign: 'center',
+      },
+      ...(isMobile.value ? [] : [status]),
+      {
+        title: $t('common.field.operation'),
+        field: 'operation',
+        width: isMobile.value ? '23%' : actionWidth.value,
+        fixed: 'right',
+        slots: { default: 'actions' },
+      },
+    ];
+  },
 );
 
 const [Grid, gridApi] = useVbenVxeGrid<TreeNode<SysRoleRow>>({
-  tableTitle: $t('rights.roles'),
+  tableTitle: $t('admin.sysRole.title'),
   gridOptions: {
     height: 'auto',
+    cellConfig: cellConfig.value,
     pagerConfig: { enabled: false },
     rowConfig: { keyField: 'key', isHover: true },
     treeConfig: { childrenField: 'children', expandAll: true },
     columns: columns.value,
   },
 });
-watch(columns, (value) => gridApi.setGridOptions({ columns: value }));
+watch(columns, (value) =>
+  gridApi.setGridOptions({ columns: value, cellConfig: cellConfig.value }),
+);
+interface Filters {
+  enabled?: number;
+  sysRoleCode?: string;
+  sysRoleName?: string;
+}
+const filters = shallowRef<Filters>({});
+const hiddenCount = useQueryLayout(actionContainer, () => formApi, filters);
+const {
+  rows,
+  failed,
+  loading,
+  reload: loadSysRoleTree,
+  render,
+} = useTreeQuery(
+  () => gridApi.grid,
+  getSysRoleTree,
+  (items) => {
+    const { enabled, sysRoleName, sysRoleCode } = filters.value;
+    const name = sysRoleName?.toLowerCase();
+    const code = sysRoleCode?.toLowerCase();
+    return buildTreeNodes(items, {
+      getId: (row) => row.sysRoleId,
+      getTitle: (row) => row.sysRoleName,
+      matches: (row) =>
+        (enabled === undefined || Number(row.enabled) === enabled) &&
+        (!name || row.sysRoleName.toLowerCase().includes(name)) &&
+        (!code || row.sysRoleCode.toLowerCase().includes(code)),
+    });
+  },
+);
 watch(loading, (value) => gridApi.setLoading(value));
 
-let filters: { enabled?: number; keyword?: string } = {};
-async function search(values: typeof filters) {
-  filters = values;
-  const keyword = values.keyword?.toLowerCase();
-  const nodes = buildTreeNodes(rows.value, {
-    getId: (row) => row.sysRoleId,
-    getTitle: (row) => row.sysRoleName,
-    matches: (row) =>
-      (values.enabled === undefined ||
-        Number(row.enabled) === values.enabled) &&
-      (!keyword ||
-        [row.sysRoleName, row.sysRoleCode].some((value) =>
-          value.toLowerCase().includes(keyword),
-        )),
-  });
-  await gridApi.grid.loadData(nodes);
-  await gridApi.grid.setAllTreeExpand(true);
-}
-
-async function loadSysRoleTree() {
-  failed.value = false;
-  loading.value = true;
-  try {
-    rows.value = await getSysRoleTree();
-    await search(filters);
-  } catch {
-    failed.value = true;
-  } finally {
-    loading.value = false;
-  }
+function search(values: Filters) {
+  filters.value = values;
+  return render();
 }
 onMounted(loadSysRoleTree);
 
@@ -164,17 +207,22 @@ function confirmChange(
   action: 'delete' | 'disable' | 'enable',
 ) {
   const remove = action === 'delete';
-  const actionText = $t(`resource.${action}`);
+  const actionText = $t(`common.action.${action}`);
   Modal.confirm({
-    title: $t('rights.confirm', { action: actionText, name: item.sysRoleName }),
-    content: remove ? undefined : $t('rights.independent'),
+    title: $t('common.message.confirmAction', {
+      action: actionText,
+      name: item.sysRoleName,
+    }),
+    content: remove ? undefined : $t('common.message.independent'),
     okText: actionText,
     okType: remove ? 'danger' : 'primary',
     async onOk() {
       await (remove
         ? deleteSysRoleById(item.sysRoleId)
         : setSysRoleEnabled(item.sysRoleId, action === 'enable'));
-      message.success($t(remove ? 'resource.deleted' : 'resource.saved'));
+      message.success(
+        $t(remove ? 'common.message.deleted' : `common.message.${action}`),
+      );
       await loadSysRoleTree();
     },
   });
@@ -183,68 +231,87 @@ function actionsFor(item: SysRoleRow) {
   const toggleAction = item.enabled ? 'disable' : 'enable';
   const current = item.sysRoleId === currentRights.value?.sysRoleId;
   const changeable =
-    item.sysRoleCode !== 'ADMINISTRATOR' &&
+    item.sysRoleCode !== ADMINISTRATOR_ROLE_CODE &&
     (isAdmin.value || item.parentId === currentRights.value?.sysRoleId);
-  const actions = [
+  const actions: JoeTableActionItem[] = [
     {
-      text: $t('resource.edit'),
+      key: 'view',
+      type: 'view',
+      text: $t('common.action.detail'),
+      auth: `${permission}GetById`,
+      onClick: () => edit(item, true),
+    },
+    {
+      key: 'addChild',
+      type: 'addChild',
+      text: $t('common.action.addChild'),
+      auth: `${permission}Create`,
+      ifShow: isAdmin.value || current,
+      onClick: () => {
+        editor.value = { parent: item };
+      },
+    },
+    {
+      key: 'edit',
+      type: 'edit',
+      text: $t('common.action.edit'),
       auth: `${permission}UpdateById`,
       ifShow: changeable && hasPermission(`${permission}GetById`),
       onClick: () => edit(item),
     },
     {
-      text: $t('rights.auth'),
+      key: 'grant',
+      type: 'grant',
+      text: $t('admin.sysRoleAuth.title'),
       auth: 'Admin:Rights:SysRoleAuth:Tree',
       ifShow: item.parentId === currentRights.value?.sysRoleId,
       onClick: () => {
         grants.value = item;
       },
     },
-  ];
-  const addChild = {
-    text: $t('rights.addChild'),
-    auth: `${permission}Create`,
-    ifShow: isAdmin.value || current,
-    onClick: () => {
-      editor.value = { parent: item };
-    },
-  };
-  const dropdownActions = [
     {
-      text: $t('rights.detail'),
-      auth: `${permission}GetById`,
-      onClick: () => edit(item, true),
-    },
-    {
-      text: $t(`resource.${toggleAction}`),
-      auth: `${permission}Enabled`,
-      ifShow: changeable,
-      onClick: () => confirmChange(item, toggleAction),
-    },
-    {
-      text: $t('resource.delete'),
+      key: 'delete',
+      type: 'delete',
+      text: $t('common.action.delete'),
       auth: `${permission}DeleteById`,
-      danger: true,
       ifShow: changeable,
       onClick: () => confirmChange(item, 'delete'),
     },
   ];
-  if (actions.every((a) => a.ifShow && hasPermission(a.auth)))
-    dropdownActions.unshift(addChild);
-  else actions.push(addChild);
-  return isMobile.value
-    ? { dropdownActions: [...actions, ...dropdownActions] }
-    : { actions, dropdownActions };
+  const dropdownActions: JoeTableActionItem[] = [
+    {
+      key: toggleAction,
+      type: toggleAction,
+      text: $t(`common.action.${toggleAction}`),
+      auth: `${permission}Enabled`,
+      ifShow: changeable,
+      onClick: () => confirmChange(item, toggleAction),
+    },
+  ];
+  return { actions, dropdownActions };
 }
 </script>
 <template>
   <Page auto-content-height>
-    <div class="flex h-full min-h-0 flex-col gap-3">
-      <section class="card-box @container p-3"><QueryForm /></section>
-      <div class="min-h-0 flex-1">
+    <div class="flex h-full min-h-0 min-w-0 flex-col gap-2">
+      <section class="@container shrink-0 rounded-md bg-card p-2">
+        <QueryForm
+          class="[--vben-form-compact-padding:0px] [--vben-form-compact-row-gap:0.5rem]"
+        >
+          <template #expand-after>
+            <span
+              v-if="hiddenCount"
+              class="-ms-2 text-xs font-medium tabular-nums text-primary"
+            >
+              {{ `(${hiddenCount})` }}
+            </span>
+          </template>
+        </QueryForm>
+      </section>
+      <div ref="actionContainer" class="min-h-0 min-w-0 flex-1">
         <Grid>
           <template #toolbar-tools>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-1 md:gap-2">
               <Button
                 v-if="hasPermission(`${permission}Create`)"
                 type="primary"
@@ -257,27 +324,29 @@ function actionsFor(item: SysRoleRow) {
                 "
               >
                 <template #icon><Plus class="size-4" /></template>
-                {{ $t('rights.addRole') }}
+                {{ $t('admin.sysRole.add') }}
               </Button>
               <Button
-                :title="$t('resource.expand')"
+                type="text"
+                :title="$t('common.action.expand')"
                 @click="gridApi.grid.setAllTreeExpand(true)"
               >
                 <ChevronsDown v-if="isMobile" class="size-4" />
-                <span v-else>{{ $t('resource.expand') }}</span>
+                <span v-else>{{ $t('common.action.expand') }}</span>
               </Button>
               <Button
-                :title="$t('resource.collapse')"
+                type="text"
+                :title="$t('common.action.collapse')"
                 @click="gridApi.grid.setAllTreeExpand(false)"
               >
                 <ChevronsDown v-if="isMobile" class="size-4 rotate-180" />
-                <span v-else>{{ $t('resource.collapse') }}</span>
+                <span v-else>{{ $t('common.action.collapse') }}</span>
               </Button>
             </div>
             <Button
               type="text"
               :loading="loading"
-              :title="$t('resource.refresh')"
+              :title="$t('common.action.refresh')"
               @click="loadSysRoleTree"
             >
               <template #icon>
@@ -291,22 +360,33 @@ function actionsFor(item: SysRoleRow) {
             >
               <component
                 :is="
-                  node.row.sysRoleCode === 'ADMINISTRATOR'
+                  node.row.sysRoleCode === ADMINISTRATOR_ROLE_CODE
                     ? LockKeyhole
                     : UserRoundPen
                 "
                 class="size-4 text-primary shrink-0"
               />
-              <span class="truncate" :title="node.title">{{ node.title }}</span>
-              <Tag v-if="node.key === currentRights?.sysRoleId" color="blue">{{
-                $t('business.current')
-              }}</Tag>
-              <Tag
-                v-if="node.row.sysRoleCode === 'ADMINISTRATOR'"
-                color="purple"
+              <span
+                class="flex min-w-0 flex-col items-start md:flex-row md:items-center md:gap-2"
               >
-                {{ $t('business.builtIn') }}
-              </Tag>
+                <span class="max-w-full truncate" :title="node.title">{{
+                  node.title
+                }}</span>
+                <span class="flex gap-1 empty:hidden">
+                  <Tag
+                    v-if="node.key === currentRights?.sysRoleId"
+                    color="blue"
+                  >
+                    {{ $t('common.status.current') }}
+                  </Tag>
+                  <Tag
+                    v-if="node.row.sysRoleCode === ADMINISTRATOR_ROLE_CODE"
+                    color="purple"
+                  >
+                    {{ $t('common.status.builtIn') }}
+                  </Tag>
+                </span>
+              </span>
             </span>
           </template>
           <template #code="{ row: node }">
@@ -317,24 +397,33 @@ function actionsFor(item: SysRoleRow) {
           <template #status="{ row: node }">
             <Tag :color="node.row.enabled ? 'green' : undefined">
               {{
-                $t(node.row.enabled ? 'resource.enabled' : 'resource.disabled')
+                $t(
+                  node.row.enabled
+                    ? 'common.status.enabled'
+                    : 'common.status.disabled',
+                )
               }}
             </Tag>
           </template>
           <template #actions="{ row: node }">
-            <VbenTableAction
+            <JoeTableAction
               align="center"
               :has-permission="hasPermission"
-              :more-text="$t('resource.more')"
+              :more-text="$t('common.action.more')"
               v-bind="actionsFor(node.row)"
+              :max-visible="maxVisible"
             />
           </template>
           <template #empty>
             <Button v-if="failed" type="link" @click="loadSysRoleTree">
-              {{ $t('business.retry') }}
+              {{ $t('common.message.retryHint') }}
             </Button>
             <span v-else>{{
-              $t(rows.length ? 'business.noMatches' : 'rights.noItems')
+              $t(
+                rows.length
+                  ? 'common.message.noMatches'
+                  : 'common.message.noItems',
+              )
             }}</span>
           </template>
         </Grid>

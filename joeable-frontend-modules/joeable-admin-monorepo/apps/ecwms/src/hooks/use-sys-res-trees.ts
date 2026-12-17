@@ -10,7 +10,7 @@ export function useSysResTrees() {
   const trees = shallowRef<SysResTreeOption[]>([]);
   const treeOptions = computed(() =>
     trees.value.map(({ code, label, website }) => {
-      const key = `resource.${code}`;
+      const key = `admin.sysRes.tree.${code}`;
       return { label: $te(key) ? $t(key) : label, value: code, website };
     }),
   );

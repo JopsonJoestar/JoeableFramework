@@ -20,6 +20,10 @@ public class SysRes extends CrudEntity {
     @Schema(description = "资源 ID")
     private String sysResId;
 
+    @TableField(value = "sys_app_id", updateStrategy = FieldStrategy.NEVER)
+    @Schema(description = "所属应用主键")
+    private String sysAppId;
+
     @TableField(value = "parent_id")
     @Schema(description = "父资源 ID 或资源树根标识")
     private String parentId;

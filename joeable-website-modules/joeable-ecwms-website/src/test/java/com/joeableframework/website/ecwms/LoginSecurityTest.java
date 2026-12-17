@@ -1,14 +1,31 @@
 package com.joeableframework.website.ecwms;
 
 import com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
-import com.joeableframework.admin.modules.rights.domain.dto.result.SysResMenu;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
+import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictPageQuery;
+import com.joeableframework.admin.modules.basedata.domain.dto.result.SysFileRow;
+import com.joeableframework.admin.modules.basedata.domain.dto.result.SysFileUploadResult;
 import com.joeableframework.admin.modules.basedata.facade.ISysDictFacade;
+import com.joeableframework.admin.modules.basedata.facade.impl.SysFileFacade;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictItemMapper;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysFileMapper;
+import com.joeableframework.admin.modules.basedata.mapper.SysFilePartMapper;
+import com.joeableframework.admin.modules.logging.domain.dto.result.SysLogDetail;
+import com.joeableframework.admin.modules.logging.domain.dto.result.SysLogRow;
+import com.joeableframework.admin.modules.logging.domain.dto.result.SysLoginLogDetail;
+import com.joeableframework.admin.modules.logging.domain.entity.SysLog;
+import com.joeableframework.admin.modules.logging.domain.entity.SysLoginLog;
+import com.joeableframework.admin.modules.logging.facade.ISysLogFacade;
+import com.joeableframework.admin.modules.logging.facade.ISysLoginLogFacade;
+import com.joeableframework.admin.modules.logging.filter.TraceIdFilter;
+import com.joeableframework.admin.modules.logging.mapper.SysLogMapper;
+import com.joeableframework.admin.modules.logging.mapper.SysLoginLogMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysOrgMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysResMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysRightsExtraMapper;
@@ -20,8 +37,10 @@ import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.domain.session.LoginSession;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
+import com.joeableframework.admin.modules.system.session.LoginCredentialStore.SessionRevocation;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
+import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.ServiceUnavailableException;
 import com.joeableframework.core.security.LoginUserIdProvider;
 import com.joeableframework.security.principal.LoginUserDetails;
@@ -30,9 +49,11 @@ import com.joeableframework.website.ecwms.config.StaticResourceSecurityConfigura
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
@@ -45,6 +66,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.ProviderManager;
@@ -74,19 +96,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -94,7 +120,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringJUnitWebConfig(LoginSecurityTest.TestConfiguration.class)
-@MockitoBean(types = {SysDictMapper.class, SysDictItemMapper.class, SysUserMapper.class, LettuceConnectionFactory.class})
+@MockitoBean(types = {SysDictMapper.class, SysDictItemMapper.class, SysFileMapper.class,
+        SysFilePartMapper.class, SysUserMapper.class, LettuceConnectionFactory.class})
 class LoginSecurityTest {
 
     private static final List<String> ROOT_IDS = Arrays.stream(SysResTreeEnum.values()).map(SysResTreeEnum::getId).toList();
@@ -126,6 +153,16 @@ class LoginSecurityTest {
     @MockitoBean
     private ISysDictFacade sysDictFacade;
     @MockitoBean
+    private SysFileFacade sysFileFacade;
+    @MockitoBean
+    private ISysLoginLogFacade sysLoginLogFacade;
+    @MockitoBean
+    private SysLoginLogMapper sysLoginLogMapper;
+    @MockitoBean
+    private ISysLogFacade sysLogFacade;
+    @MockitoBean
+    private SysLogMapper sysLogMapper;
+    @MockitoBean
     private SysRightsMapper sysRightsMapper;
     @MockitoBean
     private SysRightsExtraMapper sysRightsExtraMapper;
@@ -146,10 +183,22 @@ class LoginSecurityTest {
     private final SysUser sysUser = new SysUser();
     private MockMvc mvc;
 
+    @BeforeAll
+    static void registerProjectionsForMockMappers() {
+        // 本测试不启动数据源，Lambda 查询仍需实体字段映射。
+        var configuration = new MybatisConfiguration();
+        configuration.addMapper(SysResMapper.class);
+        configuration.addMapper(SysRightsExtraMapper.class);
+        configuration.addMapper(SysRoleAuthMapper.class);
+    }
+
     @BeforeEach
     void setUp(@Autowired WebApplicationContext context) {
+        when(sysLoginLogMapper.insert(any(SysLoginLog.class))).thenReturn(1);
+        when(sysLogMapper.insert(any(SysLog.class))).thenReturn(1);
         mvc = MockMvcBuilders.webAppContextSetup(context)
-                .addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+                .addFilters(context.getBean(TraceIdFilter.class),
+                        context.getBean("springSecurityFilterChain", Filter.class)).build();
         sysUser.setSysUserId("user");
         sysUser.setSysUserCode("account");
         sysUser.setSysUserName("Fixture");
@@ -159,7 +208,7 @@ class LoginSecurityTest {
         identity.setSysUserName(sysUser.getSysUserName());
         identity.setSysRightsId("rights");
         identity.setSysRoleId("role");
-        identity.setSysRoleCode("STAFF");
+        identity.setSysRoleCode("001001");
         identity.setSysRoleName("Staff");
         identity.setSysOrgId("org");
         identity.setSysOrgCode("001");
@@ -211,6 +260,39 @@ class LoginSecurityTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
         }
         verifyNoInteractions(loginCredentialStore, sysUserService);
+    }
+
+    @Test
+    void selfServiceUsesBearerIdentityWithoutFileOrUserManagementPermissions() throws Exception {
+        for (var request : List.of(get("/system/profile/detail"), get("/system/profile/avatar"),
+                get("/rights/sys-user/avatar").param("sysUserId", "other"),
+                post("/system/profile/update"), post("/system/profile/change-pwd"),
+                post("/system/profile/upload-avatar"), post("/system/profile/reset-avatar"))) {
+            mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+        }
+        verifyNoInteractions(sysUserService, sysFileFacade);
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        sysUser.setAvatarFileId("mine");
+        sysUser.setSysUserPwd("secret");
+        when(sysUserService.getOptById("user")).thenReturn(Optional.of(sysUser));
+        when(sysUserService.getAvatarFileIdById("user")).thenReturn(Optional.of("mine"));
+        mvc.perform(get("/system/profile/detail").param("sysUserId", "other")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.sysUserName").value("Fixture"))
+                .andExpect(jsonPath("$.data.avatarFileId").value("mine"))
+                .andExpect(jsonPath("$.data.sysUserPwd").doesNotExist());
+        mvc.perform(get("/system/profile/avatar").param("sysFileId", "other")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/rights/sys-user/avatar").param("sysUserId", "other")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk());
+        verify(sysFileFacade).doGetAvatar(eq("other"), eq(false), any());
+        verify(sysFileFacade).doGetAvatar(eq("user"), eq(false), any());
+        verify(sysFileFacade, never()).doPreview(eq("other"), any());
+        verify(sysUserService, never()).getOptById("other");
     }
 
     @Test
@@ -294,7 +376,7 @@ class LoginSecurityTest {
                     .andExpect(status().isOk()).andExpect(content().string("ready"));
             mvc.perform(post("/partner/status")).andExpect(status().isForbidden());
             String expiredToken = "a".repeat(64) + "." + "b".repeat(43);
-            when(loginCredentialStore.revokeSession(expiredToken)).thenReturn(true);
+            when(loginCredentialStore.revokeSession(expiredToken)).thenReturn(new SessionRevocation(true, null));
             mvc.perform(post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
             mvc.perform(post("/inventory/stock")).andExpect(status().isOk())
@@ -348,7 +430,7 @@ class LoginSecurityTest {
     private void mockSingleIdentityLogin() {
         sysUser.setSysUserPwd(passwordEncoder.encode("fixture-password"));
         when(sysUserService.getBySysUserCode("account")).thenReturn(Optional.of(sysUser));
-        when(sysUserService.updateLoginFailuresById(sysUser, 0, null, null)).thenReturn(true);
+        when(sysUserService.clearPasswordFailures(sysUser)).thenReturn(true);
         when(sysUserService.updateLastLoginById(eq(sysUser), any(LocalDateTime.class), anyString())).thenReturn(true);
         when(sysRightsMapper.listBySysUserId("user")).thenReturn(List.of(identity));
         when(loginCredentialStore.issueSession("user", "rights")).thenReturn("valid");
@@ -367,7 +449,7 @@ class LoginSecurityTest {
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
         verify(loginCredentialStore, never()).getSession("stale");
         mvc.perform(get(DETAIL)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
-        when(loginCredentialStore.revokeSession("valid")).thenReturn(true);
+        when(loginCredentialStore.revokeSession("valid")).thenReturn(new SessionRevocation(true, null));
         var logout = post("/system/login/sign-out").header(HttpHeaders.AUTHORIZATION, "Bearer valid");
         mvc.perform(logout).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         mvc.perform(logout).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
@@ -398,10 +480,38 @@ class LoginSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.DATA_SCOPE").isArray());
-        identity.setSysRoleCode("ADMINISTRATOR");
+        identity.setSysRoleCode("001");
         when(sysDictFacade.doSync()).thenReturn(R.ok(null));
         mvc.perform(post("/basedata/sys-dict/sync").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+    }
+
+    @Test
+    void dictionaryPageBindsKeywordWithExistingFiltersAndRejectsOverlongSearches() throws Exception {
+        String page = "/basedata/sys-dict/page";
+        identity.setSysRoleCode("001");
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysDictFacade.doPageGrid(any())).thenReturn(R.ok(new PageResult<>(List.of(), 0)));
+
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .param("page", "2").param("pageSize", "10").param("keyword", "data_%")
+                        .param("sysDictCode", "DATA").param("sysDictName", "范围")
+                        .param("enabled", "true").param("fixed", "false"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.items").isArray()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .param("page", "1").param("pageSize", "10").param("keyword", "a".repeat(101)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
+                .andExpect(jsonPath("$.data.errors[0].field").value("keyword"));
+
+        var query = ArgumentCaptor.forClass(SysDictPageQuery.class);
+        verify(sysDictFacade).doPageGrid(query.capture());
+        assertThat(query.getValue().getKeyword()).isEqualTo("data_%");
+        assertThat(query.getValue().getSysDictCode()).isEqualTo("DATA");
+        assertThat(query.getValue().getSysDictName()).isEqualTo("范围");
+        assertThat(query.getValue().getEnabled()).isTrue();
+        assertThat(query.getValue().getFixed()).isFalse();
     }
 
     @Test
@@ -421,7 +531,7 @@ class LoginSecurityTest {
                 .andExpect(jsonPath("$.data[0].website").value(true))
                 .andExpect(jsonPath("$.data[1].code").value("SYS_RES_PDA_TREE"))
                 .andExpect(jsonPath("$.data[1].label").value("手持终端"));
-        identity.setSysRoleCode("ADMINISTRATOR");
+        identity.setSysRoleCode("001");
         mvc.perform(get(options).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         for (SysResTreeEnum tree : SysResTreeEnum.values()) {
@@ -440,7 +550,7 @@ class LoginSecurityTest {
 
     @Test
     void contextUsesOnlyTheAuthenticatedIdentityAndPrunesEmptyFolders() throws Exception {
-        String root = SysResTreeEnum.SYS_RES_WEB_ROOT.getId();
+        String root = SysResTreeEnum.SYS_RES_WEB_TREE.getId();
         var folder = menu("folder", root, SysResTypeEnum.FOLDER);
         var page = menu("page", "folder", SysResTypeEnum.MENU);
         page.setRouteName("Inventory");
@@ -451,9 +561,13 @@ class LoginSecurityTest {
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
                 .thenReturn(Set.of(PERMISSION));
-        when(sysResMapper.listWebsiteMenusBySysRoleId("role", false, root))
-                .thenReturn(List.of(page, menu("empty", root, SysResTypeEnum.FOLDER), folder, menu("other", root, SysResTypeEnum.MENU)));
+        when(sysRoleAuthMapper.<String>selectObjs(any())).thenReturn(List.of("PAGE", "other", "button", "orphan"));
+        when(sysResMapper.selectList(any()))
+                .thenReturn(List.of(page, menu("empty", root, SysResTypeEnum.FOLDER), folder,
+                        menu("hidden", "empty", SysResTypeEnum.MENU), menu("other", root, SysResTypeEnum.MENU),
+                        menu("orphan", "disabled", SysResTypeEnum.MENU)));
 
+        when(sysUserService.getAvatarFileIdById("user")).thenReturn(Optional.of("my-avatar"));
         mvc.perform(get("/system/login/context").param("sysRoleId", "other").param("sysUserId", "other")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
@@ -463,13 +577,14 @@ class LoginSecurityTest {
                 .andExpect(jsonPath("$.data.currentRights.sysUserCode").value("account"))
                 .andExpect(jsonPath("$.data.currentRights.sysUserName").value("Fixture"))
                 .andExpect(jsonPath("$.data.currentRights.sysRoleId").value("role"))
-                .andExpect(jsonPath("$.data.currentRights.sysRoleCode").value("STAFF"))
+                .andExpect(jsonPath("$.data.currentRights.sysRoleCode").value("001001"))
                 .andExpect(jsonPath("$.data.currentRights.sysRoleName").value("Staff"))
                 .andExpect(jsonPath("$.data.currentRights.sysOrgId").value("org"))
                 .andExpect(jsonPath("$.data.currentRights.sysOrgCode").value("001"))
                 .andExpect(jsonPath("$.data.currentRights.sysOrgName").value("Org"))
                 .andExpect(jsonPath("$.data.currentRights.length()").value(10))
-                .andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data.length()").value(4))
+                .andExpect(jsonPath("$.data.avatarFileId").value("my-avatar"))
                 .andExpect(jsonPath("$.data.permissions[0]").value(PERMISSION))
                 .andExpect(jsonPath("$.data.menus.length()").value(2))
                 .andExpect(jsonPath("$.data.menus[0].children[0].routeMeta.icon").value("lucide:house"))
@@ -478,23 +593,40 @@ class LoginSecurityTest {
         verify(loginCredentialStore).getSession("valid");
         verify(sysRightsMapper).getBySysUserIdAndSysRightsId("user", "rights");
         verify(sysResMapper).listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS));
-        verifyNoInteractions(sysUserService);
+        verify(sysUserService).getAvatarFileIdById("user");
+        verify(sysUserService, never()).getAvatarFileIdById("other");
     }
 
     @Test
     void contextSupportsAdministratorAndEmptyNavigation() throws Exception {
-        identity.setSysRoleCode("ADMINISTRATOR");
+        identity.setSysRoleCode("001");
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         mvc.perform(get("/system/login/context").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.menus").isEmpty())
                 .andExpect(jsonPath("$.data.permissions").isEmpty());
-        verify(sysResMapper).listWebsiteMenusBySysRoleId("role", true, SysResTreeEnum.SYS_RES_WEB_ROOT.getId());
+        verify(sysResMapper).selectList(any());
+        verify(sysRoleAuthMapper, never()).selectObjs(any());
     }
 
-    private static SysResMenu menu(String id, String parentId, SysResTypeEnum type) {
-        SysResMenu menu = new SysResMenu();
+    @Test
+    void contextWithoutGrantsSkipsTheMenuQueryAndButtonsAloneDoNotGrantTheirPage() throws Exception {
+        String root = SysResTreeEnum.SYS_RES_WEB_TREE.getId();
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysRoleAuthMapper.<String>selectObjs(any())).thenReturn(List.of()).thenReturn(List.of("button"));
+        when(sysResMapper.selectList(any())).thenReturn(List.of(menu("page", root, SysResTypeEnum.MENU)));
+        mvc.perform(get("/system/login/context").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.menus").isEmpty());
+        verify(sysResMapper, never()).selectList(any());
+        mvc.perform(get("/system/login/context").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.menus").isEmpty());
+        verify(sysResMapper).selectList(any());
+    }
+
+    private static SysRes menu(String id, String parentId, SysResTypeEnum type) {
+        SysRes menu = new SysRes();
         menu.setSysResId(id);
         menu.setParentId(parentId);
         menu.setSysResType(type);
@@ -525,11 +657,14 @@ class LoginSecurityTest {
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
-                .thenReturn(Set.of(PERMISSION)).thenReturn(Set.of(PERMISSION)).thenReturn(Set.of());
-        when(sysRightsExtraMapper.listOrgCodesBySysRightsId("rights")).thenReturn(Set.of("002")).thenReturn(Set.of("003"));
+                .thenReturn(Set.of(PERMISSION)).thenReturn(Set.of(PERMISSION)).thenReturn(Set.of(PERMISSION)).thenReturn(Set.of());
+        when(sysRightsExtraMapper.<String>selectObjs(any()))
+                .thenReturn(List.of("001002")).thenReturn(List.of("001003")).thenReturn(List.of());
         var observed = new ArrayList<Set<String>>();
-        when(sysUserService.getOptById("user")).thenAnswer(invocation -> {
+        identity.setDataScopeCode("3");
+        when(sysUserService.getManagementDetail("user", false)).thenAnswer(invocation -> {
             var principal = SecurityUtil.requireLoginUser();
+            assertThat(principal.getDataScopeCode()).isEqualTo("3");
             assertThat(principal.getSysRightsId()).isEqualTo("rights");
             assertThat(principal.getSysOrgCode()).isEqualTo("001");
             assertThat(principal.getPassword()).isNull();
@@ -545,10 +680,132 @@ class LoginSecurityTest {
         assertThat(result.getRequest().getSession(false)).isNull();
         assertThat(audit.getLoginUserId()).isEmpty();
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
-        assertThat(observed).containsExactly(Set.of("002"), Set.of("003"));
+        assertThat(observed).containsExactly(Set.of("001002"), Set.of("001003"), Set.of());
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.empty());
         mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4001));
+    }
+
+    @Test
+    void asynchronouslyRecordsSuccessfulAndFailedFileOperations(@Autowired WebApplicationContext context) throws Exception {
+        // 复用的上下文可能仍有上一个用例的异步写入，先等操作日志队列排空。
+        context.getBean("joeableSysLogExecutor", ThreadPoolTaskExecutor.class)
+                .submit(() -> {}).get(5, TimeUnit.SECONDS);
+        clearInvocations(sysLogMapper);
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:BaseData:SysFile:DeleteById"));
+        when(sysFileFacade.doDeleteById("file")).thenReturn(R.ok(), R.fail(ResultCode.RESOURCE_NOT_FOUND));
+        for (int code : new int[]{0, 4004}) {
+            mvc.perform(post("/basedata/sys-file/delete-by-id").param("sysFileId", "file")
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                    .andExpect(jsonPath("$.code").value(code));
+        }
+        var logs = ArgumentCaptor.forClass(SysLog.class);
+        verify(sysLogMapper, timeout(5000).times(2)).insert(logs.capture());
+        assertThat(logs.getAllValues()).extracting(SysLog::getResultCode).containsExactly(0, 4004);
+        assertThat(logs.getAllValues()).extracting(SysLog::getSuccess).containsExactly(true, false);
+        assertThat(logs.getAllValues()).extracting(SysLog::getTraceId).doesNotHaveDuplicates();
+        assertThat(logs.getAllValues()).allSatisfy(log -> {
+            assertThat(log.getOperatorId()).isEqualTo("user");
+            assertThat(log.getRoutePattern()).isEqualTo("/basedata/sys-file/delete-by-id");
+            assertThat(log.getTraceId()).matches("[0-9a-f]{32}");
+        });
+    }
+
+    @Test
+    void operationLogPageAndDetailsUseIndependentPermissions() throws Exception {
+        String page = "/logging/sys-log/page?page=1&pageSize=10";
+        String detail = "/logging/sys-log/get-by-id?sysLogId=log";
+        mvc.perform(get(page)).andExpect(jsonPath("$.code").value(4001));
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        var row = new SysLogRow();
+        row.setOperatorCode("user");
+        row.setOperatorName("姓名");
+        var log = new SysLogDetail();
+        log.setOperatorId("deleted");
+        when(sysLogFacade.doPageGrid(any())).thenReturn(new PageResult<>(List.of(row), 1));
+        when(sysLogFacade.doGetById("log")).thenReturn(log);
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(4003));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:Logging:SysLog:Page"));
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.items[0].operatorCode").value("user"))
+                .andExpect(jsonPath("$.data.items[0].operatorName").value("姓名"));
+        mvc.perform(get(detail).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(4003));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:Logging:SysLog:GetById"));
+        mvc.perform(get(detail).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.operatorId").value("deleted"))
+                .andExpect(jsonPath("$.data.operatorName").doesNotExist());
+    }
+
+    @Test
+    void loginLogPageAndDetailsUseIndependentPermissions() throws Exception {
+        String page = "/logging/sys-login-log/page?page=1&pageSize=10";
+        String detail = "/logging/sys-login-log/get-by-id?sysLoginLogId=log";
+        mvc.perform(get(page)).andExpect(jsonPath("$.code").value(4001));
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysLoginLogFacade.doPageGrid(any())).thenReturn(new PageResult<>(List.of(), 0));
+        when(sysLoginLogFacade.doGetById("log")).thenReturn(new SysLoginLogDetail());
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(4003));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:Logging:SysLoginLog:Page"));
+        mvc.perform(get(page).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(0));
+        mvc.perform(get(page).param("eventType", "INVALID").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(jsonPath("$.code").value(4000));
+        mvc.perform(get(page).param("startTime", "2026-01-02 00:00:00").param("endTime", "2026-01-01 00:00:00")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(4000));
+        mvc.perform(get(detail).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(4003));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:Logging:SysLoginLog:GetById"));
+        mvc.perform(get(detail).header(HttpHeaders.AUTHORIZATION, "Bearer valid")).andExpect(jsonPath("$.code").value(0));
+    }
+
+    @Test
+    void authenticatedUploadNeedsNoFileMenuAndNeverExposesStorageLocations() throws Exception {
+        String path = "/basedata/sys-file/upload";
+        mvc.perform(multipart(path).file("file", new byte[]{42})).andExpect(jsonPath("$.code").value(4001));
+        verifyNoInteractions(sysFileFacade);
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        var result = new SysFileUploadResult();
+        result.setSysFileId("new");
+        result.setHasThumbnail(true);
+        when(sysFileFacade.doUpload(any())).thenReturn(result);
+        mvc.perform(multipart(path).file("file", new byte[]{42}).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.sysFileId").value("new"))
+                .andExpect(jsonPath("$.data.hasThumbnail").value(true))
+                .andExpect(jsonPath("$.data.filePath").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.fileUrl").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.platform").doesNotHaveJsonPath());
+        verify(sysFileFacade).doUpload(any());
+    }
+
+    @Test
+    void filePageDoesNotGrantAccessToContentOrDeletion() throws Exception {
+        String base = "/basedata/sys-file";
+        mvc.perform(get(base + "/page?page=1&pageSize=10")).andExpect(jsonPath("$.code").value(4001));
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Admin:BaseData:SysFile:Page"));
+        var row = new SysFileRow();
+        row.setUploaderName("上传人");
+        when(sysFileFacade.doPageGrid(any())).thenReturn(new PageResult<>(List.of(row), 1));
+        mvc.perform(get(base + "/page?page=1&pageSize=10").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.items[0].uploaderName").value("上传人"))
+                .andExpect(jsonPath("$.data.items[0].createId").doesNotHaveJsonPath());
+        for (var request : List.of(get(base + "/preview"), get(base + "/thumbnail"), get(base + "/download"), post(base + "/delete-by-id"))) {
+            mvc.perform(request.param("sysFileId", "file").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
+        }
     }
 
     @Test
@@ -611,12 +868,12 @@ class LoginSecurityTest {
             mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         }
-        verify(sysResMapper, never()).listByRootId(anyString());
-        identity.setSysRoleCode("ADMINISTRATOR");
+        verify(sysResMapper, never()).selectList(any());
+        identity.setSysRoleCode("001");
         mvc.perform(get(base + "/tree?treeCode=SYS_RES_WEB_TREE").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.children").isEmpty())
-                .andExpect(jsonPath("$.data.rootId").value(SysResTreeEnum.SYS_RES_WEB_ROOT.getId()));
+                .andExpect(jsonPath("$.data.rootId").value(SysResTreeEnum.SYS_RES_WEB_TREE.getId()));
         mvc.perform(get(base + "/tree?treeCode=unknown").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000));
         mvc.perform(post(base + "/create").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
@@ -635,7 +892,7 @@ class LoginSecurityTest {
     void preservesCollectionIndicesAndNestedFieldsInValidationErrors() throws Exception {
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
-        identity.setSysRoleCode("ADMINISTRATOR");
+        identity.setSysRoleCode("001");
         mvc.perform(post("/rights/sys-rights/create").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"sysUserId":"user","sysOrgId":"org","sysRoleId":"role","dataScope":"1",
@@ -663,7 +920,7 @@ class LoginSecurityTest {
     void reportsJsonBindingFailuresByFieldWithoutExposingRawValues() throws Exception {
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
-        identity.setSysRoleCode("ADMINISTRATOR");
+        identity.setSysRoleCode("001");
         for (String field : List.of("enabled", "dataScope")) {
             String value = field.equals("enabled") ? "null" : "\"invalid-scope\"";
             var response = mvc.perform(post("/rights/sys-rights/create").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
@@ -678,6 +935,33 @@ class LoginSecurityTest {
     }
 
     @Test
+    void creationRequiresAParentAndRoleCodesAreServerAssigned() throws Exception {
+        identity.setSysRoleCode("001");
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        for (String path : List.of("create", "update-by-id")) {
+            String required = path.equals("create") ? "\"parentId\":\"role\"" : "\"sysRoleId\":\"id\",\"sortNo\":1";
+            for (String code : List.of("null", "\"001\"", "\"001001\"")) {
+                mvc.perform(post("/rights/sys-role/" + path).header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                                .contentType(MediaType.APPLICATION_JSON).content("""
+                                        {"sysRoleName":"example",%s,"sysRoleCode":%s}
+                                        """.formatted(required, code)))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000));
+            }
+        }
+        for (var request : List.of(post("/rights/sys-org/create").content("""
+                        {"sysOrgName":"second root","sysOrgType":"C"}
+                        """), post("/rights/sys-role/create").content("""
+                        {"sysRoleName":"second root"}
+                        """))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid").contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4000))
+                    .andExpect(jsonPath("$.data.errors[0].field").value("parentId"));
+        }
+        verifyNoInteractions(sysRoleMapper, sysOrgMapper);
+    }
+
+    @Test
     void managementOperationsRequireTheirOwnPermission() throws Exception {
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
@@ -688,7 +972,7 @@ class LoginSecurityTest {
                         {"sysRoleId":"id","treeCode":"SYS_RES_WEB_TREE","sysResIds":[]}
                         """),
                 post("/rights/sys-org/create").content("""
-                        {"sysOrgName":"test","sysOrgType":"C"}
+                        {"parentId":"org","sysOrgName":"test","sysOrgType":"C"}
                         """),
                 post("/rights/sys-rights/delete-by-id?sysRightsId=id"),
                 post("/rights/sys-role/enabled").content("""
@@ -703,8 +987,8 @@ class LoginSecurityTest {
 
     @Test
     void allowsAdministratorWithoutAnExplicitGrant() throws Exception {
-        identity.setSysRoleCode("ADMINISTRATOR");
-        when(sysUserService.getOptById("user")).thenReturn(Optional.of(sysUser));
+        identity.setSysRoleCode("001");
+        when(sysUserService.getManagementDetail("user", true)).thenReturn(Optional.of(sysUser));
         when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
         when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
         mvc.perform(get(DETAIL).header(HttpHeaders.AUTHORIZATION, "Bearer valid"))

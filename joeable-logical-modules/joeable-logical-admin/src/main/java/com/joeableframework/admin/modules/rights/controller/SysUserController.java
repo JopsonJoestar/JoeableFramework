@@ -8,14 +8,16 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserResetPw
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserDetail;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserRow;
+import com.joeableframework.admin.modules.rights.facade.ISysUserAvatarFacade;
 import com.joeableframework.admin.modules.rights.facade.ISysUserFacade;
 import com.joeableframework.core.constant.RequestPathConstant;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.exception.InvalidArgumentException;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.security.annotation.HasPermission;
+import com.joeableframework.security.annotation.IsAuthenticated;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,19 +28,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+
 @RestController
 @RequestMapping("/rights/sys-user")
 @RequiredArgsConstructor
 public class SysUserController {
 
     private final ISysUserFacade sysUserFacade;
+    private final ISysUserAvatarFacade sysUserAvatarFacade;
+
+    @IsAuthenticated
+    @GetMapping("/avatar")
+    public void doGetAvatar(@RequestParam("sysUserId") @RequiredId String sysUserId,
+                            @RequestParam(value = "thumbnail", defaultValue = "false") Boolean thumbnail,
+                            HttpServletResponse response) throws IOException {
+        sysUserAvatarFacade.doGetAvatar(sysUserId, thumbnail, response);
+    }
 
     @GetMapping(RequestPathConstant.PAGE)
     @HasPermission("Admin:Rights:SysUser:Page")
     public R<PageResult<SysUserRow>> doPageGrid(@Valid @ModelAttribute SysUserPageQuery query) {
-        if (query.getSysOrgId() != null && Boolean.TRUE.equals(query.getUnassigned())) {
-            throw new InvalidArgumentException(null, "不能同时筛选组织和未分配身份");
-        }
         return R.ok(sysUserFacade.doPageGrid(query));
     }
 

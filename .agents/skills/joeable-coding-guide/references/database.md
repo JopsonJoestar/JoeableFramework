@@ -11,21 +11,37 @@
 | 基础表 | `BaseEntity` | `BaseMapper<T>` | 按业务声明 | `BaseService<M, T>` |
 | 审计、乐观锁和逻辑删除 | `CrudEntity` | `CrudMapper<T>` | `ICrudService<T>` | `CrudService<M, T>` |
 
-- 查询投影只作为返回类型。Mapper 和 Service 的实体泛型始终使用主表实体。项目 `CrudMapper` 已继承项目 `BaseMapper`。接入示例见 [MyBatis-Plus](../../../../joeable-starter-modules/_document/mybatisplus.md)。
+- 查询投影只作为返回类型。Mapper 和 Service 的实体泛型始终使用主表实体。项目 `CrudMapper` 已继承项目 `BaseMapper`。接入示例见 [MyBatis-Plus](../../../../joeable-document-modules/joeable-coding-document/src/framework/backend/mybatis-plus/index.md)。
 - 用 `@TableName(value = "表名")`、`@TableId(value = "主键列")`、`@TableField(value = "列名")` 显式映射表和列，包括同名列、审计字段、版本和删除标记。保留填充及更新策略。非持久化属性用 `@TableField(exist = false)`。
 - 标准 UUID 单主键用 Java `String` 和 `CHAR(32)`，只声明主键列名，由 Starter 统一配置 `IdType.ASSIGN_UUID`。数据库自增主键显式使用 `type = IdType.AUTO`。
 
 ### 表结构
 
 - 库、表、列名小写，以字母开头，单词用下划线分隔。允许字母后跟数字，如 `level3_name`，禁止独立的纯数字段，如 `level_3_name`。表名用单数，沿用模块前缀，避开目标 MySQL 版本的保留字。已交付的表或列改名、调整约束时按兼容迁移处理。
-- 新表仅主键声明 `NOT NULL`，其余列允许 `NULL`，业务必填由应用在写入前校验。主键声明 `PRIMARY KEY`。按筛选、关联和排序建普通索引，命名为 `idx_<表名>_<字段或用途>`。禁止新增唯一索引或 `UNIQUE` 约束。
+- 新表仅主键声明 `NOT NULL`，其余列允许 `NULL`，业务必填由应用在写入前校验。主键声明 `PRIMARY KEY`。
 - 布尔字段用 `BIT(1)`，精确数值用 `DECIMAL(p,s)`。按值域选择精度和符号，确保 Java 类型能完整承载。依赖 `CHECK` 约束时，确认目标 MySQL 版本会执行该约束。关联列的类型和符号属性保持一致。
 - 长度固定且尾随空格无业务意义时用 `CHAR(n)`。新业务列的 `VARCHAR` 最多 5000 字符，同时核对字符集、行大小和索引限制。更长的普通文本选择适合的 `TEXT` 类型，报文和日志按存储用途设计。若将长文本拆到扩展表，扩展表与主表通过主键一对一关联。
 
+### 索引与逻辑删除
+
+按业务键的唯一范围选用索引。复合业务键应包含限定范围的全部列，列的排序规则须与业务查重一致。
+
+| 业务要求 | 索引设计 |
+| --- | --- |
+| 按条件筛选、关联或排序 | 普通索引 `idx_<表名>_<字段或用途>` |
+| 业务键永久占用，删除后不可复用 | 唯一索引 `uk_<业务键>`，仅包含业务键，覆盖全部历史记录 |
+| 业务键仅在未删除记录中唯一，删除后可复用 | 使用 `0/NULL` 时建联合唯一索引 `uk_<业务键>_deleted`，列为业务键和 `deleted` |
+| 单表索引无法表达唯一范围 | 由应用按实际范围查重，按[查重与查询](#查重与查询)处理并发 |
+
+- MySQL 允许唯一索引中存在多个含 `NULL` 的键。应用写入有效记录前须校验必填业务键的每一列均非空，并确保 `deleted = 0`，避免绕过唯一约束。
+- 逻辑删除固定写 `1` 时，禁止直接对可复用业务键和 `deleted` 建联合唯一索引。同一业务键重建后再次删除会与历史记录冲突。已有 `0/1` 表可用[函数唯一索引](#可复用账号的唯一索引)兼容历史记录。
+- 存量表新增约束前，按目标索引核对重复数据、空值和历史 `deleted = 1` 记录。核对唯一冲突的业务处理，结合事务内的其他操作评估是否仍需串行，按[真实集成验收](test.md#真实集成验收)在本地 Docker 验证并发新增和多次删除重建。
+
 ### 查重与查询
 
-- 默认由应用按业务范围普通查重。可复用的业务键只查未删除记录，永久占用的键包含逻辑删除记录。并发请求可能同时查到不存在并分别写入，普通查重不保证并发唯一。
-- 仅在业务明确要求并发唯一时，按业务键设计覆盖所有写入实例的串行方案，范围包含查重、写入直至事务完成。已有的并发约定以对应业务文档为准。
+- 保留应用层查重并返回明确的业务提示。可复用的业务键只查未删除记录，永久占用的键包含逻辑删除记录。普通查重无法排除并发写入冲突。
+- 业务要求并发唯一且单表能表达时，优先用唯一索引保证。业务明确采用应用层并发控制的例外见 [Admin 业务键的唯一范围](#admin-业务键的唯一范围)。只转换当前写入预期的业务索引冲突，主键重复、未知索引和其他数据库异常沿用统一异常处理。按[事务与回滚](#事务与回滚)处理已写入的数据。
+- 单表索引无法表达且要求并发唯一时，按业务键设计覆盖所有写入实例的串行方案，范围包含查重、写入直至事务完成。已有的并发约定以对应业务文档为准。
 - 单表 CRUD、筛选、排序、分页和条件更新复用表级 Mapper 和 Lambda Wrapper。联表查询写在主表 Mapper XML 中，聚合、复杂动态查询和批量合并等现有能力无法直接表达的 SQL 也放入 XML。值用 `#{...}` 绑定，JDBC 使用参数化 SQL，禁止拼接外部值或 SQL 片段。
 
 按实际需要的结果选择方法。项目 [CrudService](../../../../joeable-starter-modules/joeable-starter-mybatis-plus/src/main/java/com/joeableframework/mybatisplus/service/CrudService.java) 已覆盖查询范围、逻辑删除和返回值约定时，必须优先使用下列入口。写入范围见[更新字段与并发控制](#更新字段与并发控制)。
@@ -55,7 +71,7 @@
 | `update_id` | `CHAR(32)` | 实体更新优先取当前用户，其次用实体已有值，均缺省时保留原值。局部更新仅在有当前用户时写入。实体策略为 `FieldStrategy.NOT_NULL`。 |
 | `update_time` | `DATETIME(3)` | 插入时与同次填充的创建时间一致，更新时刷新。 |
 | `version` | `BIGINT DEFAULT 0` | Java `Long`，`FieldFill.INSERT` 填 `0L`，实体更新用 `@Version` 匹配旧版本并递增，更新策略为 `FieldStrategy.NOT_NULL`。 |
-| `deleted` | `BIT(1) DEFAULT b'0'` | Java `Integer`，`FieldFill.INSERT` 填 `0`。逻辑删除入口写 `1`。 |
+| `deleted` | `BIT(1) NULL DEFAULT b'0'` | Java `Integer`，`FieldFill.INSERT` 填 `0`。Starter 默认 `0` 有效，逻辑删除写入 SQL `NULL`。 |
 
 ### 更新字段与并发控制
 
@@ -80,6 +96,7 @@ Starter 默认 `ALWAYS`，应用的 `mybatis-plus.global-config.db-config.update
 
 ## 推荐
 
+- 可复用业务键推荐采用 Starter 默认的 `0/NULL`。应用可显式覆盖 `mybatis-plus.global-config.db-config` 下的 `logic-delete-field`、`logic-not-delete-value` 和 `logic-delete-value`。显式配置 `logic-delete-value: 'NULL'` 时保留 YAML 引号。变更默认值前核对列定义、新增填充、唯一索引及自定义 SQL。
 - 库名体现应用用途。长文本影响主表高频读写时，可按访问需求拆到扩展表。
 - 关联查询时按列类型核对长度或精度、字符集和排序规则。关联通常控制在三张表以内，包含主表。超过时结合业务需要检查连接索引、执行计划、每行代表的对象及分页结果。
 - `IN` 集合先去重，按契约处理空集合，单次建议不超过 1000 项。分批查询要保持筛选、排序、分页和总数语义。
@@ -87,8 +104,41 @@ Starter 默认 `ALWAYS`，应用的 `mybatis-plus.global-config.db-config.update
 ## 示例
 
 - **选表**　`SysRights extends CrudEntity`，`SysRightsMapper extends CrudMapper<SysRights>`，`ISysRightsService extends ICrudService<SysRights>`，`SysRightsService extends CrudService<SysRightsMapper, SysRights> implements ISysRightsService`。四表查询按身份返回一行，见 [SysRightsMapper.xml](../../../../joeable-logical-modules/joeable-logical-admin/src/main/resources/mapper/rights/SysRightsMapper.xml)。
-- **查重**　[账号](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-user.md#账号维护)普通查重包含停用账号，逻辑删除后可重建。[角色编码](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-role.md)、[权限身份](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-rights.md)按各自业务键串行，[组织](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-org.md)按父级串行分配序号。
-- **隔离级别**　账号创建使用普通 `@Transactional`。[密码登录](../../../../joeable-logical-modules/joeable-logical-admin/_document/sys-login.md)遇到版本冲突后要在同一事务中重新读到已提交的新版本，使用 `READ_COMMITTED`。
+- **隔离级别**　[创建账号](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-user.md#账号维护)和[手工创建字典](../../../../joeable-document-modules/joeable-coding-document/src/admin/basedata/sys-dict.md)使用默认 `@Transactional`，由唯一索引保证并发唯一。涉及层级分配、关联状态或多表一致性的事务保留必要的隔离级别和锁。[密码登录](../../../../joeable-document-modules/joeable-coding-document/src/admin/system/sys-login.md)遇到版本冲突后要在同一事务中重新读到已提交的新版本，使用 `READ_COMMITTED`。
+
+### Admin 业务键的唯一范围
+
+[Admin 建表脚本](../../../../joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql)使用下列 10 个业务唯一索引。`deleted = 0` 的记录参与查重，停用仍占用业务键。逻辑删除将 `deleted` 置为 `NULL`，允许复用业务键。普通维护遇到对应业务键冲突返回 `4102`，自动编码分配、并发授权和批量同步冲突返回 `4109`。资源导入遇到权限码冲突时按路径返回 `4124` 并整批回滚。
+
+| 业务对象 | 唯一索引列（按建表顺序） | 查重范围 |
+| --- | --- | --- |
+| [用户账号](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-user.md#账号维护) | `sys_user_code, deleted` | 未删除账号，含停用账号 |
+| [角色编码](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-role.md) | `sys_role_code, deleted` | 未删除角色 |
+| [组织编码](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-org.md) | `sys_org_code, deleted` | 未删除组织 |
+| [用户权限身份](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-rights.md) | `sys_user_id, sys_org_id, sys_role_id, deleted` | 未删除身份 |
+| [额外组织](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-rights.md) | `sys_rights_id, deleted, sys_org_id` | 同一身份的未删除关联 |
+| [资源路由名称](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-res.md) | `sys_app_id, route_name, deleted` | 同一应用内未删除资源的非空路由名称 |
+| [资源权限码](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-res.md) | `permission, deleted` | 同一 Website 所有资源树中未删除资源的非空权限码 |
+| [角色授权](../../../../joeable-document-modules/joeable-coding-document/src/admin/rights/sys-role-auth.md) | `sys_role_id, deleted, sys_res_id` | 同一角色对同一资源未撤回的授权 |
+| [字典编码](../../../../joeable-document-modules/joeable-coding-document/src/admin/basedata/sys-dict.md) | `sys_dict_code, deleted` | 未删除字典 |
+| 字典项编码 | `sys_dict_id, sys_dict_item_code, deleted` | 同一字典的未删除明细 |
+
+组织和角色按父级串行分配编码。计算同级历史最大序号时包含已删除记录，达到上限后才回填空号。
+
+资源路由名称按 `sys_app_id` 和 `route_name` 精确查重，权限码跨应用查重。编辑时排除资源自身。无权限码的目录和菜单存 `NULL`。
+
+[文件与分片](../../../../joeable-document-modules/joeable-coding-document/src/admin/basedata/sys-file.md)保留普通索引，不建业务唯一索引。`SysFileRecorder.save()` 使用 `SERIALIZABLE` 和锁定读，对未删除文件的 URL 和全部历史记录的上传 ID 查重。分片按上传会话和分片编号锁定后检查状态并处理重传。
+
+### 可复用账号的唯一索引
+
+同一账号只允许一条有效记录，删除后可反复重建。Admin 使用第一种索引。应用显式使用固定删除值 `1` 时可选第二种。
+
+| 删除值 | MySQL 8.4 索引定义 |
+| --- | --- |
+| `NULL` | `UNIQUE KEY uk_sys_user_code_deleted (sys_user_code, deleted)` |
+| `1` | `UNIQUE KEY uk_sys_user_code_deleted (sys_user_code, (IF(deleted = 0, 0, NULL)))` |
+
+函数索引只在索引中把已删除记录映射为 `NULL`，表内仍保留 `0/1`。
 
 ### 唯一记录查询
 

@@ -26,29 +26,29 @@ const formSchema = computed((): VbenFormSchema[] => [
     component: 'VbenInput',
     componentProps: {
       autocomplete: 'username',
-      placeholder: $t('login.username'),
+      placeholder: $t('admin.login.username'),
     },
     fieldName: 'username',
-    label: $t('login.username'),
+    label: $t('admin.login.username'),
     rules: z
       .string()
-      .max(50, $t('login.accountInvalid'))
-      .regex(/\S/, $t('login.accountInvalid')),
+      .max(50, $t('admin.login.accountInvalid'))
+      .regex(/\S/, $t('admin.login.accountInvalid')),
   },
   {
     component: 'VbenInputPassword',
     componentProps: {
       autocomplete: 'current-password',
-      placeholder: $t('login.password'),
+      placeholder: $t('admin.login.password'),
     },
     fieldName: 'password',
-    label: $t('login.password'),
+    label: $t('admin.login.password'),
     rules: z
       .string()
       .refine(
         (value) =>
           /\S/.test(value) && new TextEncoder().encode(value).length <= 72,
-        $t('login.passwordInvalid'),
+        $t('admin.login.passwordInvalid'),
       ),
   },
 ]);
@@ -109,20 +109,28 @@ async function retry() {
 <template>
   <div>
     <div v-if="auth.contextFailed" class="space-y-5">
-      <h2 class="text-xl font-semibold">{{ $t('login.loadFailed') }}</h2>
+      <h2 class="text-xl font-semibold">{{ $t('admin.login.loadFailed') }}</h2>
       <VbenButton class="w-full" :loading="retrying" @click="retry">
-        {{ $t('login.retry') }}
+        {{ $t('common.action.retry') }}
       </VbenButton>
       <VbenButton variant="ghost" class="w-full" @click="auth.logout">
-        {{ $t('login.back') }}
+        {{ $t('admin.login.back') }}
       </VbenButton>
     </div>
     <form v-else-if="selection" @submit.prevent="confirmRights">
       <fieldset :disabled="auth.loginLoading">
-        <legend class="text-2xl font-bold">{{ $t('login.select') }}</legend>
+        <legend class="text-2xl font-bold">
+          {{ $t('admin.login.select') }}
+        </legend>
         <p class="text-muted-foreground mb-6 mt-2 break-words">
-          {{ selection.rightsOptions[0]?.sysUserName }}
-          · {{ selection.rightsOptions[0]?.sysUserCode }}
+          {{
+            [
+              selection.rightsOptions[0]?.sysUserName,
+              selection.rightsOptions[0]?.sysUserCode,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          }}
         </p>
         <div class="max-h-[44vh] space-y-3 overflow-y-auto p-1">
           <label
@@ -158,7 +166,11 @@ async function retry() {
                 "
                 class="text-muted-foreground block text-xs"
               >
-                {{ identity.sysOrgCode }} · {{ identity.sysRoleCode }}
+                {{
+                  [identity.sysOrgCode, identity.sysRoleCode]
+                    .filter(Boolean)
+                    .join(' · ')
+                }}
               </span>
             </span>
           </label>
@@ -170,7 +182,7 @@ async function retry() {
         :disabled="!selected"
         :loading="auth.loginLoading"
       >
-        {{ $t('login.confirm') }}
+        {{ $t('admin.login.confirm') }}
       </VbenButton>
       <VbenButton
         type="button"
@@ -179,17 +191,17 @@ async function retry() {
         :disabled="auth.loginLoading"
         @click="back"
       >
-        {{ $t('login.back') }}
+        {{ $t('admin.login.back') }}
       </VbenButton>
     </form>
     <template v-else>
       <p v-if="confirmFailed" role="alert" class="text-destructive mb-3">
-        {{ $t('login.ticketRetry') }}
+        {{ $t('admin.login.ticketRetry') }}
       </p>
       <AuthenticationLogin
         ref="loginForm"
-        :title="$t('login.title')"
-        :sub-title="$t('login.subtitle')"
+        :title="$t('admin.login.title')"
+        :sub-title="$t('admin.login.subtitle')"
         :form-schema="formSchema"
         :loading="auth.loginLoading"
         :show-code-login="false"

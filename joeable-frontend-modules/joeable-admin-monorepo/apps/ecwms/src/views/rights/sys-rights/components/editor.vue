@@ -15,8 +15,10 @@ import { formValidation, useVbenForm, z } from '#/adapter/form';
 import { SysDictCode } from '#/api/basedata/sys-dict/model';
 import { saveSysRights } from '#/api/rights/sys-rights';
 import { DataScope } from '#/api/rights/sys-rights/model';
+import { useEditorGuard } from '#/hooks/use-editor-guard';
 import { useSysRights } from '#/hooks/use-sys-rights';
 import { $t } from '#/locales';
+import { ADMINISTRATOR_ROLE_CODE, ROOT_ORG_CODE } from '#/utils/hierarchy';
 import { buildTreeNodes } from '#/utils/tree-util';
 
 const props = defineProps<{
@@ -26,10 +28,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ closed: []; saved: [] }>();
 const { options, detail, userId } = props;
-const { currentRights } = useSysRights();
+const { currentRights, isAdmin } = useSysRights();
 const orgs = buildTreeNodes(options.orgs, {
   getId: (row) => row.sysOrgId,
-  getTitle: (row) => `${row.sysOrgName} · ${row.sysOrgCode}`,
+  getTitle: (row) =>
+    [row.sysOrgName, row.sysOrgCode].filter(Boolean).join(' · '),
 });
 function setAvailability(items: typeof orgs) {
   for (const item of items) {
@@ -46,19 +49,39 @@ const allowed = (code: string) =>
   (options.dataScope === DataScope.DEPARTMENT &&
     code === currentRights.value?.sysOrgCode) ||
   options.extraOrgCodes.includes(code);
+function rootOrganization(id?: string) {
+  return options.orgs.some(
+    (org) => org.sysOrgId === id && org.sysOrgCode === ROOT_ORG_CODE,
+  );
+}
+
+function availableScopes(orgId?: string) {
+  const org = options.orgs.find((o) => o.sysOrgId === orgId);
+  const choices: string[] = [DataScope.SELF];
+  if (org && allowed(org.sysOrgCode)) choices.push(DataScope.DEPARTMENT);
+  if (includeChildren) choices.push(DataScope.SUBTREE);
+  if (
+    options.dataScope === DataScope.ALL &&
+    (isAdmin.value || currentRights.value?.sysOrgCode === ROOT_ORG_CODE)
+  )
+    choices.push(DataScope.ALL);
+
+  return choices;
+}
 const schema: VbenFormSchema[] = [
   {
     type: 'group',
-    title: $t('business.identity'),
+    title: $t('admin.sysRights.identity'),
     collapsible: false,
     children: [
       {
         component: 'TreeSelect',
         fieldName: 'sysOrgId',
-        label: $t('rights.org'),
-        defaultValue: detail?.sysOrgId,
+        label: $t('common.field.organization'),
+        defaultValue: detail?.sysOrgId ?? undefined,
         componentProps: {
           treeDefaultExpandAll: true,
+          showSearch: { treeNodeFilterProp: 'title' },
           treeData: orgs,
           disabled: !!detail,
           class: 'w-full',
@@ -68,51 +91,69 @@ const schema: VbenFormSchema[] = [
       {
         component: 'Select',
         fieldName: 'sysRoleId',
-        label: $t('rights.role'),
-        defaultValue: detail?.sysRoleId,
-        componentProps: {
-          disabled: !!detail,
-          class: 'w-full',
-          options: options.roles.map((r) => ({
-            label: `${r.sysRoleName} · ${r.sysRoleCode}`,
-            value: r.sysRoleId,
-            disabled: !r.enabled,
-          })),
+        dependencies: {
+          triggerFields: ['sysOrgId'],
+          resolve: ({ values }) => {
+            const root = rootOrganization(values.sysOrgId);
+            return {
+              componentProps: {
+                disabled: !!detail,
+                class: 'w-full',
+                showSearch: { optionFilterProp: 'label' },
+                options: options.roles.map((r) => ({
+                  label: [r.sysRoleName, r.sysRoleCode]
+                    .filter(Boolean)
+                    .join(' · '),
+                  value: r.sysRoleId,
+                  disabled:
+                    !r.enabled ||
+                    (!root && r.sysRoleCode === ADMINISTRATOR_ROLE_CODE),
+                })),
+              },
+              rules: z
+                .string()
+                .min(1)
+                .refine(
+                  (value) =>
+                    root ||
+                    !options.roles.some(
+                      (r) =>
+                        r.sysRoleId === value &&
+                        r.sysRoleCode === ADMINISTRATOR_ROLE_CODE,
+                    ),
+                  $t('admin.sysRights.rootRequired'),
+                ),
+            };
+          },
         },
+        label: $t('common.field.role'),
+        defaultValue: detail?.sysRoleId ?? undefined,
         rules: 'selectRequired',
       },
     ],
   },
   {
     type: 'group',
-    title: $t('business.scope'),
+    title: $t('admin.sysRights.scope'),
     collapsible: false,
     children: [
       {
         component: 'JoeDictSelect',
         componentProps: { dictCode: SysDictCode.DATA_SCOPE },
         fieldName: 'dataScope',
-        label: $t('rights.dataScope'),
-        defaultValue: detail?.dataScope ?? DataScope.SELF,
+        label: $t('admin.sysRights.dataScope'),
+        defaultValue: detail ? (detail.dataScope ?? undefined) : DataScope.SELF,
         rules: 'selectRequired',
         dependencies: {
           triggerFields: ['sysOrgId'],
           resolve: ({ values }) => {
-            const org = options.orgs.find(
-              (o) => o.sysOrgId === values.sysOrgId,
-            );
-            const choices: string[] = [DataScope.SELF];
-            if (org && allowed(org.sysOrgCode))
-              choices.push(DataScope.DEPARTMENT);
-            if (includeChildren) choices.push(DataScope.SUBTREE);
-            if (options.dataScope === DataScope.ALL)
-              choices.push(DataScope.ALL);
+            const choices = availableScopes(values.sysOrgId);
             return {
               rules: z
                 .string()
                 .refine(
                   (value) => choices.includes(value),
-                  $t('rights.chooseScope'),
+                  $t('admin.sysRights.chooseScope'),
                 ),
               componentProps: {
                 class: 'w-full',
@@ -127,17 +168,18 @@ const schema: VbenFormSchema[] = [
         component: 'Select',
         fieldName: 'extraOrgIds',
         formItemClass: 'col-span-full',
-        label: $t('rights.extra'),
+        label: $t('admin.sysRights.extra'),
         defaultValue: detail?.extraOrgIds ?? [],
         componentProps: {
           class: 'w-full',
           mode: 'multiple',
+          showSearch: { optionFilterProp: 'label' },
           allowClear: true,
           options: options.orgs
             .filter((o) => allowed(o.sysOrgCode))
             .map((o) => ({
               value: o.sysOrgId,
-              label: `${o.sysOrgName} · ${o.sysOrgCode}`,
+              label: [o.sysOrgName, o.sysOrgCode].filter(Boolean).join(' · '),
               disabled: !o.enabled,
             })),
         },
@@ -146,52 +188,71 @@ const schema: VbenFormSchema[] = [
   },
   {
     type: 'group',
-    title: $t('business.other'),
+    title: $t('common.field.other'),
     collapsible: false,
     children: [
       {
         component: 'Switch',
         fieldName: 'enabled',
-        label: $t('resource.enabled'),
+        label: $t('common.status.enabled'),
         defaultValue: detail?.enabled ?? true,
         componentProps: { disabled: !!detail },
       },
     ],
   },
 ];
-const [Form, form] = useVbenForm({ schema });
-const [Dialog, modal] = useVbenModal({
-  title: $t(detail ? 'rights.editIdentity' : 'rights.newIdentity'),
-  class: 'w-full sm:w-[470px]',
-  confirmText: $t('resource.save'),
-  onClosed: () => emit('closed'),
-  async onConfirm() {
-    const { valid } = await form.validate();
-    if (!valid) return;
-    modal.lock();
-    try {
-      const values = await form.getValues();
-      await saveSysRights(
-        {
-          ...(detail
-            ? { sysRightsId: detail.sysRightsId }
-            : {
-                sysUserId: userId,
-                sysOrgId: values.sysOrgId,
-                sysRoleId: values.sysRoleId,
-                enabled: values.enabled,
-              }),
-          dataScope: values.dataScope,
-          extraOrgIds: values.extraOrgIds ?? [],
-        },
-        formValidation(form),
-      );
-      message.success($t('resource.saved'));
-      await modal.close();
-      emit('saved');
-    } catch {
-      modal.unlock();
+const [Form, form] = useVbenForm({
+  schema,
+  handleValuesChange(values, fields) {
+    if (detail || !fields.includes('sysOrgId')) return;
+    const role = options.roles.find((r) => r.sysRoleId === values.sysRoleId);
+    if (
+      values.sysRoleId &&
+      (!role?.enabled ||
+        (role.sysRoleCode === ADMINISTRATOR_ROLE_CODE &&
+          !rootOrganization(values.sysOrgId)))
+    ) {
+      void form.setFieldValue('sysRoleId', undefined);
     }
+    if (
+      values.dataScope &&
+      !availableScopes(values.sysOrgId).includes(values.dataScope)
+    ) {
+      void form.setFieldValue('dataScope', undefined);
+    }
+  },
+});
+const guard = useEditorGuard(form);
+const [Dialog, modal] = useVbenModal({
+  title: $t(detail ? 'admin.sysRights.edit' : 'admin.sysRights.add'),
+  class: 'w-full sm:w-[470px]',
+  confirmText: $t('common.action.save'),
+  onClosed: () => emit('closed'),
+  closeOnPressEscape: true,
+  onBeforeClose: guard.onBeforeClose,
+  async onConfirm(): Promise<void> {
+    await guard.submit(
+      modal,
+      async (values) => {
+        await saveSysRights(
+          {
+            ...(detail
+              ? { sysRightsId: detail.sysRightsId }
+              : {
+                  sysUserId: userId,
+                  sysOrgId: values.sysOrgId,
+                  sysRoleId: values.sysRoleId,
+                  enabled: values.enabled,
+                }),
+            dataScope: values.dataScope,
+            extraOrgIds: values.extraOrgIds ?? [],
+          },
+          formValidation(form),
+        );
+        message.success($t('common.message.saved'));
+      },
+      () => emit('saved'),
+    );
   },
 });
 onMounted(() => modal.open());

@@ -1,0 +1,2 @@
+com.joeableframework.core.config.ExceptionAutoConfiguration
+com.joeableframework.core.config.WebMvcAutoConfiguration

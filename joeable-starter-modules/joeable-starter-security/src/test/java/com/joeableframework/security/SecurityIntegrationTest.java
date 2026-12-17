@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -54,6 +56,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -178,6 +181,22 @@ class SecurityIntegrationTest {
     }
 
     @Test
+    void servletWithoutSecurityWebKeepsMethodAuthorizationOnly() throws Exception {
+        try (var loader = new FilteredClassLoader("org.springframework.security.web")) {
+            new WebApplicationContextRunner().withClassLoader(loader).withUserConfiguration(TestApplication.class)
+                    .run(context -> {
+                        assertFalse(context.containsBean("joeableSecurityErrorHandler"));
+                        assertFalse(context.containsBean("joeableSecurityExceptionHandler"));
+                        var orders = context.getBean(Orders.class);
+                        assertThrows(AuthenticationException.class, orders::identity);
+                        SecurityContextHolder.getContext().setAuthentication(
+                                authenticated(loginUser("reader", "OPERATOR", Set.of())));
+                        assertThrows(AccessDeniedException.class, orders::read);
+                    });
+        }
+    }
+
+    @Test
     void authorizesMethodsAndRendersMvcErrorsWithoutAddingAFilterChain() throws Exception {
         try (var app = start(WebApplicationType.SERVLET)) {
             assertTrue(app.getBeansOfType(SecurityFilterChain.class).isEmpty());
@@ -194,7 +213,14 @@ class SecurityIntegrationTest {
 
             assertError(mapper, mvc.perform(get("/fixture/orders")).andReturn().getResponse(), 4001);
             assertThrows(AuthenticationException.class, orders::identity);
+            assertEquals("001", SecurityConstant.ADMINISTRATOR);
+            for (String ordinary : List.of("ADMINISTRATOR", "001001", "001002001")) {
+                SecurityContextHolder.getContext().setAuthentication(authenticated(loginUser("reader", ordinary, Set.of())));
+                assertThrows(AccessDeniedException.class, orders::read);
+                assertThrows(AccessDeniedException.class, orders::administrator);
+            }
             LoginUserDetails admin = loginUser("admin", SecurityConstant.ADMINISTRATOR, Set.of());
+            assertEquals("ROLE_001", admin.getAuthorities().getFirst().getAuthority());
             SecurityContextHolder.getContext().setAuthentication(
                     UsernamePasswordAuthenticationToken.authenticated("admin", null, admin.getAuthorities()));
             assertThrows(AuthenticationException.class, orders::read);
@@ -377,7 +403,8 @@ class SecurityIntegrationTest {
         }
     }
 
-    static class Orders {
+    // 过滤类路径测试中的代理由独立类加载器创建，需要能访问被代理类型。
+    public static class Orders {
         @IsAuthenticated
         public String identity() {
             return SecurityUtil.requireLoginUser().getSysUserCode();
@@ -414,7 +441,7 @@ class SecurityIntegrationTest {
 
     @HasRole("OPERATOR")
     @HasPermission("Example:Sales:Order:List")
-    static class OperatorOrders {
+    public static class OperatorOrders {
         @HasPermission(READ_ORDER)
         public String read() {
             return SecurityUtil.requireLoginUser().getSysUserCode();

@@ -1,7 +1,9 @@
+SET NAMES utf8mb4;
+
 CREATE TABLE sys_user (
     sys_user_id          CHAR(32)       NOT NULL COMMENT '用户主键',
-    sys_user_code        VARCHAR(50)    NULL COMMENT '登录账号',
-    sys_user_name        VARCHAR(100)   NULL COMMENT '用户显示名称',
+    sys_user_code        VARCHAR(50)    NULL COMMENT '用户代码',
+    sys_user_name        VARCHAR(100)   NULL COMMENT '用户名称',
     sys_user_pwd         VARCHAR(255)   NULL COMMENT '登录密码散列',
     enabled              BIT(1)         NULL DEFAULT b'1' COMMENT '1 启用，0 停用',
     sys_user_mobile      VARCHAR(30)    NULL COMMENT '手机号',
@@ -18,9 +20,11 @@ CREATE TABLE sys_user (
     update_id            CHAR(32)       NULL COMMENT '最近更新人主键',
     update_time          DATETIME(3)    NULL COMMENT '最近更新时间',
     version              BIGINT         NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted              BIT(1)         NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted              BIT(1)         NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_user_id),
-    KEY idx_sys_user_code_deleted (sys_user_code, deleted)
+    UNIQUE KEY uk_sys_user_code_deleted (sys_user_code, deleted),
+    KEY idx_sys_user_deleted_create_time (deleted, create_time, sys_user_id),
+    KEY idx_sys_user_avatar_file_deleted (avatar_file_id, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户';
 
 CREATE TABLE sys_role (
@@ -36,9 +40,9 @@ CREATE TABLE sys_role (
     update_id     CHAR(32)      NULL COMMENT '最近更新人主键',
     update_time   DATETIME(3)   NULL COMMENT '最近更新时间',
     version       BIGINT        NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted       BIT(1)        NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted       BIT(1)        NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_role_id),
-    KEY idx_sys_role_code (sys_role_code),
+    UNIQUE KEY uk_sys_role_code_deleted (sys_role_code, deleted),
     KEY idx_sys_role_parent_deleted_sort_no (parent_id, deleted, sort_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统角色';
 
@@ -56,9 +60,9 @@ CREATE TABLE sys_org (
     update_id    CHAR(32)      NULL COMMENT '最近更新人主键',
     update_time  DATETIME(3)   NULL COMMENT '最近更新时间',
     version      BIGINT        NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted      BIT(1)        NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted      BIT(1)        NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_org_id),
-    KEY idx_sys_org_code (sys_org_code),
+    UNIQUE KEY uk_sys_org_code_deleted (sys_org_code, deleted),
     KEY idx_sys_org_parent_deleted_sort_no (parent_id, deleted, sort_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统组织';
 
@@ -74,32 +78,37 @@ CREATE TABLE sys_rights (
     update_id     CHAR(32)    NULL COMMENT '最近更新人主键',
     update_time   DATETIME(3) NULL COMMENT '最近更新时间',
     version       BIGINT      NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted       BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted       BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_rights_id),
-    KEY idx_sys_rights_user_org_role_deleted (sys_user_id, sys_org_id, sys_role_id, deleted),
-    KEY idx_sys_rights_user_deleted_enabled (sys_user_id, deleted, enabled)
+    UNIQUE KEY uk_sys_rights_user_org_role_deleted (sys_user_id, sys_org_id, sys_role_id, deleted),
+    KEY idx_sys_rights_user_deleted_enabled (sys_user_id, deleted, enabled),
+    KEY idx_sys_rights_org_deleted (sys_org_id, deleted),
+    KEY idx_sys_rights_role_deleted (sys_role_id, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 权限身份';
 
 CREATE TABLE sys_rights_extra (
     sys_rights_extra_id CHAR(32)    NOT NULL COMMENT '权限额外组织主键',
     sys_rights_id       CHAR(32)    NULL COMMENT '权限身份主键',
     sys_org_id          CHAR(32)    NULL COMMENT '额外组织主键',
+    sys_org_code        VARCHAR(50) NULL COMMENT '额外组织编码',
     create_id           CHAR(32)    NULL COMMENT '创建人主键',
     create_time         DATETIME(3) NULL COMMENT '创建时间',
     update_id           CHAR(32)    NULL COMMENT '最近更新人主键',
     update_time         DATETIME(3) NULL COMMENT '最近更新时间',
     version             BIGINT      NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted             BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted             BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_rights_extra_id),
-    KEY idx_sys_rights_extra_rights_deleted_org (sys_rights_id, deleted, sys_org_id)
+    UNIQUE KEY uk_sys_rights_extra_rights_org_deleted (sys_rights_id, deleted, sys_org_id),
+    KEY idx_sys_rights_extra_org_deleted (sys_org_id, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 权限额外组织';
 
 CREATE TABLE sys_res (
     sys_res_id        CHAR(32)     NOT NULL COMMENT '资源主键',
+    sys_app_id        CHAR(32)     NULL COMMENT '所属应用主键',
     parent_id         CHAR(32)     NULL COMMENT '父级标识',
     sys_res_name      VARCHAR(100) NULL COMMENT '资源名称',
     sys_res_type      VARCHAR(10)  NULL COMMENT '资源类型',
-    route_name        VARCHAR(100) NULL COMMENT '路由名称',
+    route_name        VARCHAR(100) COLLATE utf8mb4_0900_bin NULL COMMENT '路由名称',
     route_path        VARCHAR(500) NULL COMMENT '路由路径',
     component         VARCHAR(500) NULL COMMENT '页面组件',
     route_meta        JSON         NULL COMMENT '路由展示配置',
@@ -112,26 +121,29 @@ CREATE TABLE sys_res (
     update_id         CHAR(32)     NULL COMMENT '最近更新人主键',
     update_time       DATETIME(3)  NULL COMMENT '最近更新时间',
     version           BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted           BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted           BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_res_id),
     KEY idx_sys_res_parent_deleted_sort_no (parent_id, deleted, sort_no),
-    KEY idx_sys_res_route_name_deleted (route_name, deleted),
-    KEY idx_sys_res_permission (permission)
+    KEY idx_sys_res_app_deleted_sort_no (sys_app_id, deleted, sort_no),
+    UNIQUE KEY uk_sys_res_app_route_name_deleted (sys_app_id, route_name, deleted),
+    UNIQUE KEY uk_sys_res_permission_deleted (permission, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 系统资源';
 
 CREATE TABLE sys_role_auth (
     sys_role_auth_id CHAR(32)    NOT NULL COMMENT '角色授权主键',
     sys_role_id      CHAR(32)    NULL COMMENT '被授权角色主键',
+    sys_role_code    VARCHAR(50) NULL COMMENT '被授权角色编码',
     sys_res_id       CHAR(32)    NULL COMMENT '被授权资源主键',
     create_id        CHAR(32)    NULL COMMENT '创建人主键',
     create_time      DATETIME(3) NULL COMMENT '创建时间',
     update_id        CHAR(32)    NULL COMMENT '最近更新人主键',
     update_time      DATETIME(3) NULL COMMENT '最近更新时间',
     version          BIGINT      NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted          BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted          BIT(1)      NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_role_auth_id),
-    KEY idx_sys_role_auth_role_deleted_res (sys_role_id, deleted, sys_res_id),
-    KEY idx_sys_role_auth_res_deleted_role (sys_res_id, deleted, sys_role_id)
+    UNIQUE KEY uk_sys_role_auth_role_res_deleted (sys_role_id, deleted, sys_res_id),
+    KEY idx_sys_role_auth_res_deleted_role (sys_res_id, deleted, sys_role_id),
+    KEY idx_sys_role_auth_res_deleted_code (sys_res_id, deleted, sys_role_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 角色授权';
 
 CREATE TABLE sys_file (
@@ -166,11 +178,13 @@ CREATE TABLE sys_file (
     update_id          CHAR(32)     NULL COMMENT '最近更新人主键',
     update_time        DATETIME(3)  NULL COMMENT '最近更新时间',
     version            BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_file_id),
     KEY idx_sys_file_url_deleted (file_url, deleted),
     KEY idx_sys_file_object_deleted (object_type, object_id, deleted),
-    KEY idx_sys_file_upload_id (upload_id)
+    KEY idx_sys_file_upload_id (upload_id),
+    KEY idx_sys_file_deleted_create_time (deleted, create_time, sys_file_id),
+    KEY idx_sys_file_create_id_deleted_create_time (create_id, deleted, create_time, sys_file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 系统文件';
 
 CREATE TABLE sys_file_part (
@@ -186,7 +200,7 @@ CREATE TABLE sys_file_part (
     update_id        CHAR(32)     NULL COMMENT '最近更新人主键',
     update_time      DATETIME(3)  NULL COMMENT '最近更新时间',
     version          BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted          BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted          BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_file_part_id),
     KEY idx_sys_file_part_upload_deleted_part_number (upload_id, deleted, part_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[系统] 文件分片';
@@ -212,12 +226,45 @@ CREATE TABLE sys_log (
     update_id CHAR(32) NULL COMMENT '最近更新人主键',
     update_time DATETIME(3) NULL COMMENT '最近更新时间',
     version BIGINT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted BIT(1) NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted BIT(1) NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_log_id),
     KEY idx_sys_log_deleted_operation_time (deleted, operation_time, sys_log_id),
     KEY idx_sys_log_operator_id_deleted_operation_time
         (operator_id, deleted, operation_time, sys_log_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统操作日志';
+
+CREATE TABLE sys_login_log (
+    sys_login_log_id    CHAR(32)     NOT NULL COMMENT '登录日志主键',
+    sys_user_id         CHAR(32)     NULL COMMENT '用户 ID',
+    sys_user_code       VARCHAR(50)  NULL COMMENT '用户代码',
+    sys_user_name       VARCHAR(100) NULL COMMENT '用户名称',
+    sys_rights_id       CHAR(32)     NULL COMMENT '权限身份 ID',
+    sys_org_id          CHAR(32)     NULL COMMENT '组织 ID',
+    sys_org_code        VARCHAR(50)  NULL COMMENT '组织编码',
+    sys_org_name        VARCHAR(100) NULL COMMENT '组织名称',
+    sys_role_id         CHAR(32)     NULL COMMENT '角色 ID',
+    sys_role_code       VARCHAR(50)  NULL COMMENT '角色编码',
+    sys_role_name       VARCHAR(100) NULL COMMENT '角色名称',
+    login_event_type    VARCHAR(32)  NULL COMMENT '登录事件类型',
+    login_ip            VARCHAR(45)  NULL COMMENT '来源 IP',
+    browser             VARCHAR(128) NULL COMMENT '浏览器及版本',
+    operating_system    VARCHAR(64)  NULL COMMENT '操作系统',
+    result_code         INT          NULL COMMENT '业务返回码',
+    reason              VARCHAR(48)  NULL COMMENT '结果原因',
+    login_time          DATETIME(3)  NULL COMMENT '事件时间，UTC',
+    trace_id            VARCHAR(64)  NULL COMMENT '链路 ID',
+    create_id           CHAR(32)     NULL COMMENT '创建人主键',
+    create_time         DATETIME(3)  NULL COMMENT '记录创建时间',
+    update_id           CHAR(32)     NULL COMMENT '最近更新人主键',
+    update_time         DATETIME(3)  NULL COMMENT '最近更新时间',
+    version             BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
+    deleted             BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
+    PRIMARY KEY (sys_login_log_id),
+    KEY idx_sys_login_log_time (deleted, login_time, sys_login_log_id),
+    KEY idx_sys_login_log_user (sys_user_id, deleted, login_time, sys_login_log_id),
+    KEY idx_sys_login_log_event (login_event_type, deleted, login_time, sys_login_log_id),
+    KEY idx_sys_login_log_trace (trace_id, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统登录日志';
 
 CREATE TABLE sys_dict (
     sys_dict_id        CHAR(32)     NOT NULL COMMENT '主键',
@@ -232,9 +279,9 @@ CREATE TABLE sys_dict (
     update_id          CHAR(32)     NULL COMMENT '最近更新人主键',
     update_time        DATETIME(3)  NULL COMMENT '最近更新时间',
     version            BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_dict_id),
-    KEY idx_sys_dict_code (sys_dict_code, deleted),
+    UNIQUE KEY uk_sys_dict_code_deleted (sys_dict_code, deleted),
     KEY idx_sys_dict_sort (deleted, sort_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='数据字典';
 
@@ -252,8 +299,8 @@ CREATE TABLE sys_dict_item (
     update_id          CHAR(32)     NULL COMMENT '最近更新人主键',
     update_time        DATETIME(3)  NULL COMMENT '最近更新时间',
     version            BIGINT       NULL DEFAULT 0 COMMENT '乐观锁版本号',
-    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，1 已删除',
+    deleted            BIT(1)       NULL DEFAULT b'0' COMMENT '0 有效，NULL 已删除',
     PRIMARY KEY (sys_dict_item_id),
-    KEY idx_sys_dict_item_dict_code (sys_dict_id, sys_dict_item_code, deleted),
+    UNIQUE KEY uk_sys_dict_item_dict_code_deleted (sys_dict_id, sys_dict_item_code, deleted),
     KEY idx_sys_dict_item_dict_sort (sys_dict_id, deleted, sort_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='字典明细';

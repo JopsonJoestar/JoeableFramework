@@ -27,14 +27,22 @@ export interface SysResNode extends SysResRow {
   children: SysResNode[];
 }
 
+export interface SysResManageNode extends SysResNode {
+  children: SysResManageNode[];
+  component: null | string;
+  routeMeta: SysResDetail['routeMeta'];
+  updateTime: null | string;
+}
+
 export interface SysResTree {
-  children: SysResNode[];
+  children: SysResManageNode[];
   rootId: string;
 }
 
 export interface SysResDetail extends SysResRow {
   component: null | string;
-  granted: boolean;
+  createTime: null | string;
+  updateTime: null | string;
   remark: null | string;
   routeMeta: null | {
     hideInMenu?: boolean;
@@ -43,7 +51,10 @@ export interface SysResDetail extends SysResRow {
   };
 }
 
-export interface SysResSave extends Omit<SysResDetail, 'granted' | 'sysResId'> {
+export interface SysResSave extends Omit<
+  SysResDetail,
+  'createTime' | 'sysResId' | 'updateTime'
+> {
   sysResId?: string;
   treeCode: ResourceTreeCode;
 }

@@ -6,16 +6,21 @@ import com.joeableframework.security.handler.SecurityErrorHandler;
 import com.joeableframework.security.handler.SecurityExceptionHandler;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Role;
 import org.springframework.security.authorization.method.AuthorizationManagerBeforeMethodInterceptor;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 @AutoConfiguration("joeableSecurityAutoConfiguration")
@@ -40,15 +45,19 @@ public class SecurityAutoConfiguration {
         return MethodAuthorizationManager.interceptor();
     }
 
-    @Bean
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityErrorHandler joeableSecurityErrorHandler(JsonMapper mapper) {
-        return new SecurityErrorHandler(mapper);
-    }
+    @ConditionalOnClass({AuthenticationEntryPoint.class, AccessDeniedHandler.class, HttpServletRequest.class})
+    static class ServletSecurityConfiguration {
 
-    @Bean
-    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    SecurityExceptionHandler joeableSecurityExceptionHandler(SecurityErrorHandler errors) {
-        return new SecurityExceptionHandler(errors);
+        @Bean
+        SecurityErrorHandler joeableSecurityErrorHandler(JsonMapper mapper) {
+            return new SecurityErrorHandler(mapper);
+        }
+
+        @Bean
+        SecurityExceptionHandler joeableSecurityExceptionHandler(SecurityErrorHandler errors) {
+            return new SecurityExceptionHandler(errors);
+        }
     }
 }

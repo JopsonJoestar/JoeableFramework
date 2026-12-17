@@ -23,6 +23,10 @@ public class SysRoleAuth extends CrudEntity {
     @Schema(description = "角色 ID")
     private String sysRoleId;
 
+    @TableField(value = "sys_role_code", updateStrategy = FieldStrategy.NEVER)
+    @Schema(description = "被授权角色编码")
+    private String sysRoleCode;
+
     @TableField(value = "sys_res_id", updateStrategy = FieldStrategy.NEVER)
     @Schema(description = "资源 ID")
     private String sysResId;

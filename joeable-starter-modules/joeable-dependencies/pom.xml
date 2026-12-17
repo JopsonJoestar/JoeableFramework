@@ -33,6 +33,26 @@
             </dependency>
             <dependency>
                 <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-starter-web</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-starter-logging</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-starter-xfile</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
+                <artifactId>joeable-starter-forest</artifactId>
+                <version>1.0.0</version>
+            </dependency>
+            <dependency>
+                <groupId>com.joeableframework</groupId>
                 <artifactId>joeable-starter-cache</artifactId>
                 <version>1.0.0</version>
             </dependency>

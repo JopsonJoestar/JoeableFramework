@@ -7,7 +7,7 @@ import lombok.Value;
 import java.util.List;
 
 @Value
-@Schema(description = "固定字典定义")
+@Schema(description = "内置字典定义")
 public class SysDictDefinition {
 
     @Schema(description = "字典名称")

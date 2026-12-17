@@ -10,25 +10,30 @@ export const DataScope = {
 export type DataScopeCode = (typeof DataScope)[keyof typeof DataScope];
 
 export interface SysRightsRow {
+  manageable: boolean;
+  readOnlyReason: 'outsideScope' | 'protectedAccount' | 'sameRole' | null;
   sysRightsId: string;
-  sysUserId: string;
-  sysRoleId: string;
-  sysRoleName: string;
-  sysOrgId: string;
-  sysOrgName: string;
+  sysUserId: null | string;
+  sysRoleId: null | string;
+  sysRoleName: null | string;
+  sysOrgId: null | string;
+  sysOrgName: null | string;
   enabled: boolean;
-  dataScope: DataScopeCode;
+  dataScope: DataScopeCode | null;
   extraOrgIds: string[];
 }
 export interface SysRightsOptions {
+  canCreate: boolean;
   items: SysRightsRow[];
   orgs: SysOrgRow[];
   roles: SysRoleRow[];
   dataScope: DataScopeCode;
   extraOrgCodes: string[];
 }
-export type SysRightsSave = Pick<SysRightsRow, 'dataScope' | 'extraOrgIds'> &
-  (
-    | Pick<SysRightsRow, 'enabled' | 'sysOrgId' | 'sysRoleId' | 'sysUserId'>
-    | { sysRightsId: string }
-  );
+export type SysRightsSave = {
+  dataScope: DataScopeCode;
+  extraOrgIds: string[];
+} & (
+  | { enabled: boolean; sysOrgId: string; sysRoleId: string; sysUserId: string }
+  | { sysRightsId: string }
+);

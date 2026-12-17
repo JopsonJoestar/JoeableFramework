@@ -10,10 +10,16 @@
     ".": {
       "types": "./index.ts",
       "default": "./index.ts"
+    },
+    "./icon": {
+      "types": "./icon/lucide.ts",
+      "default": "./icon/lucide.ts"
     }
   },
   "dependencies": {
-    "@vben-core/shadcn-ui": "workspace:*",
+    "@iconify/json": "catalog:",
+    "@iconify/vue": "catalog:",
+    "antdv-next": "catalog:",
     "vue": "catalog:"
   }
 }

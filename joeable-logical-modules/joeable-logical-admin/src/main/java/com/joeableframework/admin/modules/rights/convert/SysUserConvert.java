@@ -1,17 +1,22 @@
 package com.joeableframework.admin.modules.rights.convert;
 
+import com.joeableframework.admin.modules.rights.convert.qualifier.SysUserName;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysUserUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserDetail;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserDisplay;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserRow;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import org.mapstruct.BeanMapping;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
-@Mapper
+import java.util.List;
+
+@Mapper(uses = AdminQualifier.class)
 public interface SysUserConvert {
 
     @BeanMapping(ignoreByDefault = true)
@@ -31,7 +36,15 @@ public interface SysUserConvert {
     @Mapping(target = "remark", source = "remark")
     void toEntity(SysUserUpdateParam param, @MappingTarget SysUser sysUser);
 
-    SysUserRow toRow(SysUser sysUser);
+    @Mapping(target = "createName", source = "createId", qualifiedBy = SysUserName.class)
+    @Mapping(target = "updateName", source = "updateId", qualifiedBy = SysUserName.class)
+    SysUserRow toRow(SysUser sysUser, @Context AdminNameContext context);
 
-    SysUserDetail toDetail(SysUser sysUser);
+    List<SysUserRow> toRows(List<SysUser> users, @Context AdminNameContext context);
+
+    SysUserDisplay toDisplay(SysUser sysUser);
+
+    @Mapping(target = "createName", source = "createId", qualifiedBy = SysUserName.class)
+    @Mapping(target = "updateName", source = "updateId", qualifiedBy = SysUserName.class)
+    SysUserDetail toDetail(SysUser sysUser, @Context AdminNameContext context);
 }

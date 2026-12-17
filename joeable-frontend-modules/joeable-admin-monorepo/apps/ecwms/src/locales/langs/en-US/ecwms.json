@@ -1,0 +1,18 @@
+{
+  "app": {
+    "description": "Sign in to access your organization’s workspace",
+    "name": "ECWMS Warehouse Management"
+  },
+  "workspace": {
+    "analytics": "Analytics",
+    "noShortcuts": "No shortcuts are available for this role.",
+    "openDicts": "Dictionaries, options and labels",
+    "openOrgs": "Companies and departments",
+    "openResources": "Menus, actions and permission codes",
+    "openRoles": "Role hierarchy and permissions",
+    "openUsers": "Accounts and sign-in identities",
+    "overview": "Dashboard",
+    "shortcuts": "Shortcuts",
+    "title": "Workspace"
+  }
+}

@@ -14,9 +14,9 @@ import lombok.RequiredArgsConstructor;
 @SysDict(code = "SYS_RES_IMPORT_ACTION", label = "资源导入处理方式")
 public enum SysResImportActionEnum implements IBaseEnum {
 
-    CREATE("CREATE", "新增", "green"),
+    CREATE("CREATE", "新增", SysDictColorEnum.GREEN.getCode()),
     SKIP("SKIP", "跳过", null),
-    CONFLICT("CONFLICT", "冲突", "red");
+    CONFLICT("CONFLICT", "冲突", SysDictColorEnum.RED.getCode());
 
     @JsonValue
     private final String code;

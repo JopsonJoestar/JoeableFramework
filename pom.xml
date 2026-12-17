@@ -13,6 +13,10 @@
         <module>joeable-starter-modules/joeable-dependencies</module>
         <module>joeable-starter-modules/joeable-starter-parent</module>
         <module>joeable-starter-modules/joeable-starter-core</module>
+        <module>joeable-starter-modules/joeable-starter-web</module>
+        <module>joeable-starter-modules/joeable-starter-logging</module>
+        <module>joeable-starter-modules/joeable-starter-xfile</module>
+        <module>joeable-starter-modules/joeable-starter-forest</module>
         <module>joeable-starter-modules/joeable-starter-cache</module>
         <module>joeable-starter-modules/joeable-starter-mybatis-plus</module>
         <module>joeable-starter-modules/joeable-starter-data-scope</module>

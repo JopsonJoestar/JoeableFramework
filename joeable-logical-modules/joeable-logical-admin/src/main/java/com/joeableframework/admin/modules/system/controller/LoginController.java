@@ -1,6 +1,7 @@
 package com.joeableframework.admin.modules.system.controller;
 
 import com.joeableframework.admin.common.constant.AdminConstant;
+import com.joeableframework.admin.modules.system.domain.audit.LoginAuditContext;
 import com.joeableframework.admin.modules.system.domain.dto.param.LoginParam;
 import com.joeableframework.admin.modules.system.domain.dto.result.LoginContextResult;
 import com.joeableframework.admin.modules.system.domain.dto.result.LoginResult;
@@ -44,11 +45,11 @@ public class LoginController {
         boolean hasPasswordFields = param.getSysUserCode() != null || password != null;
         boolean hasTicketFields = param.getLoginTicket() != null || param.getSysRightsId() != null;
         if (hasPasswordFields == hasTicketFields) {
-            throw new InvalidArgumentException(null, "请提交账号和密码，或登录票据和权限身份，不能混用");
+            throw new InvalidArgumentException(null, "请提交用户代码和密码，或登录票据和权限身份，不能混用");
         }
         if (hasPasswordFields) {
             if (!StringUtils.hasText(param.getSysUserCode())) {
-                throw new InvalidArgumentException("sysUserCode", "登录账号不能为空");
+                throw new InvalidArgumentException("sysUserCode", "用户代码不能为空");
             }
             if (!StringUtils.hasText(password)) {
                 throw new InvalidArgumentException("sysUserPwd", "密码不能为空");
@@ -64,7 +65,12 @@ public class LoginController {
                 throw new InvalidArgumentException("sysRightsId", "请选择权限身份");
             }
         }
-        return response(loginFacade.doLogin(param, request.getRemoteAddr()));
+        // 仅在入参校验完成后开始记录。事务异常也由统一响应提供最终业务码。
+        var audit = new LoginAuditContext();
+        audit.setLoginIp(request.getRemoteAddr());
+        audit.setSysUserCode(param.getSysUserCode());
+        request.setAttribute(LoginAuditContext.class.getName(), audit);
+        return response(loginFacade.doLogin(param, audit));
     }
 
     @IsAuthenticated
@@ -82,7 +88,12 @@ public class LoginController {
         } catch (OAuth2AuthenticationException invalid) {
             return response(R.fail(ResultCode.UNAUTHENTICATED));
         }
-        R<Void> result = loginFacade.doLogout(accessToken);
+        var audit = new LoginAuditContext();
+        R<Void> result = loginFacade.doLogout(accessToken, audit);
+        if (audit.getSysUserId() != null) {
+            audit.setLoginIp(request.getRemoteAddr());
+            request.setAttribute(LoginAuditContext.class.getName(), audit);
+        }
         if (result.getCode().equals(ResultCode.SUCCESS.getCode())) {
             logoutHandler.logout(request, response, authentication);
         }

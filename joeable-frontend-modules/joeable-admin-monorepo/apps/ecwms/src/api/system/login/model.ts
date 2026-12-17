@@ -32,6 +32,7 @@ export interface SysResMenu {
 }
 
 export interface LoginContextResult {
+  avatarFileId: null | string;
   currentRights: SysRightsDetail;
   menus: SysResMenu[];
   permissions: string[];

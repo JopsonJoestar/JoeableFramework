@@ -28,7 +28,6 @@
     "reinstall": "pnpm run clean -- --del-lock && pnpm install",
     "test:benchmark": "vitest bench --run",
     "test:unit": "vitest run --dom",
-    "test:e2e": "turbo run test:e2e",
     "update:deps": "npx taze -r -w",
     "catalog": "pnpm dlx codemod pnpm/catalog"
   },

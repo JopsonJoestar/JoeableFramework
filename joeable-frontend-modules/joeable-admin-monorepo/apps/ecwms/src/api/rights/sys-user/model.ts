@@ -1,30 +1,43 @@
-import type { PageQuery } from '@vben/types';
+import type { AuditResult, PageQuery } from '@vben/types';
 
-export interface SysUserRow {
+export interface SysUserRow extends AuditResult {
   sysUserId: string;
-  sysUserName: string;
   sysUserCode: string;
+  sysUserName: string;
   enabled: boolean;
-  remark: null | string;
   sysUserMobile: null | string;
   sysUserEmail: null | string;
+  avatarFileId: null | string;
   lastLoginTime: null | string;
-  lastLoginIp?: null | string;
-  createTime: string;
 }
+
+export interface SysUserDetail extends SysUserRow {
+  remark: null | string;
+  lastLoginIp: null | string;
+  loginLockedUntil: null | string;
+}
+
+export type SysUserSummary = Pick<
+  SysUserRow,
+  'sysUserCode' | 'sysUserId' | 'sysUserName'
+>;
+
 export interface SysUserQuery extends PageQuery {
   sysUserCode?: string;
   sysUserName?: string;
   enabled?: boolean;
-  sysOrgId?: string;
-  unassigned?: boolean;
 }
+
 export type SysUserSave = Pick<
-  SysUserRow,
+  SysUserDetail,
   'remark' | 'sysUserEmail' | 'sysUserMobile' | 'sysUserName'
-> & {
-  sysUserId?: string;
-  sysUserCode?: string;
-  enabled?: boolean;
-  sysUserPwd?: string;
-};
+> &
+  (
+    | { sysUserId: string }
+    | {
+        sysUserId?: never;
+        sysUserCode: string;
+        sysUserPwd: string;
+        enabled?: boolean;
+      }
+  );

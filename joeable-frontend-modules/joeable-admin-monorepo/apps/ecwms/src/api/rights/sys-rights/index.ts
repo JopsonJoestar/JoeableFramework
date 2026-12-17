@@ -1,6 +1,6 @@
-import type { ValidationRequestConfig } from '#/api/request';
-
 import type { SysRightsOptions, SysRightsSave } from './model';
+
+import type { ValidationRequestConfig } from '#/api/request';
 
 import { requestClient } from '#/api/request';
 const base = '/rights/sys-rights';

@@ -2,6 +2,7 @@ package com.joeableframework.admin.modules.system.session;
 
 import cn.hutool.crypto.digest.DigestUtil;
 import com.joeableframework.admin.common.constant.AdminLoginProperties;
+import com.joeableframework.admin.modules.rights.credential.AccountCredentialRevoker;
 import com.joeableframework.admin.modules.system.domain.session.LoginSession;
 import com.joeableframework.admin.modules.system.domain.session.LoginTicket;
 import com.joeableframework.core.exception.ServiceUnavailableException;
@@ -33,7 +34,7 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class LoginCredentialStore {
+public class LoginCredentialStore implements AccountCredentialRevoker {
 
     private static final String KEY_PREFIX = "joeable:admin:login:";
     private static final String SESSION_FIELD = "session:";
@@ -46,6 +47,9 @@ public class LoginCredentialStore {
             RedisScript.of(new ClassPathResource("lua/admin/issue-login-credential.lua"), Boolean.class);
     private static final RedisScript<Boolean> CONSUME_TICKET_SCRIPT =
             RedisScript.of(new ClassPathResource("lua/admin/consume-login-ticket.lua"), Boolean.class);
+
+    private static final RedisScript<String> REVOKE_SESSION_SCRIPT =
+            RedisScript.of(new ClassPathResource("lua/admin/revoke-login-session.lua"), String.class);
 
     private final StringRedisTemplate stringRedisTemplate;
     private final JsonMapper jsonMapper;
@@ -75,15 +79,28 @@ public class LoginCredentialStore {
                 CONSUME_TICKET_SCRIPT, List.of(location.getKey()), location.getField())));
     }
 
-    public boolean revokeSession(@Nullable String accessToken) {
-        CredentialLocation location = parseCredentialLocation(accessToken, SESSION_FIELD);
-        if (location == null) {
-            return false;
-        }
-        executeRedis(() -> stringRedisTemplate.opsForHash().delete(location.getKey(), location.getField()));
-        return true;
+    // 格式有效但已过期或已撤销时仍返回成功，只有实际删除的一次会携带会话。
+    public record SessionRevocation(boolean accepted, @Nullable LoginSession session) {
     }
 
+    public SessionRevocation revokeSession(@Nullable String accessToken) {
+        CredentialLocation location = parseCredentialLocation(accessToken, SESSION_FIELD);
+        if (location == null) {
+            return new SessionRevocation(false, null);
+        }
+        String value = executeRedis(() -> stringRedisTemplate.execute(
+                REVOKE_SESSION_SCRIPT, List.of(location.getKey()), location.getField()));
+        if (value != null) {
+            try {
+                return new SessionRevocation(true, jsonMapper.readValue(value, LoginSession.class));
+            } catch (tools.jackson.core.JacksonException invalid) {
+                log.warn("Revoked a session with unreadable identity data");
+            }
+        }
+        return new SessionRevocation(true, null);
+    }
+
+    @Override
     public void revokeAllByUserId(String sysUserId) {
         executeRedis(() -> stringRedisTemplate.delete(KEY_PREFIX + DigestUtil.sha256Hex(sysUserId)));
     }

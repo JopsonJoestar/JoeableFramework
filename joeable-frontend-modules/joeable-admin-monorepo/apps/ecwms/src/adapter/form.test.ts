@@ -202,7 +202,7 @@ describe('请求级表单校验', () => {
       'routeMeta.icon': 'icon',
     });
     const remaining = config.onValidationError?.([
-      { field: 'sysUserCode', message: '账号不能为空' },
+      { field: 'sysUserCode', message: '用户代码不能为空' },
       { field: 'routeMeta.icon', message: '图标无效' },
       { field: 'extraOrgIds[0]', message: '组织不可用' },
       { field: 'extraOrgIds[1]', message: '组织不可用' },
@@ -210,7 +210,7 @@ describe('请求级表单校验', () => {
     ]);
     expect(remaining).toEqual([]);
     expect(form.setFieldError.mock.calls).toEqual([
-      ['username', '账号不能为空'],
+      ['username', '用户代码不能为空'],
       ['icon', '图标无效'],
       ['extraOrgIds', '组织不可用 · 组织重复'],
     ]);
@@ -227,12 +227,12 @@ describe('请求级表单校验', () => {
     expect(
       formValidation(api).onValidationError?.([
         ...unbound,
-        { field: 'username', message: '账号无效' },
+        { field: 'username', message: '用户代码无效' },
       ]),
     ).toEqual(unbound);
     expect(form.setFieldError).toHaveBeenCalledExactlyOnceWith(
       'username',
-      '账号无效',
+      '用户代码无效',
     );
   });
 

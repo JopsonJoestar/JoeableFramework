@@ -42,11 +42,6 @@ public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
     }
 
     @Override
-    public Optional<T> getOneOpt(Wrapper<T> condition, boolean throwEx) {
-        return super.getOneOpt(condition, throwEx);
-    }
-
-    @Override
     public boolean exists(Wrapper<T> condition) {
         return super.exists(condition);
     }
@@ -88,12 +83,6 @@ public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean saveBatch(Collection<T> entities, int batchSize) {
-        return super.saveBatch(entities, batchSize);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
     public List<BatchResult> saveBatchResults(Collection<T> entities) {
         return saveBatchResults(entities, DEFAULT_BATCH_SIZE);
     }
@@ -120,12 +109,6 @@ public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public boolean saveOrUpdateBatch(Collection<T> entities, int batchSize) {
-        return super.saveOrUpdateBatch(entities, batchSize);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
     public List<BatchResult> saveOrUpdateBatchResults(Collection<T> entities) {
         return saveOrUpdateBatchResults(entities, DEFAULT_BATCH_SIZE);
     }
@@ -148,12 +131,6 @@ public abstract class CrudService<M extends CrudMapper<T>, T extends CrudEntity>
             return false;
         }
         return updateBatchById(entities, DEFAULT_BATCH_SIZE);
-    }
-
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public boolean updateBatchById(Collection<T> entities, int batchSize) {
-        return super.updateBatchById(entities, batchSize);
     }
 
     @Override

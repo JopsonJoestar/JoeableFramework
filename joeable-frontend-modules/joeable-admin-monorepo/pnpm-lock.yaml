@@ -1341,9 +1341,15 @@ importers:
 
   packages/effects/joeable:
     dependencies:
-      '@vben-core/shadcn-ui':
-        specifier: workspace:*
-        version: link:../../@core/ui-kit/shadcn-ui
+      '@iconify/json':
+        specifier: 'catalog:'
+        version: 2.2.546
+      '@iconify/vue':
+        specifier: 'catalog:'
+        version: 5.0.4(vue@3.5.41(typescript@6.0.3))
+      antdv-next:
+        specifier: 'catalog:'
+        version: 1.5.2(date-fns@4.4.0)(vue@3.5.41(typescript@6.0.3))
       vue:
         specifier: 3.5.41
         version: 3.5.41(typescript@6.0.3)

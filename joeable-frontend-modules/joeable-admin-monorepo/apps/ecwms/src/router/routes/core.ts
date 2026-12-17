@@ -53,7 +53,7 @@ const coreRoutes: RouteRecordRaw[] = [
         path: 'login',
         component: () => import('#/views/system/authentication/login.vue'),
         meta: {
-          title: $t('page.auth.login'),
+          title: $t('admin.login.routeTitle'),
         },
       },
     ],

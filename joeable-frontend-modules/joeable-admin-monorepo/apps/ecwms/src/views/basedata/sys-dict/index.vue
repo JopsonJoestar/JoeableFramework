@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { JoeTableActionItem } from '@joeable/ui';
+
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SysDictItemRow } from '#/api/basedata/sys-dict-item/model';
 import type {
-  SysDictQuery,
   SysDictRow,
   SysDictSyncResult,
 } from '#/api/basedata/sys-dict/model';
@@ -10,18 +11,17 @@ import type {
 import {
   computed,
   inject,
-  nextTick,
   onMounted,
   ref,
   shallowRef,
+  useTemplateRef,
   watch,
 } from 'vue';
 
-import { Page, useVbenModal, VbenTableAction } from '@vben/common-ui';
+import { confirm, Page, useVbenModal } from '@vben/common-ui';
 import {
   ArrowRightLeft,
   BookOpenText,
-  ChevronDown,
   CircleAlert,
   Copy,
   Info,
@@ -30,25 +30,27 @@ import {
   Search,
   SearchX,
 } from '@vben/icons';
-import { usePreferences } from '@vben/preferences';
 
-import { dictColorClass, JoeCardList, joeDictKey } from '@joeable/ui';
+import {
+  getDictTagProps,
+  JoeCardList,
+  joeDictKey,
+  JoeTableAction,
+} from '@joeable/ui';
 import { useClipboard } from '@vueuse/core';
 import {
   Button,
+  Card,
   Input,
   message,
   Modal,
   Pagination,
+  Select,
   Tag,
   Tooltip,
 } from 'antdv-next';
 
-import {
-  getEnabledFilterSchema,
-  queryFormOptions,
-  useVbenForm,
-} from '#/adapter/form';
+import { queryFormOptions, useVbenForm } from '#/adapter/form';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   deleteSysDictById,
@@ -61,16 +63,17 @@ import {
   listSysDictItems,
   setSysDictItemEnabled,
 } from '#/api/basedata/sys-dict-item';
+import { useTableActions } from '#/hooks/use-table-actions';
 import { $t } from '#/locales';
 
 import SysDictBadges from './components/badges.vue';
 import SysDictEditor from './components/editor.vue';
-import PencilIcon from './components/pencil-icon.vue';
 
 defineOptions({ name: 'SysDict' });
 
 const { copy } = useClipboard({ legacy: true });
-const { isMobile } = usePreferences();
+const actionContainer = useTemplateRef<HTMLElement>('actionContainer');
+const { actionWidth, maxVisible } = useTableActions(actionContainer, 'compact');
 const source = inject(joeDictKey);
 const editor = shallowRef<{
   dict?: SysDictRow;
@@ -79,23 +82,23 @@ const editor = shallowRef<{
 }>();
 const rows = shallowRef<SysDictRow[]>([]);
 const current = shallowRef<SysDictRow>();
-const itemCount = ref<number>();
+const itemsEmpty = ref(false);
 const syncResult = shallowRef<SysDictSyncResult>();
 const conflicts = shallowRef<string[]>([]);
 const [SyncDialog, syncDialog] = useVbenModal({
-  title: $t('dict.syncTitle'),
+  title: $t('admin.sysDict.syncTitle'),
   showConfirmButton: false,
-  cancelText: $t('rights.close'),
+  cancelText: $t('common.action.close'),
 });
-const filter = shallowRef<Partial<SysDictQuery>>({});
-const filterCount = computed(() => {
-  const { sysDictCode, fixed, enabled } = filter.value;
-  return [sysDictCode, fixed, enabled].filter((value) => value !== undefined)
-    .length;
-});
-const filtered = computed(
-  () => !!filter.value.sysDictName || filterCount.value > 0,
+const keyword = ref<string>();
+const showFilters = ref(false);
+const fixed = ref<number>();
+const enabled = ref<number>();
+const filterCount = computed(
+  () =>
+    [fixed.value, enabled.value].filter((value) => value !== undefined).length,
 );
+const filtered = computed(() => !!keyword.value || filterCount.value > 0);
 const page = ref(1);
 const pageSize = 10;
 const total = ref(0);
@@ -104,124 +107,96 @@ const syncing = ref(false);
 const failed = ref(false);
 const itemFailed = ref(false);
 const busy = computed(() => loading.value || syncing.value);
-const sources = [
-  { label: $t('dict.fixed'), value: 1 },
-  { label: $t('dict.manual'), value: 0 },
-];
 const [QueryForm, form] = useVbenForm({
   ...queryFormOptions,
   wrapperClass: 'grid-cols-1',
-  showCollapseButton: true,
-  collapsed: true,
   showDefaultActions: false,
   schema: [
     {
-      fieldName: 'sysDictName',
-      label: $t('dict.name'),
+      fieldName: 'keyword',
+      label: $t('admin.sysDict.search'),
       hideLabel: true,
       component: 'Input',
       componentProps: {
         allowClear: true,
-        placeholder: $t('business.dictNameSearch'),
+        maxlength: 100,
+        placeholder: $t('admin.sysDict.search'),
       },
     },
-    {
-      fieldName: 'sysDictCode',
-      label: $t('dict.filterCode'),
-      component: 'Input',
-      componentProps: {
-        allowClear: true,
-        placeholder: $t('business.dictCodeSearch'),
-      },
-    },
-    {
-      fieldName: 'fixed',
-      label: $t('business.dictSource'),
-      component: 'Select',
-      componentProps: {
-        options: sources,
-        allowClear: true,
-        placeholder: $t('dict.source'),
-      },
-    },
-    getEnabledFilterSchema(),
   ],
   handleSubmit(values) {
     if (busy.value) return;
-    filter.value = {
-      sysDictCode: values.sysDictCode || undefined,
-      sysDictName: values.sysDictName || undefined,
-      fixed: typeof values.fixed === 'number' ? values.fixed === 1 : undefined,
-      enabled:
-        typeof values.enabled === 'number' ? values.enabled === 1 : undefined,
-    };
+    keyword.value = values.keyword || undefined;
     page.value = 1;
     return loadSysDictPage();
   },
 });
-const collapsed = form.useStore((state) => state.collapsed);
 
-async function resetFilters() {
+async function clearSearch() {
   if (busy.value) return;
+  fixed.value = undefined;
+  enabled.value = undefined;
   await form.reset();
-  filter.value = {};
-  page.value = 1;
-  await loadSysDictPage();
+  await form.validateAndSubmit();
 }
 
 async function copyCode(code: string) {
   try {
     await copy(code);
-    message.success($t('dict.copied'));
+    message.success($t('admin.sysDict.copied'));
   } catch {
-    message.error($t('dict.copyFailed'));
+    message.error($t('admin.sysDict.copyFailed'));
   }
 }
 
 const columns = computed<VxeTableGridOptions<SysDictItemRow>['columns']>(() => [
   {
     field: 'sysDictItemCode',
-    title: $t('dict.itemCode'),
-    minWidth: 100,
+    title: $t('admin.sysDict.itemCode'),
+    minWidth: 128,
     slots: { default: 'code' },
     align: 'left',
   },
   {
     field: 'sysDictItemName',
-    title: $t('dict.itemName'),
-    minWidth: 120,
+    title: $t('admin.sysDict.itemName'),
+    minWidth: 142,
     align: 'left',
     slots: { default: 'preview' },
   },
-  { field: 'sortNo', title: $t('resource.sort'), width: 72 },
+  {
+    field: 'sortNo',
+    title: $t('common.field.sort'),
+    width: 72,
+    align: 'right',
+    headerAlign: 'center',
+  },
   {
     field: 'enabled',
-    title: $t('resource.status'),
-    width: 96,
+    title: $t('common.field.status'),
+    width: 86,
     slots: { default: 'status' },
   },
   {
     field: 'remark',
-    title: $t('resource.remark'),
+    title: $t('common.field.remark'),
     minWidth: 100,
     align: 'left',
     className: 'text-muted-foreground',
-    formatter: ({ cellValue }: { cellValue: null | string }) =>
-      cellValue || '—',
   },
   {
     field: 'operation',
-    title: $t('resource.operation'),
-    width: isMobile.value ? 80 : 120,
+    title: $t('common.field.operation'),
+    width: actionWidth.value,
     fixed: 'right',
     slots: { default: 'actions' },
   },
 ]);
 const [Grid, grid] = useVbenVxeGrid<SysDictItemRow>({
-  tableTitle: $t('dict.itemList'),
   gridClass: 'px-2 pb-3 sm:px-4',
   gridOptions: {
     height: 'auto',
+    cellConfig: { height: 44 },
     pagerConfig: { enabled: false },
     rowConfig: { keyField: 'sysDictItemId', isHover: true },
     columns: columns.value,
@@ -230,23 +205,23 @@ const [Grid, grid] = useVbenVxeGrid<SysDictItemRow>({
 watch(columns, (value) => grid.setGridOptions({ columns: value }));
 
 let selection = 0;
+let retrySelection: string | undefined;
 function selectDictById(id: string) {
   return selectDict(rows.value.find((row) => row.sysDictId === id));
 }
 
 async function selectDict(dict?: SysDictRow) {
   const request = ++selection;
-  itemCount.value = undefined;
+  itemsEmpty.value = false;
   current.value = dict;
   itemFailed.value = false;
   grid.setGridOptions({ data: [], loading: !!dict });
   if (!dict) return;
   try {
     const items = await listSysDictItems(dict.sysDictId);
-    if (request === selection) {
-      itemCount.value = items.length;
-      grid.setGridOptions({ data: items, loading: false });
-    }
+    if (request !== selection || !current.value) return;
+    itemsEmpty.value = items.length === 0;
+    grid.setGridOptions({ data: items, loading: false });
   } catch {
     if (request === selection) {
       itemFailed.value = true;
@@ -263,13 +238,17 @@ async function loadSysDictPage(
   failed.value = false;
   try {
     const response = await getSysDictPage({
-      ...filter.value,
+      keyword: keyword.value,
+      fixed: fixed.value === undefined ? undefined : fixed.value === 1,
+      enabled: enabled.value === undefined ? undefined : enabled.value === 1,
       page: page.value,
       pageSize,
     });
     total.value = response.total;
     rows.value = response.items ?? [];
   } catch {
+    retrySelection =
+      options.createdId ?? current.value?.sysDictId ?? retrySelection;
     failed.value = true;
     rows.value = [];
     total.value = 0;
@@ -282,7 +261,9 @@ async function loadSysDictPage(
     page.value = lastPage;
     return loadSysDictPage(options);
   }
-  const selectedId = options.createdId ?? current.value?.sysDictId;
+  const selectedId =
+    options.createdId ?? current.value?.sysDictId ?? retrySelection;
+  retrySelection = undefined;
   const next =
     rows.value.find((row) => row.sysDictId === selectedId) ?? rows.value[0];
   if (
@@ -300,6 +281,12 @@ async function handleSysDictSync() {
   if (busy.value) return;
   syncing.value = true;
   try {
+    await confirm({
+      title: $t('admin.sysDict.syncConfirmTitle'),
+      content: $t('admin.sysDict.syncConfirmContent'),
+      confirmText: $t('admin.sysDict.confirmSync'),
+      icon: 'question',
+    });
     syncResult.value = undefined;
     conflicts.value = [];
     syncResult.value = await syncSysDicts((reasons) => {
@@ -310,21 +297,25 @@ async function handleSysDictSync() {
     syncDialog.open();
     await loadSysDictPage();
   } catch {
-    // 配置冲突已显示明细，其他请求错误由请求层统一提示。
+    // 取消时不提交，配置冲突已显示明细，其他请求错误由请求层统一提示。
   } finally {
     syncing.value = false;
   }
 }
 
-async function saved(id: string, dictCode: string) {
+async function saved(
+  id: string,
+  dictCode: string,
+  target: 'create' | 'item' | 'update',
+) {
   source?.refresh(dictCode);
-  if (editor.value?.editingItem) {
+  if (target === 'item') {
     if (current.value?.sysDictId === id) await selectDict(current.value);
     return;
   }
   await loadSysDictPage({
-    createdId: editor.value && !editor.value.dict ? id : undefined,
-    keepDetails: !!editor.value?.dict,
+    createdId: target === 'create' ? id : undefined,
+    keepDetails: target === 'update',
   });
 }
 
@@ -334,8 +325,8 @@ function confirmChange(
   item?: SysDictItemRow,
 ) {
   Modal.confirm({
-    title: $t(`resource.${action}`),
-    content: $t(`dict.${action}Ask`, {
+    title: $t(`common.action.${action}`),
+    content: $t(`admin.sysDict.${action}Ask`, {
       name: item?.sysDictItemName ?? dict.sysDictName,
     }),
     okButtonProps: { danger: action !== 'enable' },
@@ -350,15 +341,14 @@ function confirmChange(
         } else {
           await setSysDictEnabled(dict.sysDictId, action === 'enable');
         }
-        source?.refresh(dict.sysDictCode);
         message.success(
-          $t(action === 'delete' ? 'resource.deleted' : 'resource.saved'),
+          $t(
+            action === 'delete'
+              ? 'common.message.deleted'
+              : `common.message.${action}`,
+          ),
         );
-        if (!item) {
-          await loadSysDictPage({ keepDetails: true });
-        } else if (current.value?.sysDictId === dict.sysDictId) {
-          await selectDict(current.value);
-        }
+        await saved(dict.sysDictId, dict.sysDictCode, item ? 'item' : 'update');
       } catch {
         // 请求失败时保留已加载的数据。
       }
@@ -367,33 +357,37 @@ function confirmChange(
 }
 
 function actions(dict: SysDictRow, item?: SysDictItemRow) {
-  const edit = {
-    text: $t('resource.edit'),
-    icon: item ? undefined : PencilIcon,
-    disabled: busy.value,
-    onClick: () => {
-      editor.value = { dict, editingItem: !!item, item };
-    },
-  };
-  if (dict.fixed) return { actions: [edit] };
   const toggle = (item ?? dict).enabled ? 'disable' : 'enable';
-  const dropdownActions = [
+  const actions: JoeTableActionItem[] = [
     {
-      text: $t(`resource.${toggle}`),
+      key: 'edit',
+      type: 'edit',
+      text: $t('common.action.edit'),
       disabled: busy.value,
-      onClick: () => confirmChange(dict, toggle, item),
+      onClick: () => {
+        editor.value = { dict, editingItem: !!item, item };
+      },
     },
     {
-      text: $t('resource.delete'),
-      danger: true,
+      key: 'delete',
+      type: 'delete',
+      ifShow: !dict.fixed,
+      text: $t('common.action.delete'),
       disabled: busy.value,
       onClick: () => confirmChange(dict, 'delete', item),
     },
   ];
-  const moreText = $t('resource.more');
-  return item && isMobile.value
-    ? { dropdownActions: [edit, ...dropdownActions], moreText }
-    : { actions: [edit], dropdownActions, moreText };
+  const dropdownActions: JoeTableActionItem[] = [
+    {
+      key: toggle,
+      type: toggle,
+      ifShow: !dict.fixed,
+      text: $t(`common.action.${toggle}`),
+      disabled: busy.value,
+      onClick: () => confirmChange(dict, toggle, item),
+    },
+  ];
+  return { actions, dropdownActions };
 }
 
 onMounted(() => loadSysDictPage());
@@ -404,34 +398,46 @@ onMounted(() => loadSysDictPage());
     <div class="flex h-full min-h-0 flex-col gap-3 overflow-auto md:flex-row">
       <JoeCardList
         role="region"
-        class="shrink-0 md:h-auto md:w-72 xl:w-80"
-        :class="collapsed ? 'h-[348px]' : 'h-[512px]'"
+        class="h-[348px] shrink-0 md:h-auto md:w-72 xl:w-80"
         :items="rows"
         :item-key="(row) => row.sysDictId"
         :model-value="current?.sysDictId"
         :loading="loading"
         :disabled="syncing"
-        :aria-label="$t('dict.list')"
+        :aria-label="$t('admin.sysDict.list')"
         @update:model-value="selectDictById"
       >
         <template #header>
-          <div class="flex items-center gap-2">
-            <h2 class="text-base font-semibold">{{ $t('dict.list') }}</h2>
-            <Button
-              type="text"
-              class="ms-auto"
-              :title="$t('resource.refresh')"
-              :aria-label="$t('resource.refresh')"
-              :loading="loading"
-              :disabled="syncing"
-              @click="loadSysDictPage()"
-            >
-              <template #icon><RotateCw class="size-4" /></template>
-            </Button>
-            <Tooltip :title="$t('dict.add')">
+          <div class="flex items-center gap-1">
+            <h2 class="me-auto min-w-0 truncate text-base font-semibold">
+              {{ $t('admin.sysDict.list') }}
+            </h2>
+            <Tooltip :title="$t('common.action.refresh')">
+              <Button
+                type="text"
+                :aria-label="$t('common.action.refresh')"
+                :loading="loading"
+                :disabled="syncing"
+                @click="loadSysDictPage()"
+              >
+                <template #icon><RotateCw class="size-4" /></template>
+              </Button>
+            </Tooltip>
+            <Tooltip :title="$t('admin.sysDict.sync')">
+              <Button
+                type="text"
+                :aria-label="$t('admin.sysDict.sync')"
+                :loading="syncing"
+                :disabled="loading"
+                @click="handleSysDictSync"
+              >
+                <template #icon><ArrowRightLeft class="size-4" /></template>
+              </Button>
+            </Tooltip>
+            <Tooltip :title="$t('admin.sysDict.add')">
               <Button
                 type="primary"
-                :aria-label="$t('dict.add')"
+                :aria-label="$t('admin.sysDict.add')"
                 :disabled="busy"
                 @click="editor = { editingItem: false }"
               >
@@ -441,21 +447,21 @@ onMounted(() => loadSysDictPage());
           </div>
         </template>
         <template #filters>
-          <QueryForm>
-            <template #sysDictName="{ componentProps }">
-              <div class="flex w-full min-w-0 items-center gap-2">
+          <div class="flex items-start gap-2">
+            <QueryForm class="min-w-0 flex-1 [--vben-form-compact-padding:0px]">
+              <template #keyword="{ componentProps }">
                 <Input
                   v-bind="componentProps"
-                  :aria-label="$t('dict.name')"
-                  class="min-w-0 flex-1"
-                  @clear="nextTick(() => form.validateAndSubmit())"
+                  :aria-label="$t('admin.sysDict.search')"
+                  :disabled="busy"
+                  @clear="form.reset().then(() => form.validateAndSubmit())"
                 >
                   <template #prefix>
                     <button
                       type="button"
                       class="text-muted-foreground hover:text-primary flex items-center pe-1"
-                      :aria-label="$t('resource.search')"
-                      :title="$t('resource.search')"
+                      :aria-label="$t('common.action.search')"
+                      :title="$t('common.action.search')"
                       :disabled="busy"
                       @keydown.enter.stop
                       @click="form.validateAndSubmit()"
@@ -464,53 +470,55 @@ onMounted(() => loadSysDictPage());
                     </button>
                   </template>
                 </Input>
-                <Button
-                  :type="filterCount > 0 ? 'primary' : 'default'"
-                  :ghost="filterCount > 0"
-                  :aria-expanded="!collapsed"
-                  class="shrink-0 px-2"
-                  @keydown.enter.stop
-                  @click="form.setState({ collapsed: !collapsed })"
-                >
-                  {{ $t('dict.filter') }}
-                  <span v-if="filterCount > 0" class="tabular-nums">{{
-                    filterCount
-                  }}</span>
-                  <ChevronDown
-                    class="size-3.5 transition-transform"
-                    :class="{ 'rotate-180': !collapsed }"
-                  />
-                </Button>
-              </div>
-            </template>
-            <template #default>
-              <div
-                v-if="!collapsed"
-                class="flex justify-end gap-2 pb-3 pt-1"
-                @keydown.enter.stop
-              >
-                <Button :disabled="busy" @click="resetFilters">
-                  {{ $t('resource.reset') }}
-                </Button>
-                <Button
-                  type="primary"
-                  :disabled="busy"
-                  @click="form.validateAndSubmit()"
-                >
-                  {{ $t('resource.search') }}
-                </Button>
-              </div>
-            </template>
-          </QueryForm>
-          <Button
-            block
-            :loading="syncing"
-            :disabled="loading"
-            @click="handleSysDictSync"
-          >
-            <template #icon><ArrowRightLeft class="size-4" /></template>
-            {{ $t('dict.sync') }}
-          </Button>
+              </template>
+            </QueryForm>
+            <Button
+              :aria-expanded="showFilters"
+              :aria-label="$t('admin.sysDict.filters')"
+              :type="showFilters || filterCount ? 'primary' : 'default'"
+              @click="showFilters = !showFilters"
+            >
+              {{ showFilters ? $t('common.collapse') : $t('common.expand') }}
+              <span v-if="!showFilters && filterCount">{{
+                `(${filterCount})`
+              }}</span>
+            </Button>
+          </div>
+          <div v-show="showFilters" class="mt-2 grid grid-cols-2 gap-2">
+            <Select
+              v-model:value="fixed"
+              allow-clear
+              :aria-label="$t('admin.sysDict.type')"
+              :placeholder="$t('admin.sysDict.allTypes')"
+              :options="[
+                { value: 1, label: $t('common.status.builtIn') },
+                { value: 0, label: $t('common.status.custom') },
+              ]"
+              :disabled="busy"
+              @change="form.validateAndSubmit()"
+            />
+            <Select
+              v-model:value="enabled"
+              allow-clear
+              :aria-label="$t('common.field.status')"
+              :placeholder="$t('common.field.allStatus')"
+              :options="[
+                { value: 1, label: $t('common.status.enabled') },
+                { value: 0, label: $t('common.status.disabled') },
+              ]"
+              :disabled="busy"
+              @change="form.validateAndSubmit()"
+            />
+            <Button
+              type="link"
+              size="small"
+              class="col-span-full justify-self-end"
+              :disabled="busy"
+              @click="clearSearch"
+            >
+              {{ $t('common.action.reset') }}
+            </Button>
+          </div>
         </template>
         <template #item="{ item }">
           <span class="flex min-w-0 items-center gap-2">
@@ -520,9 +528,7 @@ onMounted(() => loadSysDictPage());
             >
               {{ item.sysDictName }}
             </span>
-            <span
-              class="inline-flex shrink-0 flex-row-reverse items-center gap-2"
-            >
+            <span class="inline-flex shrink-0 items-center gap-1">
               <SysDictBadges :dict="item" />
             </span>
           </span>
@@ -534,16 +540,18 @@ onMounted(() => loadSysDictPage());
           </span>
           <span
             v-if="item.remark?.trim()"
-            class="text-muted-foreground mt-1 block truncate text-xs"
+            class="text-muted-foreground mt-1.5 line-clamp-2 text-[13px] leading-5 wrap-anywhere"
             :title="item.remark"
           >
             {{ item.remark }}
           </span>
         </template>
         <template #item-actions="{ item }">
-          <VbenTableAction
+          <JoeTableAction
             v-bind="actions(item)"
-            class="[&_button]:text-primary-600 dark:[&_button]:text-primary-300"
+            :class="item.fixed ? 'py-0.5' : 'py-1.5'"
+            align="end"
+            :more-text="$t('common.action.more')"
           />
         </template>
         <template #empty>
@@ -552,19 +560,19 @@ onMounted(() => loadSysDictPage());
           >
             <template v-if="failed">
               <CircleAlert class="size-6" />
-              <span>{{ $t('dict.loadFailed') }}</span>
+              <span>{{ $t('admin.sysDict.loadFailed') }}</span>
               <Button size="small" @click="loadSysDictPage()">
-                {{ $t('resource.retry') }}
+                {{ $t('common.action.retry') }}
               </Button>
             </template>
             <template v-else-if="filtered">
               <SearchX class="size-6" />
-              <span>{{ $t('dict.noMatch') }}</span>
-              <Button type="link" size="small" @click="resetFilters">
-                {{ $t('dict.clearFilters') }}
+              <span>{{ $t('admin.sysDict.noMatch') }}</span>
+              <Button type="link" size="small" @click="clearSearch">
+                {{ $t('admin.sysDict.clearSearch') }}
               </Button>
             </template>
-            <span v-else>{{ $t('dict.emptyList') }}</span>
+            <span v-else>{{ $t('admin.sysDict.emptyList') }}</span>
           </div>
         </template>
         <template v-if="total > pageSize" #footer>
@@ -586,71 +594,67 @@ onMounted(() => loadSysDictPage());
           />
         </template>
       </JoeCardList>
-      <section
-        class="bg-card @container flex min-h-80 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border md:min-h-0"
+      <Card
+        class="@container flex min-h-80 min-w-0 flex-1 flex-col overflow-hidden md:min-h-0"
+        :classes="{ body: 'flex min-h-0 flex-1 flex-col' }"
+        :styles="{ body: { padding: 0 } }"
       >
         <template v-if="current">
-          <div class="flex items-center gap-3 border-b px-4 py-3">
-            <span
-              class="bg-primary/10 text-primary hidden size-10 shrink-0 items-center justify-center rounded-lg @md:flex"
-            >
-              <BookOpenText class="size-5" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <div class="flex min-w-0 items-center gap-2">
-                <h2
-                  class="truncate text-base font-semibold"
+          <div ref="actionContainer" class="dict-details min-h-0 flex-1">
+            <Grid :table-title="current.sysDictName">
+              <template #toolbar-actions>
+                <span
+                  class="mx-2 inline-flex shrink-0 items-center gap-1.5"
                   :title="current.sysDictName"
                 >
-                  {{ current.sysDictName }}
-                </h2>
-                <SysDictBadges :dict="current" show-enabled />
-                <Tooltip
-                  v-if="current.fixed"
-                  :title="$t('dict.fixedHint')"
-                  :trigger="['hover', 'focus']"
+                  <SysDictBadges :dict="current" show-enabled />
+                  <Tooltip
+                    v-if="current.fixed"
+                    :title="$t('admin.sysDict.builtInHint')"
+                    :trigger="['hover', 'focus']"
+                  >
+                    <button
+                      type="button"
+                      :aria-label="$t('admin.sysDict.builtInHint')"
+                      class="text-muted-foreground hover:text-primary shrink-0"
+                    >
+                      <Info class="size-4" />
+                    </button>
+                  </Tooltip>
+                </span>
+                <span
+                  class="text-muted-foreground flex min-w-0 grow basis-28 items-center gap-1.5 pe-2"
                 >
+                  <span
+                    class="max-w-[min(32cqw,18rem)] truncate font-mono text-xs"
+                    :title="current.sysDictCode"
+                  >
+                    {{ current.sysDictCode }}
+                  </span>
                   <button
                     type="button"
-                    :aria-label="$t('dict.fixedHint')"
-                    class="text-muted-foreground hover:text-primary shrink-0"
+                    class="hover:text-primary shrink-0"
+                    :aria-label="$t('admin.sysDict.copyCode')"
+                    :title="$t('admin.sysDict.copyCode')"
+                    @click="copyCode(current.sysDictCode)"
                   >
-                    <Info class="size-4" />
+                    <Copy class="size-3.5" />
                   </button>
-                </Tooltip>
-              </div>
-              <div
-                class="text-muted-foreground mt-1 flex min-w-0 items-center gap-2"
-              >
-                <span
-                  class="truncate font-mono text-xs"
-                  :title="current.sysDictCode"
-                >
-                  {{ current.sysDictCode }}
                 </span>
-                <button
-                  type="button"
-                  class="hover:text-primary shrink-0"
-                  :aria-label="$t('dict.copyCode')"
-                  :title="$t('dict.copyCode')"
-                  @click="copyCode(current.sysDictCode)"
-                >
-                  <Copy class="size-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-          <div class="min-h-0 flex-1">
-            <Grid>
+              </template>
               <template #toolbar-tools>
                 <Button
-                  v-if="!current.fixed && itemCount !== 0"
+                  v-if="!current.fixed"
                   type="primary"
+                  :title="$t('admin.sysDict.addItem')"
+                  :aria-label="$t('admin.sysDict.addItem')"
                   :disabled="busy"
                   @click="editor = { dict: current, editingItem: true }"
                 >
                   <template #icon><Plus class="size-4" /></template>
-                  {{ $t('dict.addItem') }}
+                  <span class="hidden @md:inline">{{
+                    $t('admin.sysDict.addItem')
+                  }}</span>
                 </Button>
               </template>
               <template #code="{ row }">
@@ -659,56 +663,56 @@ onMounted(() => loadSysDictPage());
                 }}</span>
               </template>
               <template #preview="{ row }">
-                <span
+                <Tag
+                  v-if="row.sysDictItemName"
                   :title="row.sysDictItemName"
-                  class="inline-block max-w-full truncate rounded-md border px-2 py-0.5 align-middle text-xs font-medium"
-                  :class="dictColorClass(row.color)"
+                  v-bind="getDictTagProps(row.color)"
+                  class="max-w-full truncate align-middle"
                 >
                   {{ row.sysDictItemName }}
-                </span>
+                </Tag>
               </template>
               <template #status="{ row }">
                 <Tag :color="row.enabled ? 'green' : undefined">
                   {{
-                    $t(row.enabled ? 'resource.enabled' : 'resource.disabled')
+                    $t(
+                      row.enabled
+                        ? 'common.status.enabled'
+                        : 'common.status.disabled',
+                    )
                   }}
                 </Tag>
               </template>
               <template #actions="{ row }">
-                <VbenTableAction
+                <JoeTableAction
                   v-bind="actions(current, row)"
+                  :max-visible="maxVisible"
+                  :more-text="$t('common.action.more')"
                   align="center"
                 />
               </template>
               <template #empty>
                 <div
-                  v-if="itemFailed || itemCount === 0"
+                  v-if="itemFailed || itemsEmpty"
                   class="text-muted-foreground flex flex-col items-center gap-3 py-4 text-sm"
                 >
                   <template v-if="itemFailed">
                     <CircleAlert class="size-7" />
-                    <span>{{ $t('dict.itemsFailed') }}</span>
+                    <span>{{ $t('admin.sysDict.itemsFailed') }}</span>
                     <Button @click="selectDict(current)">
-                      {{ $t('resource.retry') }}
+                      {{ $t('common.action.retry') }}
                     </Button>
                   </template>
                   <template v-else>
                     <BookOpenText class="size-7" />
-                    <span>{{ $t('dict.empty') }}</span>
+                    <span>{{ $t('admin.sysDict.empty') }}</span>
                     <Button
                       v-if="current.fixed"
                       :loading="syncing"
                       :disabled="loading"
                       @click="handleSysDictSync"
                     >
-                      {{ $t('dict.sync') }}
-                    </Button>
-                    <Button
-                      v-else
-                      :disabled="busy"
-                      @click="editor = { dict: current, editingItem: true }"
-                    >
-                      {{ $t('dict.addItem') }}
+                      {{ $t('admin.sysDict.sync') }}
                     </Button>
                   </template>
                 </div>
@@ -723,27 +727,27 @@ onMounted(() => loadSysDictPage());
           <span class="bg-primary/10 text-primary rounded-xl p-4">
             <BookOpenText class="size-7" />
           </span>
-          <span v-if="loading">{{ $t('business.loading') }}</span>
+          <span v-if="loading">{{ $t('common.message.loading') }}</span>
           <span v-else-if="failed || filtered">{{
-            $t('dict.selectHint')
+            $t('admin.sysDict.selectHint')
           }}</span>
           <template v-else>
-            <span>{{ $t('dict.noDict') }}</span>
+            <span>{{ $t('admin.sysDict.noDict') }}</span>
             <div class="flex flex-wrap justify-center gap-2">
               <Button
                 type="primary"
                 :loading="syncing"
                 @click="handleSysDictSync"
               >
-                {{ $t('dict.sync') }}
+                {{ $t('admin.sysDict.sync') }}
               </Button>
               <Button :disabled="busy" @click="editor = { editingItem: false }">
-                {{ $t('dict.add') }}
+                {{ $t('admin.sysDict.add') }}
               </Button>
             </div>
           </template>
         </div>
-      </section>
+      </Card>
     </div>
     <SyncDialog>
       <div v-if="conflicts.length > 0" class="space-y-3">
@@ -751,7 +755,7 @@ onMounted(() => loadSysDictPage());
           class="text-destructive bg-destructive/5 flex items-center gap-2 rounded-lg p-3"
         >
           <CircleAlert class="size-4 shrink-0" />
-          {{ $t('dict.syncConflicts', { count: conflicts.length }) }}
+          {{ $t('admin.sysDict.syncConflicts', { count: conflicts.length }) }}
         </strong>
         <ul
           class="max-h-64 list-inside list-disc space-y-2 overflow-auto break-words"
@@ -764,10 +768,12 @@ onMounted(() => loadSysDictPage());
       <div v-else-if="syncResult" class="space-y-4">
         <div class="grid grid-cols-2 gap-3">
           <div class="border-primary/20 rounded-lg border bg-primary/5 p-3">
-            <strong class="text-primary">{{ $t('business.created') }}</strong>
+            <strong class="text-primary">{{
+              $t('admin.sysDict.created')
+            }}</strong>
             <p class="mt-1 font-medium tabular-nums">
               {{
-                $t('business.syncCount', {
+                $t('admin.sysDict.syncCount', {
                   dicts: syncResult.createdDicts,
                   items: syncResult.createdItems,
                 })
@@ -776,11 +782,11 @@ onMounted(() => loadSysDictPage());
           </div>
           <div class="rounded-lg border bg-muted/60 p-3">
             <strong class="text-muted-foreground">{{
-              $t('business.skipped')
+              $t('admin.sysDict.skipped')
             }}</strong>
             <p class="mt-1 font-medium tabular-nums">
               {{
-                $t('business.syncCount', {
+                $t('admin.sysDict.syncCount', {
                   dicts: syncResult.skippedDicts,
                   items: syncResult.skippedItems,
                 })
@@ -793,7 +799,7 @@ onMounted(() => loadSysDictPage());
             class="flex items-center gap-2 text-orange-700 dark:text-orange-400"
           >
             <CircleAlert class="size-4" />
-            {{ $t('dict.removed') }} · {{ syncResult.removed.length }}
+            {{ $t('admin.sysDict.removed') }} · {{ syncResult.removed.length }}
           </strong>
           <ul
             class="bg-muted/50 mt-2 max-h-64 space-y-1 overflow-auto break-all rounded-lg p-3 font-mono text-sm"
@@ -811,3 +817,18 @@ onMounted(() => loadSysDictPage());
     />
   </Page>
 </template>
+
+<style scoped>
+/* 先给右侧操作留出空间，名称、来源和编码在剩余宽度内排列。 */
+.dict-details :deep(.vxe-buttons--wrapper) {
+  flex-basis: 0;
+}
+
+.dict-details :deep(.vxe-button--item-wrapper > .flex-center:first-child) {
+  display: block;
+  max-width: min(28cqw, 16rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

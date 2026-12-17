@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       icon: 'lucide:layout-dashboard',
       order: -1,
-      title: $t('page.dashboard.title'),
+      title: $t('ecwms.workspace.overview'),
     },
     name: 'Dashboard',
     path: '/dashboard',
@@ -19,8 +19,8 @@ const routes: RouteRecordRaw[] = [
         component: () => import('#/views/dashboard/workspace/index.vue'),
         meta: {
           affixTab: true,
-          icon: 'carbon:workspace',
-          title: $t('page.dashboard.workspace'),
+          icon: 'lucide:panels-top-left',
+          title: $t('ecwms.workspace.title'),
         },
       },
     ],

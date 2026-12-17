@@ -1,18 +1,28 @@
 package com.joeableframework.admin.modules.rights.facade.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import com.joeableframework.admin.common.constant.AdminConstant;
+import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
+import com.joeableframework.admin.modules.rights.authorization.SysRightsManagementPolicy;
+import com.joeableframework.admin.modules.rights.authorization.SysRightsManagementPolicy.Access;
+import com.joeableframework.admin.modules.rights.authorization.SysUserManagementPolicy;
+import com.joeableframework.admin.modules.rights.convert.AdminNameContext;
 import com.joeableframework.admin.modules.rights.convert.SysOrgConvert;
 import com.joeableframework.admin.modules.rights.convert.SysRightsConvert;
 import com.joeableframework.admin.modules.rights.convert.SysRoleConvert;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsEnabledParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsUpdateParam;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysOrgRow;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsOptions;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsRow;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysRoleRow;
 import com.joeableframework.admin.modules.rights.domain.entity.SysOrg;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRights;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRightsExtra;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRole;
 import com.joeableframework.admin.modules.rights.facade.ISysRightsFacade;
+import com.joeableframework.admin.modules.rights.hierarchy.HierarchyCodeAllocator;
 import com.joeableframework.admin.modules.rights.service.ISysOrgService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsExtraService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
@@ -32,8 +42,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -51,58 +68,108 @@ public class SysRightsFacade implements ISysRightsFacade {
 
     @Override
     public R<SysRightsOptions> doList(String sysUserId) {
-        sysUserService.requireUserManagementAccess(sysUserId);
         if (!sysUserService.existsBySysUserId(sysUserId)) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
-        boolean admin = SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode());
-        var allOrgs = sysOrgService.listOrdered();
-        var allRoles = sysRoleService.listOrdered();
-        var orgNames = allOrgs.stream().collect(Collectors.toMap(SysOrg::getSysOrgId, SysOrg::getSysOrgName));
-        var roleNames = allRoles.stream().collect(Collectors.toMap(SysRole::getSysRoleId, SysRole::getSysRoleName));
+        var loginUser = SecurityUtil.requireLoginUser();
+        var policy = managementPolicy(loginUser, sysUserId);
+        boolean admin = policy.getRoleScope().isAdministrator();
         var assignments = sysRightsService.listAssignmentsBySysUserId(sysUserId);
-        var sysRightsIds = assignments.stream().map(SysRights::getSysRightsId).toList();
-        var extraOrgIds = sysRightsExtraService.listBySysRightsIds(sysRightsIds).stream()
+        var assignmentIds = assignments.stream().map(SysRights::getSysRightsId).toList();
+        var extras = sysRightsExtraService.listBySysRightsIds(assignmentIds).stream()
                 .collect(Collectors.groupingBy(SysRightsExtra::getSysRightsId,
-                        Collectors.mapping(SysRightsExtra::getSysOrgId, Collectors.toList())));
-        var rows = assignments.stream().map(row -> sysRightsConvert.toRow(row, orgNames.get(row.getSysOrgId()),
-                roleNames.get(row.getSysRoleId()), extraOrgIds.getOrDefault(row.getSysRightsId(), List.of()))).toList();
-        var orgOptions = allOrgs.stream().filter(o -> admin || o.getSysOrgCode() != null
-                && o.getSysOrgCode().startsWith(loginUser.getSysOrgCode())).map(sysOrgConvert::toRow).toList();
-        var roleOptions = allRoles.stream().filter(r -> admin || loginUser.getSysRoleId().equals(r.getParentId()))
-                .map(sysRoleConvert::toRow).toList();
-        orgOptions.forEach(o -> o.setRemark(null));
-        roleOptions.forEach(r -> r.setRemark(null));
-        DataScopeEnum dataScope = admin ? DataScopeEnum.ALL : sysRightsService.getOptById(loginUser.getSysRightsId())
+                        () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER), Collectors.toList()));
+
+        // 选项查询同时返回停用记录和当前角色用于回显，范围外的关联不进入响应。
+        var orgs = sysOrgService.listAssignmentOptions(admin ? null : loginUser.getSysOrgCode());
+        var roles = sysRoleService.listAssignmentOptions(admin ? null : loginUser.getSysRoleCode());
+        var orgById = new TreeMap<String, SysOrg>(Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
+        var roleById = new TreeMap<String, SysRole>(Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
+        orgs.forEach(org -> orgById.put(org.getSysOrgId(), org));
+        roles.forEach(role -> roleById.put(role.getSysRoleId(), role));
+        var orgOptions = orgs.stream().filter(o -> policy.getOrgScope().contains(o.getSysOrgCode()))
+                .map(sysOrgConvert::toRow).toList();
+        var roleOptions = roles.stream().filter(policy.getRoleScope()::canAssign).map(sysRoleConvert::toRow).toList();
+        var orgIds = AdminNameContext.resolveTreeIds(orgOptions, SysOrgRow::getSysOrgId,
+                SysOrgRow::getParentId, SysOrgRow::setParentId);
+        AdminNameContext.resolveTreeIds(roleOptions, SysRoleRow::getSysRoleId,
+                SysRoleRow::getParentId, SysRoleRow::setParentId);
+
+        var rows = new ArrayList<SysRightsRow>();
+        for (SysRights assignment : assignments) {
+            var org = orgById.get(assignment.getSysOrgId());
+            var role = roleById.get(assignment.getSysRoleId());
+            var details = extras.getOrDefault(assignment.getSysRightsId(), List.of());
+            var extraOrgs = details.stream().map(e -> orgById.get(e.getSysOrgId())).toList();
+            var access = policy.access(org, role, assignment.getDataScope(), extraOrgs);
+            if (access == Access.HIDDEN) {
+                continue;
+            }
+            boolean editable = access == Access.MANAGEABLE;
+            var extraIds = editable ? details.stream().map(e -> orgIds.getOrDefault(e.getSysOrgId(), e.getSysOrgId()))
+                    .toList() : List.<String>of();
+            var row = sysRightsConvert.toRow(assignment, extraIds, org, role);
+            row.setManageable(editable);
+            if (editable) {
+                if (org != null) {
+                    row.setSysOrgId(org.getSysOrgId());
+                }
+                if (role != null) {
+                    row.setSysRoleId(role.getSysRoleId());
+                }
+            } else {
+                row.setSysOrgId(null);
+                row.setSysRoleId(null);
+                row.setSysUserId(null);
+                row.setDataScope(null);
+                row.setReadOnlyReason(!policy.isWritable() ? "protectedAccount"
+                        : role != null && loginUser.getSysRoleId().equalsIgnoreCase(role.getSysRoleId())
+                        ? "sameRole" : "outsideScope");
+            }
+            rows.add(row);
+        }
+        boolean canCreate = policy.isWritable() && orgOptions.stream().anyMatch(o -> Boolean.TRUE.equals(o.getEnabled()))
+                && roleOptions.stream().anyMatch(role -> Boolean.TRUE.equals(role.getEnabled()));
+        return R.ok(new SysRightsOptions(rows, orgOptions, roleOptions, policy.getDataScope(),
+                loginUser.getSysOrgCodes().stream().filter(policy.getOrgScope()::contains).toList(), canCreate));
+    }
+
+    private SysRightsManagementPolicy managementPolicy(LoginUserDetails loginUser, String userId) {
+        boolean admin = SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode());
+        boolean writable = SysUserManagementPolicy.canModify(loginUser, userId,
+                !admin && sysRightsService.hasAdministratorIdentity(userId));
+        DataScopeEnum scope = admin ? DataScopeEnum.ALL : sysRightsService.getOptById(loginUser.getSysRightsId())
                 .map(SysRights::getDataScope).orElseThrow(() -> new AccessDeniedException("当前身份无数据范围"));
-        return R.ok(new SysRightsOptions(rows, orgOptions, roleOptions, dataScope, List.copyOf(loginUser.getSysOrgCodes())));
+        return new SysRightsManagementPolicy(loginUser, scope, writable);
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doCreate(SysRightsCreateParam param) {
         String userId = param.getSysUserId();
-        sysUserService.requireUserManagementAccess(userId);
         var sysUser = sysUserService.getOptById(userId).orElse(null);
         if (sysUser == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
+        var policy = managementPolicy(SecurityUtil.requireLoginUser(), sysUser.getSysUserId());
+        if (!policy.isWritable()) {
+            throw new AccessDeniedException("无权维护该账号的身份");
+        }
         SysRights sysRights = sysRightsConvert.toEntity(param);
         sysRights.setSysUserId(sysUser.getSysUserId());
-        List<String> extraOrgIds = CollUtil.emptyIfNull(param.getExtraOrgIds());
-        R<String> error = validateAssignment(sysRights, extraOrgIds);
+        var extraOrgs = new ArrayList<SysOrg>();
+        R<String> error = validateAssignment(policy, sysRights, CollUtil.emptyIfNull(param.getExtraOrgIds()), false, extraOrgs);
         if (error != null) {
             return error;
         }
         if (sysRightsService.existsByLogicalKey(
                 sysRights.getSysUserId(), sysRights.getSysOrgId(), sysRights.getSysRoleId())) {
-            return R.fail(ResultCode.DUPLICATE_RECORD, "相同组织和角色的身份已存在");
+            return R.fail(ResultCode.DUPLICATE_RECORD, AdminUniqueKeyEnum.RIGHTS.getMessage());
         }
-        if (!sysRightsService.save(sysRights)) {
+        if (!AdminUniqueKeyEnum.RIGHTS.write(() -> sysRightsService.save(sysRights))) {
             return R.fail(ResultCode.DATA_WRITE_FAILED);
         }
-        saveExtraOrgs(sysRights.getSysRightsId(), extraOrgIds);
+        saveExtraOrgs(sysRights.getSysRightsId(), List.of(), extraOrgs);
         return R.ok(sysRights.getSysRightsId());
     }
 
@@ -113,34 +180,39 @@ public class SysRightsFacade implements ISysRightsFacade {
         if (sysRights == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        sysUserService.requireUserManagementAccess(sysRights.getSysUserId());
+        var policy = managementPolicy(SecurityUtil.requireLoginUser(), sysRights.getSysUserId());
+        var existing = requireStoredAccess(policy, sysRights);
         sysRightsConvert.toEntity(param, sysRights);
-        R<String> error = validateAssignment(sysRights, param.getExtraOrgIds());
+        var extraOrgs = new ArrayList<SysOrg>();
+        R<String> error = validateAssignment(policy, sysRights, param.getExtraOrgIds(), false, extraOrgs);
         if (error != null) {
             return error;
         }
         if (!sysRightsService.updateById(sysRights)) {
             return R.fail(ResultCode.VERSION_CONFLICT);
         }
-        saveExtraOrgs(sysRights.getSysRightsId(), param.getExtraOrgIds());
+        saveExtraOrgs(sysRights.getSysRightsId(), existing, extraOrgs);
         return R.ok(sysRights.getSysRightsId());
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Boolean> doEnabledById(SysRightsEnabledParam param) {
+        var admins = lockAdministrators(!param.getEnabled());
         var sysRights = sysRightsService.getOptById(param.getSysRightsId()).orElse(null);
         if (sysRights == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        sysUserService.requireUserManagementAccess(sysRights.getSysUserId());
+        var policy = managementPolicy(SecurityUtil.requireLoginUser(), sysRights.getSysUserId());
+        var existing = requireStoredAccess(policy, sysRights);
         if (param.getEnabled()) {
-            var extraOrgIds = sysRightsExtraService.listBySysRightsIds(List.of(sysRights.getSysRightsId())).stream()
-                    .map(SysRightsExtra::getSysOrgId).toList();
-            R<Boolean> error = validateAssignment(sysRights, extraOrgIds);
+            var extraOrgIds = existing.stream().map(SysRightsExtra::getSysOrgId).toList();
+            R<Boolean> error = validateAssignment(policy, sysRights, extraOrgIds, true, new ArrayList<>());
             if (error != null) {
                 return error;
             }
+        } else {
+            protectAdministrator(sysRights, admins);
         }
         return sysRightsService.updateEnabledById(sysRights, param.getEnabled())
                 ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
@@ -149,88 +221,114 @@ public class SysRightsFacade implements ISysRightsFacade {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Void> doDeleteById(String sysRightsId) {
+        var admins = lockAdministrators(true);
         var sysRights = sysRightsService.getOptById(sysRightsId).orElse(null);
         if (sysRights == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        sysUserService.requireUserManagementAccess(sysRights.getSysUserId());
-        if (!sysRightsService.deleteById(sysRightsId)) {
+        var policy = managementPolicy(SecurityUtil.requireLoginUser(), sysRights.getSysUserId());
+        var existing = requireStoredAccess(policy, sysRights);
+        protectAdministrator(sysRights, admins);
+        if (!sysRightsService.deleteById(sysRights.getSysRightsId())) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        saveExtraOrgs(sysRights.getSysRightsId(), List.of());
+        saveExtraOrgs(sysRights.getSysRightsId(), existing, List.of());
         return R.ok();
     }
 
-    private <T> @Nullable R<T> validateAssignment(SysRights sysRights, List<String> extraOrgIds) {
+    private List<String> lockAdministrators(boolean removing) {
+        return removing && SecurityConstant.ADMINISTRATOR.equals(SecurityUtil.requireLoginUser().getSysRoleCode())
+                ? sysRightsService.lockActiveAdministratorUserIds() : List.of();
+    }
+
+    private void protectAdministrator(SysRights target, List<String> admins) {
+        if (admins.stream().anyMatch(id -> id.equalsIgnoreCase(target.getSysUserId()))
+                && sysRoleService.getOptById(target.getSysRoleId())
+                .map(role -> SecurityConstant.ADMINISTRATOR.equals(role.getSysRoleCode())).orElse(false)) {
+            SysUserManagementPolicy.requireOtherAdministrator(target.getSysUserId(), admins);
+        }
+    }
+
+    /** 完整比对数据库中的原授权，不能用提交的较小范围覆盖只读身份。 */
+    private List<SysRightsExtra> requireStoredAccess(SysRightsManagementPolicy policy, SysRights target) {
+        if (!policy.isWritable()) {
+            throw new AccessDeniedException("无权维护该账号的身份");
+        }
+        var existing = sysRightsExtraService.listBySysRightsIds(List.of(target.getSysRightsId()));
+        if (!policy.getRoleScope().isAdministrator()) {
+            var org = sysOrgService.getOptById(target.getSysOrgId()).orElse(null);
+            var role = sysRoleService.getOptById(target.getSysRoleId()).orElse(null);
+            var ids = existing.stream().map(SysRightsExtra::getSysOrgId).toList();
+        var extras = sysOrgService.listByIds(ids);
+            if (extras.size() != ids.size()) {
+                throw new AccessDeniedException("额外组织关联无效");
+            }
+            policy.requireManagement(org, role, target.getDataScope(), extras);
+        }
+        return existing;
+    }
+
+    private <T> @Nullable R<T> validateAssignment(SysRightsManagementPolicy policy, SysRights sysRights,
+                                                  List<String> extraOrgIds,
+                                                  boolean storedExtras, List<SysOrg> extraOrgs) {
         if (sysRights.getDataScope() == null) {
             throw new AccessDeniedException("权限身份无有效数据范围");
         }
         var sysRole = sysRoleService.getOptById(sysRights.getSysRoleId()).orElse(null);
         var sysOrg = sysOrgService.getOptById(sysRights.getSysOrgId()).orElse(null);
-        if (sysRole == null || sysOrg == null || !sysRole.getSysRoleId().equals(sysRights.getSysRoleId())
-                || !sysOrg.getSysOrgId().equals(sysRights.getSysOrgId())) {
+        // 新增时精确匹配请求主键。编辑和启用读取不可变的历史关联。
+        BiPredicate<String, String> matches = sysRights.getSysRightsId() == null ? String::equals : String::equalsIgnoreCase;
+        if (sysRole == null || sysOrg == null || !matches.test(sysRole.getSysRoleId(), sysRights.getSysRoleId())
+                || !matches.test(sysOrg.getSysOrgId(), sysRights.getSysOrgId())) {
             return R.fail(ResultCode.INVALID_REFERENCE, "关联角色或组织无效");
         }
         if (!Boolean.TRUE.equals(sysRole.getEnabled()) || !Boolean.TRUE.equals(sysOrg.getEnabled())) {
             return R.fail(ResultCode.RESOURCE_DISABLED, "关联角色或组织已停用");
         }
-        var uniqueOrgIds = new HashSet<>(extraOrgIds);
+        if (storedExtras && extraOrgIds.stream().anyMatch(Objects::isNull)) {
+            return R.fail(ResultCode.INVALID_REFERENCE, "额外组织无效");
+        }
+        Set<String> uniqueOrgIds = storedExtras ? new TreeSet<>(String.CASE_INSENSITIVE_ORDER) : new HashSet<>();
+        uniqueOrgIds.addAll(extraOrgIds);
         if (uniqueOrgIds.size() != extraOrgIds.size()) {
             return R.fail(ResultCode.DUPLICATE_ITEM, "额外组织重复");
         }
-        List<SysOrg> extraOrgs = sysOrgService.listByIds(extraOrgIds);
+        extraOrgs.addAll(sysOrgService.listByIds(extraOrgIds));
         if (extraOrgs.size() != uniqueOrgIds.size() || extraOrgs.stream().anyMatch(org ->
                 !Boolean.TRUE.equals(org.getEnabled()) || !uniqueOrgIds.contains(org.getSysOrgId()))) {
             return R.fail(ResultCode.INVALID_REFERENCE, "额外组织无效");
         }
-        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
-        if (SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode())) {
-            return null;
-        }
-        String loginOrgCode = loginUser.getSysOrgCode();
-        String sysOrgCode = sysOrg.getSysOrgCode();
-        if (!loginUser.getSysRoleId().equals(sysRole.getParentId()) || sysOrgCode == null || !sysOrgCode.startsWith(loginOrgCode)) {
-            throw new AccessDeniedException("只能分配范围内的组织和直接下级角色");
-        }
-        DataScopeEnum dataScope = sysRightsService.getOptById(loginUser.getSysRightsId()).map(SysRights::getDataScope)
-                .orElseThrow(() -> new AccessDeniedException("当前身份无数据范围"));
-        boolean includeChildren = dataScope == DataScopeEnum.SUBTREE || dataScope == DataScopeEnum.ALL;
-        boolean allowed = switch (sysRights.getDataScope()) {
-            case SELF -> true;
-            case DEPARTMENT -> includeChildren || dataScope == DataScopeEnum.DEPARTMENT && sysOrgCode.equals(loginOrgCode)
-                    || loginUser.getSysOrgCodes().contains(sysOrgCode);
-            case SUBTREE -> includeChildren;
-            case ALL -> dataScope == DataScopeEnum.ALL;
-        };
-        if (!allowed) {
-            throw new AccessDeniedException("数据范围超出当前身份");
-        }
-        for (SysOrg extraOrg : extraOrgs) {
-            String extraCode = extraOrg.getSysOrgCode();
-            if (extraCode == null || !extraCode.startsWith(loginOrgCode)) {
-                throw new AccessDeniedException("额外组织超出当前组织层级");
+        if (policy.getRoleScope().isAdministrator()) {
+            if (!HierarchyCodeAllocator.isValid(sysRole.getSysRoleCode())) {
+                return R.fail(ResultCode.DATA_INCONSISTENT, "关联角色编码异常");
             }
-            boolean allowedOrg = includeChildren || dataScope == DataScopeEnum.DEPARTMENT && loginOrgCode.equals(extraCode)
-                    || loginUser.getSysOrgCodes().contains(extraCode);
-            if (!allowedOrg) {
-                throw new AccessDeniedException("额外组织超出当前身份的数据范围");
+            if (!HierarchyCodeAllocator.isValid(sysOrg.getSysOrgCode())
+                    || extraOrgs.stream().anyMatch(org -> !HierarchyCodeAllocator.isValid(org.getSysOrgCode()))) {
+                return R.fail(ResultCode.DATA_INCONSISTENT, "关联组织编码异常");
+            }
+            if (SecurityConstant.ADMINISTRATOR.equals(sysRole.getSysRoleCode())
+                    && !AdminConstant.ROOT_CODE.equals(sysOrg.getSysOrgCode())) {
+                throw new AccessDeniedException("超级管理员身份仅允许归属总组织");
             }
         }
+        policy.requireManagement(sysOrg, sysRole, sysRights.getDataScope(), extraOrgs);
         return null;
     }
 
-    private void saveExtraOrgs(String sysRightsId, List<String> extraOrgIds) {
-        var add = new HashSet<>(extraOrgIds);
-        for (var existing : sysRightsExtraService.listBySysRightsIds(List.of(sysRightsId))) {
-            if (!add.remove(existing.getSysOrgId()) && !sysRightsExtraService.deleteById(existing.getSysRightsExtraId())) {
+    private void saveExtraOrgs(String sysRightsId, List<SysRightsExtra> previous, List<SysOrg> extraOrgs) {
+        var add = new TreeMap<String, SysOrg>(Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
+        extraOrgs.forEach(org -> add.put(org.getSysOrgId(), org));
+        for (var existing : previous) {
+            if (add.remove(existing.getSysOrgId()) == null && !sysRightsExtraService.deleteById(existing.getSysRightsExtraId())) {
                 throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "撤销额外组织失败");
             }
         }
-        for (String orgId : add) {
+        for (SysOrg org : add.values()) {
             var sysRightsExtra = new SysRightsExtra();
             sysRightsExtra.setSysRightsId(sysRightsId);
-            sysRightsExtra.setSysOrgId(orgId);
-            if (!sysRightsExtraService.save(sysRightsExtra)) {
+            sysRightsExtra.setSysOrgId(org.getSysOrgId());
+            sysRightsExtra.setSysOrgCode(org.getSysOrgCode());
+            if (!AdminUniqueKeyEnum.RIGHTS_EXTRA.write(() -> sysRightsExtraService.save(sysRightsExtra))) {
                 throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "保存额外组织失败");
             }
         }

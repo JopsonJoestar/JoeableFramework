@@ -9,5 +9,5 @@ import org.jspecify.annotations.Nullable;
 @Mapper
 public interface SysOrgMapper extends CrudMapper<SysOrg> {
 
-    @Nullable String getMaxSysOrgCodeByParentId(@Param("parentId") @Nullable String parentId);
+    @Nullable String getMaxSysOrgCodeByParentId(@Param("parentId") String parentId);
 }

@@ -17,14 +17,14 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 public class SysUserCreateParam {
 
     @JsonDeserialize(converter = SysUserCodeConverter.class)
-    @NotBlank(message = "登录账号不能为空")
-    @Size(max = 50, message = "登录账号最多 50 个字符")
-    @Schema(description = "登录账号", example = "alice", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "用户代码不能为空")
+    @Size(max = 50, message = "用户代码最多 50 个字符")
+    @Schema(description = "用户代码", example = "alice", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserCode;
 
-    @NotBlank(message = "显示名称不能为空")
-    @Size(max = 100, message = "显示名称最多 100 个字符")
-    @Schema(description = "显示名称", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
+    @NotBlank(message = "用户名称不能为空")
+    @Size(max = 100, message = "用户名称最多 100 个字符")
+    @Schema(description = "用户名称", example = "张三", requiredMode = Schema.RequiredMode.REQUIRED)
     private String sysUserName;
 
     @Password

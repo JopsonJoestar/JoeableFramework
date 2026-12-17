@@ -2,14 +2,12 @@
 import { computed } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 
-import { Page } from '@vben/common-ui';
+import { Page, VbenAvatar } from '@vben/common-ui';
 import {
-  BookOpenText,
   ChevronRight,
+  IconifyIcon,
   LayoutGrid,
   LockKeyhole,
-  PanelLeft,
-  UserRoundPen,
 } from '@vben/icons';
 import { $te } from '@vben/locales';
 import { useAccessStore, useUserStore } from '@vben/stores';
@@ -36,17 +34,11 @@ const groups = computed(() =>
   }),
 );
 const shortcuts = new Map([
-  ['/ops/sys-dict', { icon: BookOpenText, description: 'business.openDicts' }],
-  ['/ops/sys-res', { icon: PanelLeft, description: 'business.openResources' }],
-  ['/rights/sys-org', { icon: LayoutGrid, description: 'business.openOrgs' }],
-  [
-    '/rights/sys-role',
-    { icon: LockKeyhole, description: 'business.openRoles' },
-  ],
-  [
-    '/rights/sys-user',
-    { icon: UserRoundPen, description: 'business.openUsers' },
-  ],
+  ['/ops/sys-dict', 'ecwms.workspace.openDicts'],
+  ['/ops/sys-res', 'ecwms.workspace.openResources'],
+  ['/rights/sys-org', 'ecwms.workspace.openOrgs'],
+  ['/rights/sys-role', 'ecwms.workspace.openRoles'],
+  ['/rights/sys-user', 'ecwms.workspace.openUsers'],
 ]);
 function menuTitle(name: string) {
   return $te(name) ? $t(name) : name;
@@ -61,12 +53,7 @@ function menuTitle(name: string) {
         class="card-box flex flex-wrap items-center justify-between gap-5 p-5 md:px-7 md:py-6"
       >
         <div class="flex min-w-0 items-center gap-4">
-          <span
-            class="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-full text-xl font-semibold"
-            aria-hidden="true"
-          >
-            {{ [...user.realName][0] }}
-          </span>
+          <VbenAvatar :src="user.avatar" :alt="user.realName" :size="48" />
           <div class="min-w-0 break-all">
             <h1 class="text-xl font-semibold">{{ user.realName }}</h1>
             <p class="text-muted-foreground mt-1 text-sm">
@@ -81,12 +68,12 @@ function menuTitle(name: string) {
             v-for="item in [
               {
                 icon: LayoutGrid,
-                label: 'login.sysOrgName',
+                label: 'common.field.organization',
                 value: user.sysOrgName,
               },
               {
                 icon: LockKeyhole,
-                label: 'login.sysRoleName',
+                label: 'common.field.currentRole',
                 value: user.sysRoleName,
               },
             ]"
@@ -103,7 +90,9 @@ function menuTitle(name: string) {
       <section v-for="group in groups" :key="group.name">
         <h2 class="mb-3 flex items-center gap-2 text-base font-semibold">
           <span class="bg-primary h-4 w-[3px] rounded-full"></span>
-          {{ group.name ? menuTitle(group.name) : $t('business.shortcuts') }}
+          {{
+            group.name ? menuTitle(group.name) : $t('ecwms.workspace.shortcuts')
+          }}
         </h2>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <RouterLink
@@ -113,12 +102,10 @@ function menuTitle(name: string) {
             class="card-box group hover:border-primary/50 focus-visible:ring-primary flex min-w-0 items-center gap-4 p-5 transition-colors focus-visible:ring-2"
           >
             <span
+              v-if="typeof item.icon === 'string' && item.icon"
               class="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-lg"
             >
-              <component
-                :is="shortcuts.get(item.path)?.icon ?? LayoutGrid"
-                class="size-5"
-              />
+              <IconifyIcon :icon="item.icon" class="size-5" />
             </span>
             <span class="min-w-0 flex-1">
               <span
@@ -130,7 +117,7 @@ function menuTitle(name: string) {
                 v-if="shortcuts.has(item.path)"
                 class="text-muted-foreground mt-1 block text-sm"
               >
-                {{ $t(shortcuts.get(item.path)?.description ?? '') }}
+                {{ $t(shortcuts.get(item.path) ?? '') }}
               </span>
             </span>
             <ChevronRight
@@ -143,7 +130,7 @@ function menuTitle(name: string) {
         v-if="groups.length === 0"
         class="text-muted-foreground py-10 text-center text-sm"
       >
-        {{ $t('business.noShortcuts') }}
+        {{ $t('ecwms.workspace.noShortcuts') }}
       </p>
     </div>
   </Page>

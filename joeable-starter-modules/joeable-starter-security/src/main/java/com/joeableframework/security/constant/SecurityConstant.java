@@ -3,7 +3,7 @@ package com.joeableframework.security.constant;
 public final class SecurityConstant {
 
     public static final String ROLE_PREFIX = "ROLE_";
-    public static final String ADMINISTRATOR = "ADMINISTRATOR";
+    public static final String ADMINISTRATOR = "001";
 
     private SecurityConstant() {
     }

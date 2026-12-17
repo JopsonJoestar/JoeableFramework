@@ -1,20 +1,23 @@
 package com.joeableframework.admin.modules.rights.facade.impl;
 
+import com.joeableframework.admin.modules.rights.authorization.SysRoleScope;
+import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
+import com.joeableframework.admin.modules.rights.convert.AdminNameContext;
 import com.joeableframework.admin.modules.rights.convert.SysRoleConvert;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRoleCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRoleEnabledParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRoleUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRoleRow;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRole;
-import com.joeableframework.admin.modules.rights.domain.entity.SysRoleAuth;
 import com.joeableframework.admin.modules.rights.facade.ISysRoleFacade;
+import com.joeableframework.admin.modules.rights.hierarchy.HierarchyCodeAllocator;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleService;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.datascope.authorization.SysOrgCodePath;
 import com.joeableframework.security.constant.SecurityConstant;
-import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,10 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -38,12 +38,16 @@ public class SysRoleFacade implements ISysRoleFacade {
 
     @Override
     public R<List<SysRoleRow>> doGetTree() {
-        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
-        boolean admin = SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode());
-        return R.ok(sysRoleService.listOrdered().stream()
-                .filter(row -> admin || loginUser.getSysRoleId().equals(row.getParentId())
-                        || loginUser.getSysRoleId().equals(row.getSysRoleId()))
-                .map(sysRoleConvert::toRow).toList());
+        var loginUser = SecurityUtil.requireLoginUser();
+        var scope = SysRoleScope.of(loginUser);
+        var roles = scope.isAdministrator() ? sysRoleService.listOrdered(null)
+                : sysRoleService.listSelfAndChildren(loginUser.getSysRoleId());
+        var rows = roles.stream()
+                .filter(row -> scope.isAdministrator() || scope.isDirectChild(row)
+                        || loginUser.getSysRoleId().equalsIgnoreCase(row.getSysRoleId()))
+                .map(sysRoleConvert::toRow).toList();
+        AdminNameContext.resolveTreeIds(rows, SysRoleRow::getSysRoleId, SysRoleRow::getParentId, SysRoleRow::setParentId);
+        return R.ok(rows);
     }
 
     @Override
@@ -59,57 +63,49 @@ public class SysRoleFacade implements ISysRoleFacade {
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doCreate(SysRoleCreateParam param) {
-        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
+        var loginUser = SecurityUtil.requireLoginUser();
         String parentId = param.getParentId();
-        boolean admin = SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode());
-        if (!admin && !loginUser.getSysRoleId().equals(parentId)) {
+        boolean admin = SysRoleScope.of(loginUser).isAdministrator();
+        if (!admin && !loginUser.getSysRoleId().equalsIgnoreCase(parentId)) {
             throw new AccessDeniedException("只能新增直接下级角色");
         }
-        if (!sysRoleService.existsBySysRoleId(parentId)) {
+        var parentRole = sysRoleService.getOptById(parentId).orElse(null);
+        if (parentRole == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
-        if (SecurityConstant.ADMINISTRATOR.equalsIgnoreCase(param.getSysRoleCode())
-                || sysRoleService.existsBySysRoleCode(param.getSysRoleCode())) {
-            return R.fail(ResultCode.DUPLICATE_RECORD, "角色编码已使用");
+        String parentCode = parentRole.getSysRoleCode();
+        if (!HierarchyCodeAllocator.isValid(parentCode)) {
+            return R.fail(ResultCode.DATA_INCONSISTENT, "上级角色编码异常");
+        }
+        if (parentCode.length() == SysOrgCodePath.SEGMENT_LENGTH * SysOrgCodePath.MAX_DEPTH) {
+            return R.fail(ResultCode.HIERARCHY_DEPTH_EXCEEDED, "角色层级已达上限");
+        }
+        String storedParentId = parentRole.getSysRoleId();
+        int next = HierarchyCodeAllocator.nextSequence(parentCode, sysRoleService.getMaxSysRoleCodeByParentId(storedParentId),
+                () -> sysRoleService.listActiveCodesByParentId(storedParentId));
+        if (next == 0) {
+            return R.fail(ResultCode.DATA_INCONSISTENT, "同级角色编码异常");
+        }
+        if (next > SysOrgCodePath.MAX_SEQUENCE) {
+            return R.fail(ResultCode.SEQUENCE_EXHAUSTED, "同级角色编码已用尽");
         }
         SysRole sysRole = sysRoleConvert.toEntity(param);
-        return sysRoleService.save(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
+        sysRole.setParentId(storedParentId);
+        sysRole.setSysRoleCode(HierarchyCodeAllocator.childCode(parentCode, next));
+        return AdminUniqueKeyEnum.ROLE_CODE.write(() -> sysRoleService.save(sysRole))
+                ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
-    @Transactional(isolation = Isolation.SERIALIZABLE)
+    @Transactional
     public R<String> doUpdateById(SysRoleUpdateParam param) {
         var sysRole = sysRoleService.getOptById(param.getSysRoleId()).orElse(null);
         if (sysRole == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         requireRoleManagementAccess(sysRole, true);
-        if (!Objects.equals(sysRole.getParentId(), param.getParentId())) {
-            LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
-            if (!SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode())) {
-                throw new AccessDeniedException("仅超级管理员可调整上级角色");
-            }
-            var rolesById = sysRoleService.listOrdered().stream().collect(Collectors.toMap(SysRole::getSysRoleId, role -> role));
-            var visited = new HashSet<String>();
-            visited.add(sysRole.getSysRoleId());
-            String parentId = param.getParentId();
-            while (parentId != null) {
-                SysRole parentRole = rolesById.get(parentId);
-                if (parentRole == null) {
-                    return R.fail(ResultCode.RESOURCE_NOT_FOUND, "上级角色不存在");
-                }
-                if (!visited.add(parentId)) {
-                    return R.fail(ResultCode.HIERARCHY_CYCLE, "角色层级不能形成循环");
-                }
-                parentId = parentRole.getParentId();
-            }
-            if (!SecurityConstant.ADMINISTRATOR.equals(rolesById.get(param.getParentId()).getSysRoleCode())) {
-                var allowed = sysRoleAuthService.listBySysRoleId(param.getParentId()).stream()
-                        .map(SysRoleAuth::getSysResId).collect(Collectors.toSet());
-                if (sysRoleAuthService.listBySysRoleId(sysRole.getSysRoleId()).stream().anyMatch(g -> !allowed.contains(g.getSysResId()))) {
-                    return R.fail(ResultCode.BUSINESS_RULE_VIOLATION, "新上级未覆盖原有授权");
-                }
-            }
+        if (param.getParentId() != null && !param.getParentId().equalsIgnoreCase(sysRole.getParentId())) {
+            return R.fail(ResultCode.BUSINESS_RULE_VIOLATION, "角色创建后不允许修改上级角色");
         }
         sysRoleConvert.toEntity(param, sysRole);
         return sysRoleService.updateById(sysRole) ? R.ok(sysRole.getSysRoleId()) : R.fail(ResultCode.VERSION_CONFLICT);
@@ -135,6 +131,7 @@ public class SysRoleFacade implements ISysRoleFacade {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
         }
         requireRoleManagementAccess(sysRole, true);
+        sysRoleId = sysRole.getSysRoleId();
         if (sysRoleService.existsByParentId(sysRoleId) || sysRightsService.existsBySysRoleId(sysRoleId)
                 || sysRoleAuthService.existsBySysRoleId(sysRoleId)) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先处理下级角色、关联身份和角色授权");
@@ -143,13 +140,13 @@ public class SysRoleFacade implements ISysRoleFacade {
     }
 
     private void requireRoleManagementAccess(SysRole sysRole, boolean writing) {
-        LoginUserDetails loginUser = SecurityUtil.requireLoginUser();
+        var loginUser = SecurityUtil.requireLoginUser();
         if (writing && SecurityConstant.ADMINISTRATOR.equals(sysRole.getSysRoleCode())) {
             throw new AccessDeniedException("内置根角色受保护");
         }
-        if (!SecurityConstant.ADMINISTRATOR.equals(loginUser.getSysRoleCode())
-                && !loginUser.getSysRoleId().equals(sysRole.getParentId())
-                && (writing || !loginUser.getSysRoleId().equals(sysRole.getSysRoleId()))) {
+        var scope = SysRoleScope.of(loginUser);
+        if (!scope.isAdministrator() && !scope.isDirectChild(sysRole)
+                && (writing || !loginUser.getSysRoleId().equalsIgnoreCase(sysRole.getSysRoleId()))) {
             throw new AccessDeniedException("只能维护直接下级角色");
         }
     }

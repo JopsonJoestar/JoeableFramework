@@ -1,7 +1,7 @@
-import { initPreferences } from '@vben/preferences';
+import { initPreferences, updatePreferences } from '@vben/preferences';
 import { unmountGlobalLoading } from '@vben/utils';
 
-import { overridesPreferences } from './preferences';
+import { brandPreferences, overridesPreferences } from './preferences';
 
 /**
  * 应用初始化完成之后再进行页面加载渲染
@@ -18,6 +18,8 @@ async function initApplication() {
     namespace,
     overrides: overridesPreferences,
   });
+  // 历史缓存优先于默认配置，挂载前只同步应用的品牌图片。
+  updatePreferences(brandPreferences);
 
   // 启动应用并挂载
   // vue应用主要逻辑及视图

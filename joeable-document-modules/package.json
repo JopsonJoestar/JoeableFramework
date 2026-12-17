@@ -1,0 +1,17 @@
+{
+  "name": "joeable-document-modules",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.16.0",
+  "scripts": {
+    "dev:coding": "pnpm --filter joeable-coding-document dev",
+    "dev:business": "pnpm --filter joeable-business-document dev",
+    "build:coding": "pnpm --filter joeable-coding-document build",
+    "build:business": "pnpm --filter joeable-business-document build",
+    "build": "pnpm build:coding && pnpm build:business",
+    "preview": "vite preview --outDir dist --port 4173 --strictPort"
+  },
+  "devDependencies": {
+    "vite": "5.4.21"
+  }
+}

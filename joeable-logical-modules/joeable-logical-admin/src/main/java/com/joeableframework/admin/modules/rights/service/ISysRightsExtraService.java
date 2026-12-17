@@ -13,4 +13,6 @@ public interface ISysRightsExtraService extends ICrudService<SysRightsExtra> {
     List<SysRightsExtra> listBySysRightsIds(List<String> sysRightsIds);
 
     boolean existsBySysOrgId(String sysOrgId);
+
+    void deleteBySysOrgId(String sysOrgId);
 }

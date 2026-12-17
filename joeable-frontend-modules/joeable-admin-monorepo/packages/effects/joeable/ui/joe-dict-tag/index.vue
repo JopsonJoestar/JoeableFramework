@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 
-import { Badge } from '@vben-core/shadcn-ui';
+import Tag from 'antdv-next/dist/tag/index';
 
-import { dictColorClass } from '../../dict/colors';
+import { getDictTagProps } from '../../dict/colors';
 import { useJoeDict } from '../../hooks/use-joe-dict';
 
 const props = withDefaults(
@@ -13,7 +13,7 @@ const props = withDefaults(
     placeholder?: string;
     text?: boolean;
   }>(),
-  { code: null, placeholder: '—' },
+  { code: null, placeholder: '' },
 );
 
 const dict = useJoeDict(() => props.dictCode);
@@ -22,15 +22,12 @@ const label = computed(() => dict.getLabel(props.code) || props.placeholder);
 </script>
 
 <template>
-  <span v-if="text || !code">{{ label }}</span>
-  <Badge
-    v-else
-    variant="outline"
-    :class="[
-      dictColorClass(item?.color),
-      { 'opacity-60': item?.enabled === false },
-    ]"
+  <Tag
+    v-if="code && !text"
+    v-bind="getDictTagProps(item?.color)"
+    :class="{ 'opacity-60': item?.enabled === false }"
   >
-    {{ label }}<slot></slot>
-  </Badge>
+    <span>{{ label }}<slot></slot></span>
+  </Tag>
+  <span v-else-if="label">{{ label }}</span>
 </template>

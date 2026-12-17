@@ -21,8 +21,17 @@ import lombok.Getter;
 import org.apache.ibatis.exceptions.TooManyResultsException;
 import org.apache.ibatis.executor.BatchResult;
 import org.apache.ibatis.session.RowBounds;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionAttribute;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -39,6 +48,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -47,6 +57,43 @@ class CrudServiceTest {
 
     private final TestMapper mapper = mock(TestMapper.class);
     private final ICrudService<TestEntity> service = new TestService(mapper);
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @SuppressWarnings("unchecked")
+    void inheritedOperationsKeepTransactionBoundariesForBothProxyTypes(boolean classProxy) {
+        new MybatisConfiguration().addMapper(TestMapper.class);
+        var manager = mock(PlatformTransactionManager.class);
+        when(manager.getTransaction(any())).thenAnswer(invocation -> {
+            TransactionAttribute attribute = invocation.getArgument(0);
+            assertThat(attribute.rollbackOn(new Exception())).isTrue();
+            return new SimpleTransactionStatus();
+        });
+        var transactions = new TransactionInterceptor();
+        transactions.setTransactionManager(manager);
+        transactions.setTransactionAttributeSource(new AnnotationTransactionAttributeSource());
+        var factory = new ProxyFactory();
+        factory.setTarget(new TestService(mapper));
+        factory.setInterfaces(ICrudService.class);
+        factory.setProxyTargetClass(classProxy);
+        factory.addAdvice(transactions);
+        var proxy = (ICrudService<TestEntity>) factory.getProxy();
+        assertThat(proxy instanceof TestService).isEqualTo(classProxy);
+
+        var condition = Wrappers.<TestEntity>query();
+        var entity = new TestEntity();
+        when(mapper.selectOne(condition, false)).thenReturn(entity);
+        assertThat(proxy.getOneOpt(condition, false)).contains(entity);
+        verifyNoInteractions(manager);
+
+        // 让原生实现执行空批次和非法容量分支，不创建数据库连接。
+        assertThat(proxy.saveBatch(List.of(), 2)).isFalse();
+        assertThat(proxy.saveOrUpdateBatch(List.of(), 2)).isFalse();
+        assertThat(proxy.updateBatchById(List.of(), 2)).isFalse();
+        verify(manager, times(3)).commit(any());
+        assertThatThrownBy(() -> proxy.saveBatch(List.of(entity), 0)).isInstanceOf(MybatisPlusException.class);
+        verify(manager).rollback(any());
+    }
 
     @Test
     void findsEntityByIdOrReturnsEmpty() {
@@ -313,7 +360,7 @@ class CrudServiceTest {
     }
 
     @Test
-    void generatesConditionalLogicalDeleteAndProtectsUnfilteredWrites() {
+    void nativeMybatisPlusDefaultsGenerateConditionalLogicalDeleteAndProtectUnfilteredWrites() {
         var configuration = new MybatisConfiguration();
         configuration.addMapper(TestMapper.class);
         var interceptor = new BlockAttackInnerInterceptor();
@@ -428,10 +475,20 @@ class CrudServiceTest {
     private interface TestMapper extends CrudMapper<TestEntity> {
     }
 
-    private static class TestService extends CrudService<TestMapper, TestEntity> {
+    static class TestService extends CrudService<TestMapper, TestEntity> {
 
         TestService(TestMapper mapper) {
             this.baseMapper = mapper;
+        }
+
+        @Override
+        public Class<TestMapper> getMapperClass() {
+            return TestMapper.class;
+        }
+
+        @Override
+        protected SqlSessionFactory getSqlSessionFactory() {
+            return mock(SqlSessionFactory.class);
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.joeableframework.admin.modules.rights.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.admin.modules.rights.domain.entity.SysOrg;
 import com.joeableframework.admin.modules.rights.mapper.SysOrgMapper;
@@ -14,13 +15,33 @@ import java.util.List;
 public class SysOrgService extends CrudService<SysOrgMapper, SysOrg> implements ISysOrgService {
 
     @Override
-    public List<SysOrg> listOrdered() {
-        return list(Wrappers.<SysOrg>lambdaQuery().orderByAsc(SysOrg::getSortNo, SysOrg::getSysOrgId));
+    public List<SysOrg> listOrdered(@Nullable String codePrefix) {
+        return list(orderedQuery(codePrefix));
     }
 
     @Override
-    public @Nullable String getMaxSysOrgCodeByParentId(@Nullable String parentId) {
+    public List<SysOrg> listAssignmentOptions(@Nullable String codePrefix) {
+        return list(orderedQuery(codePrefix)
+                .select(SysOrg::getSysOrgId, SysOrg::getParentId, SysOrg::getSysOrgCode,
+                        SysOrg::getSysOrgName, SysOrg::getSysOrgType, SysOrg::getSortNo, SysOrg::getEnabled));
+    }
+
+    private static LambdaQueryWrapper<SysOrg> orderedQuery(@Nullable String codePrefix) {
+        return Wrappers.<SysOrg>lambdaQuery()
+                .likeRight(codePrefix != null, SysOrg::getSysOrgCode, codePrefix)
+                .orderByAsc(SysOrg::getSortNo, SysOrg::getSysOrgId);
+    }
+
+    @Override
+    public @Nullable String getMaxSysOrgCodeByParentId(String parentId) {
         return getBaseMapper().getMaxSysOrgCodeByParentId(parentId);
+    }
+
+    @Override
+    public List<String> listActiveCodesByParentId(String parentId) {
+        return getBaseMapper().selectObjs(Wrappers.<SysOrg>lambdaQuery()
+                .select(SysOrg::getSysOrgCode)
+                .eq(SysOrg::getParentId, parentId));
     }
 
     @Override

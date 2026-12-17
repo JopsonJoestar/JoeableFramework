@@ -4,8 +4,11 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsCreat
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsUpdateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsRow;
+import com.joeableframework.admin.modules.rights.domain.entity.SysOrg;
 import com.joeableframework.admin.modules.rights.domain.entity.SysRights;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRole;
 import com.joeableframework.security.principal.LoginUserDetails;
+import org.jspecify.annotations.Nullable;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -30,5 +33,12 @@ public interface SysRightsConvert {
     @Mapping(target = "dataScope", source = "dataScope")
     void toEntity(SysRightsUpdateParam param, @MappingTarget SysRights sysRights);
 
-    SysRightsRow toRow(SysRights sysRights, String sysOrgName, String sysRoleName, List<String> extraOrgIds);
+    @Mapping(target = "sysOrgId", source = "sysRights.sysOrgId")
+    @Mapping(target = "sysRoleId", source = "sysRights.sysRoleId")
+    @Mapping(target = "enabled", source = "sysRights.enabled")
+    @Mapping(target = "sysOrgName", source = "org.sysOrgName")
+    @Mapping(target = "sysRoleName", source = "role.sysRoleName")
+    @Mapping(target = "manageable", ignore = true)
+    @Mapping(target = "readOnlyReason", ignore = true)
+    SysRightsRow toRow(SysRights sysRights, List<String> extraOrgIds, @Nullable SysOrg org, @Nullable SysRole role);
 }

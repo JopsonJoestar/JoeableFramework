@@ -1,6 +1,7 @@
 import type { PageQuery } from '@vben/types';
 
 export const SysDictCode = {
+  SYS_DICT_COLOR: 'SYS_DICT_COLOR',
   SYS_ORG_TYPE: 'SYS_ORG_TYPE',
   SYS_RES_TYPE: 'SYS_RES_TYPE',
   DATA_SCOPE: 'DATA_SCOPE',
@@ -18,6 +19,7 @@ export interface SysDictRow {
 }
 
 export interface SysDictQuery extends PageQuery {
+  keyword?: string;
   sysDictCode?: string;
   sysDictName?: string;
   enabled?: boolean;

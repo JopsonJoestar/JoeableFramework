@@ -5,7 +5,7 @@
 
 /* eslint-disable vue/one-component-per-file */
 
-import type { JoeDictSelectProps } from '@joeable/ui';
+import type { JoeDictSelectProps, JoeIconSelectProps } from '@joeable/ui';
 import type {
   AutoCompleteProps,
   ButtonProps,
@@ -38,7 +38,6 @@ import type {
   ApiComponentSharedProps,
   BaseFormComponentType,
   CollapsibleParamsProps,
-  IconPickerProps,
 } from '@vben/common-ui';
 import type { Sortable } from '@vben/hooks';
 import type { TipTapProps } from '@vben/plugins/tiptap';
@@ -61,7 +60,6 @@ import {
 import {
   ApiComponent,
   globalShareState,
-  IconPicker,
   VbenCollapsibleParams,
   VCropper,
 } from '@vben/common-ui';
@@ -71,10 +69,18 @@ import { $t } from '@vben/locales';
 import { VbenTiptap } from '@vben/plugins/tiptap';
 import { isEmpty } from '@vben/utils';
 
-import { JoeDictSelect } from '@joeable/ui';
-import { message, Modal, notification } from 'antdv-next';
-
-import { upload_file } from '#/api';
+import { JoeDictSelect, JoeIconSelect } from '@joeable/ui';
+import {
+  Button,
+  Input,
+  InputPassword,
+  message,
+  Modal,
+  notification,
+  Select,
+  Space,
+  TextArea as Textarea,
+} from 'antdv-next';
 
 import { createThemeAwareButton } from './theme-aware-button';
 type AdapterUploadProps = UploadProps & {
@@ -90,10 +96,6 @@ type AdapterUploadProps = UploadProps & {
 const AutoComplete = defineAsyncComponent(
   () => import('antdv-next/dist/auto-complete/index'),
 );
-const Button = defineAsyncComponent(
-  () => import('antdv-next/dist/button/index'),
-);
-
 const Checkbox = defineAsyncComponent(
   () => import('antdv-next/dist/checkbox/index'),
 );
@@ -106,12 +108,8 @@ const DatePicker = defineAsyncComponent(
 const Divider = defineAsyncComponent(
   () => import('antdv-next/dist/divider/index'),
 );
-const Input = defineAsyncComponent(() => import('antdv-next/dist/input/index'));
 const InputNumber = defineAsyncComponent(
   () => import('antdv-next/dist/input-number/index'),
-);
-const InputPassword = defineAsyncComponent(() =>
-  import('antdv-next/dist/input/index').then((res) => res.InputPassword),
 );
 const Mentions = defineAsyncComponent(
   () => import('antdv-next/dist/mentions/index'),
@@ -126,15 +124,8 @@ const RangePicker = defineAsyncComponent(() =>
   ),
 );
 const Rate = defineAsyncComponent(() => import('antdv-next/dist/rate/index'));
-const Select = defineAsyncComponent(
-  () => import('antdv-next/dist/select/index'),
-);
-const Space = defineAsyncComponent(() => import('antdv-next/dist/space/index'));
 const Switch = defineAsyncComponent(
   () => import('antdv-next/dist/switch/index'),
-);
-const Textarea = defineAsyncComponent(
-  () => import('antdv-next/dist/input/TextArea'),
 );
 const TimePicker = defineAsyncComponent(
   () => import('antdv-next/dist/time-picker/index'),
@@ -231,7 +222,7 @@ function createDefaultUploadSlots(listType: string, placeholder: string) {
         Button,
         {
           icon: h(IconifyIcon, {
-            icon: 'ant-design:upload-outlined',
+            icon: 'lucide:upload',
             class: 'mb-1 size-4',
           }),
         },
@@ -630,11 +621,11 @@ export type ComponentType =
   | 'DatePicker'
   | 'DefaultButton'
   | 'Divider'
-  | 'IconPicker'
   | 'Input'
   | 'InputNumber'
   | 'InputPassword'
   | 'JoeDictSelect'
+  | 'JoeIconSelect'
   | 'Mentions'
   | 'PrimaryButton'
   | 'Radio'
@@ -666,8 +657,8 @@ export interface ComponentPropsMap {
   DatePicker: DatePickerProps;
   DefaultButton: ButtonProps;
   Divider: DividerProps;
-  IconPicker: IconPickerProps;
   JoeDictSelect: JoeDictSelectProps;
+  JoeIconSelect: JoeIconSelectProps;
   Input: InputProps;
   InputNumber: InputNumberProps;
   InputPassword: InputProps;
@@ -723,11 +714,7 @@ async function initComponentAdapter() {
     DefaultButton: createThemeAwareButton(Button, 'default'),
     Divider,
     JoeDictSelect,
-    IconPicker: withDefaultPlaceholder(IconPicker, 'select', {
-      iconSlot: 'addonAfter',
-      inputComponent: Input,
-      modelValueProp: 'value',
-    }),
+    JoeIconSelect,
     Input: withDefaultPlaceholder(Input, 'input'),
     InputNumber: withDefaultPlaceholder(InputNumber, 'input'),
     InputPassword: withDefaultPlaceholder(InputPassword, 'input'),
@@ -738,27 +725,7 @@ async function initComponentAdapter() {
     RadioGroup,
     RangePicker,
     Rate,
-    RichEditor: withDefaultPlaceholder(VbenTiptap, 'input', {
-      imageUpload: {
-        upload: (file: any, onProgress: any) => {
-          return new Promise((resolve, reject) => {
-            void upload_file({
-              file,
-              onProgress({ percent }) {
-                onProgress?.(percent);
-              },
-              onSuccess(response) {
-                // 从响应中提取图片URL
-                resolve(response?.data?.url ?? response?.url ?? '');
-              },
-              onError() {
-                reject(new Error($t('ui.tiptap.upload.uploadFailed')));
-              },
-            });
-          });
-        },
-      },
-    }),
+    RichEditor: withDefaultPlaceholder(VbenTiptap, 'input'),
     Select: withDefaultPlaceholder(Select, 'select'),
     Space,
     Switch,

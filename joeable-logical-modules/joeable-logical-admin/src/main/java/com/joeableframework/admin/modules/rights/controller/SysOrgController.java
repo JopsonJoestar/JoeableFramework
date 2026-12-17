@@ -28,12 +28,6 @@ public class SysOrgController {
 
     private final ISysOrgFacade sysOrgFacade;
 
-    @GetMapping("/options")
-    @HasPermission("Admin:Rights:SysUser:Page")
-    public R<List<SysOrgRow>> doListOptions() {
-        return sysOrgFacade.doListOptions();
-    }
-
     @GetMapping(RequestPathConstant.TREE)
     @HasPermission("Admin:Rights:SysOrg:Tree")
     public R<List<SysOrgRow>> doGetTree() {

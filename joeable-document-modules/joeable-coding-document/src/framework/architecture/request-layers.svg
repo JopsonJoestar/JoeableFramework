@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 368" role="img" aria-labelledby="title description">
+  <title id="title">用户列表的查询流程</title>
+  <desc id="description">用户列表向 Website 发起请求，Admin 校验权限，MyBatis-Plus 查询 MySQL，结果通过 Web 返回给页面。</desc>
+  <style>
+    svg { --bg: #f6f7f9; --line: #cbd5db; --ink: #202e37; --muted: #495965; --brand: #006654; --wash: #e5f6f1; --edge: #60817f }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #24282e; --line: #48515c; --ink: #f0f2f4; --muted: #c0c9d5; --brand: #67dcc3; --wash: #133c38; --edge: #78b6ab }
+    }
+    text { font: 600 16px system-ui, 'Microsoft YaHei', sans-serif; text-anchor: middle; fill: var(--ink) }
+    .note { font-size: 13px; font-weight: 450; fill: var(--muted) }
+    rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.2 }
+    .accent rect { fill: var(--wash); stroke: var(--brand) }
+    .accent text { fill: var(--brand) }
+    path { stroke: var(--edge); stroke-width: 1.6; fill: none; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="6" markerHeight="6" refX="5.5" refY="3" orient="auto">
+      <polygon points="0,0 6,3 0,6" fill="var(--edge)"/>
+    </marker>
+  </defs>
+  <g transform="translate(6, 5)" class="accent">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">ECWMS 用户列表</text>
+    <text x="108" y="44" class="note">GET /rights/sys-user/page</text>
+  </g>
+  <g transform="translate(6, 104)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">Website</text>
+    <text x="108" y="44" class="note">提供运行配置和数据源</text>
+  </g>
+  <g transform="translate(6, 203)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">Admin 用户管理</text>
+    <text x="108" y="44" class="note">校验身份、权限与可见字段</text>
+  </g>
+  <g transform="translate(6, 302)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">MyBatis-Plus</text>
+    <text x="108" y="44" class="note">计数与分页</text>
+  </g>
+  <g transform="translate(278, 302)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">MySQL</text>
+    <text x="108" y="44" class="note">按条件读取用户表</text>
+  </g>
+  <g transform="translate(278, 203)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">Admin 数据转换</text>
+    <text x="108" y="44" class="note">映射列表行和总数</text>
+  </g>
+  <g transform="translate(278, 104)">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">Web</text>
+    <text x="108" y="44" class="note">输出标准响应</text>
+  </g>
+  <g transform="translate(278, 5)" class="accent">
+    <rect width="216" height="58" rx="9"/>
+    <text x="108" y="24">列表展示</text>
+    <text x="108" y="44" class="note">读取 items 和 total</text>
+  </g>
+  <path d="M114 63v40" marker-end="url(#arrow)"/>
+  <path d="M386 104v-40" marker-end="url(#arrow)"/>
+  <path d="M114 162v40" marker-end="url(#arrow)"/>
+  <path d="M386 203v-40" marker-end="url(#arrow)"/>
+  <path d="M114 261v40" marker-end="url(#arrow)"/>
+  <path d="M386 302v-40" marker-end="url(#arrow)"/>
+  <path d="M222 331H277" marker-end="url(#arrow)"/>
+</svg>

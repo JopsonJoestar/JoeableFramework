@@ -9,6 +9,10 @@ import java.util.Optional;
 
 public interface ISysRightsService extends ICrudService<SysRights> {
 
+    boolean hasAdministratorIdentity(String userId);
+
+    List<String> lockActiveAdministratorUserIds();
+
     List<SysRightsDetail> listBySysUserId(String sysUserId);
 
     Optional<SysRightsDetail> getBySysUserIdAndSysRightsId(String sysUserId, String sysRightsId);

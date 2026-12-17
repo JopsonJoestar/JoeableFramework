@@ -15,8 +15,8 @@ import lombok.RequiredArgsConstructor;
 @SysDict(code = "SYS_ORG_TYPE", label = "组织类型")
 public enum SysOrgTypeEnum implements IBaseEnum {
 
-    COMPANY("C", "公司", "blue"),
-    DEPARTMENT("D", "部门", "cyan");
+    COMPANY("C", "公司", SysDictColorEnum.BLUE.getCode()),
+    DEPARTMENT("D", "部门", SysDictColorEnum.CYAN.getCode());
 
     @EnumValue
     @JsonValue

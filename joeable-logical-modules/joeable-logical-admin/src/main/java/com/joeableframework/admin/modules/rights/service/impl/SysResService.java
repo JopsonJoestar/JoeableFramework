@@ -1,8 +1,12 @@
 package com.joeableframework.admin.modules.rights.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
+import com.joeableframework.admin.modules.rights.convert.SysResConvert;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysResManageNode;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysResManageTree;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResMenu;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResNode;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysResRow;
@@ -15,13 +19,16 @@ import com.joeableframework.security.constant.SecurityConstant;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,44 +37,76 @@ public class SysResService extends CrudService<SysResMapper, SysRes> implements 
 
     private static final List<String> ROOT_IDS = Arrays.stream(SysResTreeEnum.values()).map(SysResTreeEnum::getId).toList();
 
-    private final JsonMapper jsonMapper;
+    private final SysResConvert sysResConvert;
+
+    @Override
+    public List<SysRes> listByRootId(String rootId) {
+        return list(Wrappers.<SysRes>lambdaQuery()
+                .select(SysRes::getSysResId, SysRes::getParentId, SysRes::getSysResName, SysRes::getSysResType,
+                        SysRes::getRouteName, SysRes::getRoutePath, SysRes::getComponent, SysRes::getRouteMeta,
+                        SysRes::getPermission, SysRes::getSortNo, SysRes::getEnabled, SysRes::getRemark, SysRes::getUpdateTime)
+                .eq(SysRes::getSysAppId, rootId)
+                .orderByAsc(SysRes::getSortNo, SysRes::getSysResId));
+    }
+
+    @Override
+    public SysResManageTree getManageTreeByRootId(String rootId) {
+        var nodes = listByRootId(rootId).stream().map(sysResConvert::toManageNode).toList();
+        return new SysResManageTree(rootId, buildTree(rootId, nodes,
+                SysResManageNode::getParentId, SysResManageNode::getSysResId, SysResManageNode::setChildren));
+    }
 
     @Override
     public SysResTree getTreeByRootId(String rootId) {
-        List<SysResNode> nodes = getBaseMapper().listByRootId(rootId);
-        Map<String, List<SysResNode>> children = nodes.stream().collect(Collectors.groupingBy(SysResNode::getParentId));
-        for (SysResNode node : nodes) {
-            node.setChildren(children.getOrDefault(node.getSysResId(), new ArrayList<>()));
+        var nodes = listByRootId(rootId).stream().map(sysResConvert::toNode).toList();
+        return new SysResTree(rootId, buildTree(rootId, nodes,
+                SysResNode::getParentId, SysResNode::getSysResId, SysResNode::setChildren));
+    }
+
+    private static <T> List<T> buildTree(String rootId, List<T> nodes, Function<T, String> parentId,
+                                         Function<T, String> id, BiConsumer<T, List<T>> setChildren) {
+        Map<String, List<T>> children = nodes.stream()
+                .filter(node -> parentId.apply(node) != null)
+                .collect(Collectors.groupingBy(parentId, () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER), Collectors.toList()));
+        for (T node : nodes) {
+            setChildren.accept(node, children.getOrDefault(id.apply(node), new ArrayList<>()));
         }
-        return new SysResTree(rootId, children.getOrDefault(rootId, List.of()));
+        return children.getOrDefault(rootId, List.of());
     }
 
     @Override
-    public List<SysResRow> listSelfAndAncestorsBySysResId(String sysResId) {
-        return getBaseMapper().listSelfAndAncestorsBySysResId(sysResId);
-    }
-
-    @Override
-    public List<Integer> listDuplicateRouteNameIndexes(List<String> routeNames) {
-        if (routeNames.size() < 2) {
-            return List.of();
-        }
-        return getBaseMapper().listDuplicateRouteNameIndexes(jsonMapper.writeValueAsString(routeNames));
+    public List<SysResRow> listSelfAndParentBySysResId(String sysResId) {
+        return getBaseMapper().listSelfAndParentBySysResId(sysResId);
     }
 
     @Override
     public boolean existsByRootIdAndRouteName(String rootId, String routeName, @Nullable String excludeId) {
-        return getBaseMapper().existsByRootIdAndRouteName(rootId, routeName, excludeId);
+        return exists(Wrappers.<SysRes>lambdaQuery()
+                .eq(SysRes::getSysAppId, rootId)
+                .eq(SysRes::getRouteName, routeName)
+                .ne(excludeId != null, SysRes::getSysResId, excludeId));
     }
 
     @Override
     public boolean existsByPermission(String permission, @Nullable String excludeId) {
-        return getBaseMapper().existsByPermission(permission, excludeId);
+        return exists(Wrappers.<SysRes>lambdaQuery()
+                .eq(SysRes::getPermission, permission)
+                .ne(excludeId != null, SysRes::getSysResId, excludeId));
     }
 
     @Override
-    public boolean existsRoleAuthBySysResId(String sysResId) {
-        return getBaseMapper().existsRoleAuthBySysResId(sysResId);
+    public Set<String> listExistingPermissions(Set<String> permissions) {
+        var existing = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        for (var batch : CollUtil.split(permissions, 1000)) {
+            existing.addAll(getBaseMapper().<String>selectObjs(Wrappers.<SysRes>lambdaQuery()
+                    .select(SysRes::getPermission).in(SysRes::getPermission, batch)));
+        }
+        return existing;
+    }
+
+    @Override
+    public boolean existsBySysResId(String sysResId) {
+        return exists(Wrappers.<SysRes>lambdaQuery().eq(SysRes::getSysResId, sysResId));
     }
 
     @Override
@@ -76,18 +115,40 @@ public class SysResService extends CrudService<SysResMapper, SysRes> implements 
     }
 
     @Override
+    public boolean existsByParentIdAndRoutePath(String parentId, String routePath) {
+        return exists(Wrappers.<SysRes>lambdaQuery()
+                .eq(SysRes::getParentId, parentId)
+                .eq(SysRes::getRoutePath, routePath));
+    }
+
+    @Override
     public boolean updateEnabledById(SysRes sysRes, Boolean enabled) {
         return updateFieldsById(sysRes, fields -> fields.set(SysRes::getEnabled, enabled));
     }
 
+    private List<SysRes> listEnabledMenusByRootId(String rootId) {
+        return list(Wrappers.<SysRes>lambdaQuery()
+                .select(SysRes::getSysResId, SysRes::getParentId, SysRes::getSysResName, SysRes::getSysResType,
+                        SysRes::getRouteName, SysRes::getRoutePath, SysRes::getComponent, SysRes::getRouteMeta)
+                .eq(SysRes::getSysAppId, rootId)
+                .eq(SysRes::getEnabled, true)
+                .in(SysRes::getSysResType, SysResTypeEnum.FOLDER, SysResTypeEnum.MENU)
+                .orderByAsc(SysRes::getSortNo, SysRes::getSysResId));
+    }
+
     @Override
-    public List<SysResMenu> listWebsiteMenusBySysRoleId(String sysRoleId, String sysRoleCode) {
-        String root = SysResTreeEnum.SYS_RES_WEB_ROOT.getId();
-        List<SysResMenu> resources = getBaseMapper().listWebsiteMenusBySysRoleId(
-                sysRoleId, SecurityConstant.ADMINISTRATOR.equals(sysRoleCode), root);
-        Map<String, List<SysResMenu>> children = resources.stream()
-                .collect(Collectors.groupingBy(SysResMenu::getParentId));
-        return buildMenuTree(root, children);
+    public List<SysResMenu> listMenusByRootId(String rootId, boolean allMenus, Set<String> grantedIds) {
+        if (!allMenus && grantedIds.isEmpty()) {
+            return List.of();
+        }
+        Map<String, List<SysResMenu>> children = listEnabledMenusByRootId(rootId).stream()
+                .filter(node -> node.getParentId() != null)
+                .filter(node -> allMenus || node.getSysResType() == SysResTypeEnum.FOLDER
+                        || grantedIds.contains(node.getSysResId()))
+                .map(sysResConvert::toMenu)
+                .collect(Collectors.groupingBy(SysResMenu::getParentId,
+                        () -> new TreeMap<>(String.CASE_INSENSITIVE_ORDER), Collectors.toList()));
+        return buildMenuTree(rootId, children);
     }
 
     private List<SysResMenu> buildMenuTree(String parentId, Map<String, List<SysResMenu>> children) {

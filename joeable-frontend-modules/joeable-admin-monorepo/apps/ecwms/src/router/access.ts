@@ -16,7 +16,7 @@ import { accessRoutes, coreRouteNames, routes } from './routes';
 const pageMap: ComponentRecordType = import.meta.glob([
   '../views/**/*.vue',
   '!../views/system/**',
-  '!../views/rights/**/components/**',
+  '!../views/**/components/**',
   '!../views/rights/sys-res/**',
   '!../views/basedata/sys-dict/**',
 ]);
@@ -39,6 +39,7 @@ export function generateAccess(router: Router, context: LoginContextResult) {
     ...coreRouteNames.map(String),
     'Dashboard',
     'FallbackNotFound',
+    'Profile',
     'SuperAdminOps',
     'SysDict',
     'SysRes',

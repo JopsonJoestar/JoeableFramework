@@ -31,10 +31,10 @@ public class LoginUserDetails implements UserDetails, Principal, CredentialsCont
     @Schema(description = "系统用户 ID")
     String sysUserId;
 
-    @Schema(description = "登录账号")
+    @Schema(description = "用户代码")
     String sysUserCode;
 
-    @Schema(description = "用户显示名称")
+    @Schema(description = "用户名称")
     String sysUserName;
 
     @Schema(description = "当前权限身份 ID")
@@ -64,6 +64,10 @@ public class LoginUserDetails implements UserDetails, Principal, CredentialsCont
     @Schema(description = "当前登录角色的业务权限码")
     Set<String> permissions;
 
+    @JsonIgnore
+    @Schema(hidden = true)
+    @Nullable String dataScopeCode;
+
     @Getter(AccessLevel.NONE)
     @Schema(description = "账号是否启用")
     Boolean enabled;
@@ -86,7 +90,7 @@ public class LoginUserDetails implements UserDetails, Principal, CredentialsCont
                              String sysOrgId, String sysOrgCode, String sysOrgName, Set<String> sysOrgCodes,
                              String sysRoleId, String sysRoleCode, String sysRoleName, Set<String> permissions,
                              boolean enabled, boolean accountNonLocked, boolean sessionPrincipal,
-                             @Nullable String passwordHash) {
+                             @Nullable String passwordHash, @Nullable String dataScopeCode) {
         Assert.hasText(sysUserId, "sysUserId is required");
         Assert.hasText(sysUserCode, "sysUserCode is required");
         if (sysRoleCode != null) {
@@ -110,6 +114,7 @@ public class LoginUserDetails implements UserDetails, Principal, CredentialsCont
         this.sysRoleCode = sysRoleCode;
         this.sysRoleName = sysRoleName;
         this.permissions = permissions;
+        this.dataScopeCode = dataScopeCode;
         this.enabled = enabled;
         this.accountNonLocked = accountNonLocked;
         this.sessionPrincipal = sessionPrincipal;
@@ -121,15 +126,24 @@ public class LoginUserDetails implements UserDetails, Principal, CredentialsCont
                                                              boolean accountNonLocked) {
         Assert.hasText(passwordHash, "passwordHash is required");
         return new LoginUserDetails(sysUserId, sysUserCode, sysUserName, null, null, null, null, Set.of(),
-                null, null, null, Set.of(), enabled, accountNonLocked, false, passwordHash);
+                null, null, null, Set.of(), enabled, accountNonLocked, false, passwordHash, null);
     }
 
     public static LoginUserDetails forSession(String sysUserId, String sysUserCode, String sysUserName,
                                               @Nullable String sysRightsId, String sysOrgId, String sysOrgCode,
                                               String sysOrgName, Set<String> sysOrgCodes, String sysRoleId,
                                               String sysRoleCode, String sysRoleName, Set<String> permissions) {
+        return forSession(sysUserId, sysUserCode, sysUserName, sysRightsId, sysOrgId, sysOrgCode,
+                sysOrgName, sysOrgCodes, sysRoleId, sysRoleCode, sysRoleName, permissions, null);
+    }
+
+    public static LoginUserDetails forSession(String sysUserId, String sysUserCode, String sysUserName,
+                                              @Nullable String sysRightsId, String sysOrgId, String sysOrgCode,
+                                              String sysOrgName, Set<String> sysOrgCodes, String sysRoleId,
+                                              String sysRoleCode, String sysRoleName, Set<String> permissions,
+                                              @Nullable String dataScopeCode) {
         return new LoginUserDetails(sysUserId, sysUserCode, sysUserName, sysRightsId, sysOrgId, sysOrgCode,
-                sysOrgName, sysOrgCodes, sysRoleId, sysRoleCode, sysRoleName, permissions, true, true, true, null);
+                sysOrgName, sysOrgCodes, sysRoleId, sysRoleCode, sysRoleName, permissions, true, true, true, null, dataScopeCode);
     }
 
     public static LoginUserDetails forSession(String sysUserId, String sysUserCode, String sysUserName) {

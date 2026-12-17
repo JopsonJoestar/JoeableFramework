@@ -10,7 +10,7 @@ import java.util.List;
 @Schema(description = "权限身份配置")
 public class SysRightsOptions {
 
-    @Schema(description = "全部已配置身份")
+    @Schema(description = "当前可见身份")
     List<SysRightsRow> items;
 
     @Schema(description = "可选组织")
@@ -24,4 +24,7 @@ public class SysRightsOptions {
 
     @Schema(description = "当前身份额外组织编码")
     List<String> extraOrgCodes;
+
+    @Schema(description = "目标账号允许新增范围内身份，仍需新增按钮权限")
+    boolean canCreate;
 }

@@ -1,0 +1,18 @@
+{
+  "app": {
+    "description": "登录后进入所属组织的工作台",
+    "name": "ECWMS 跨境电商仓储"
+  },
+  "workspace": {
+    "analytics": "分析页",
+    "noShortcuts": "当前身份暂无可用的业务入口",
+    "openDicts": "维护字典、选项和标签样式",
+    "openOrgs": "维护公司和部门层级",
+    "openResources": "配置菜单、按钮和权限码",
+    "openRoles": "维护角色层级和资源授权",
+    "openUsers": "维护账号和登录身份",
+    "overview": "概览",
+    "shortcuts": "快捷入口",
+    "title": "工作台"
+  }
+}

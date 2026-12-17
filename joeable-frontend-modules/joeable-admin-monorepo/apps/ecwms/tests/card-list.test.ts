@@ -63,7 +63,7 @@ describe('卡片列表 JoeCardList', () => {
   it('受控选择保留编码类型，已选卡片不会重复触发更新', async () => {
     const { selected, update } = mountList();
     const [first, second] = container.querySelectorAll('button');
-    expect(first?.parentElement?.childElementCount).toBe(1);
+    expect(container.querySelectorAll('button[aria-pressed]')).toHaveLength(2);
     expect(first?.getAttribute('aria-pressed')).toBe('true');
     expect(first?.textContent).toBe('已选 组织类型');
     first?.click();
@@ -82,14 +82,13 @@ describe('卡片列表 JoeCardList', () => {
   it('操作栏与选择按钮独立，操作目标和选中状态跟随对应卡片', async () => {
     const edit = vi.fn();
     const { selected, update, busy, disabled } = mountList(edit);
-    const [first, second] = container.querySelectorAll<HTMLButtonElement>(
+    const [, second] = container.querySelectorAll<HTMLButtonElement>(
       'button[aria-pressed]',
     );
-    const editButton = second?.parentElement?.querySelector<HTMLButtonElement>(
-      'button:not([aria-pressed])',
-    );
+    const [currentButton, editButton] =
+      container.querySelectorAll<HTMLButtonElement>('fieldset button');
     expect(container.querySelector('button button')).toBeNull();
-    expect(first?.parentElement?.textContent).toContain('修改当前字典');
+    expect(currentButton?.textContent).toBe('修改当前字典');
     expect(editButton?.textContent).toBe('修改');
     editButton?.click();
     expect(edit).toHaveBeenCalledExactlyOnceWith(records[1]);
@@ -109,6 +108,16 @@ describe('卡片列表 JoeCardList', () => {
     }
   });
 
+  it('翻页替换列表时保留头部和分页，按新一页数据渲染选择', async () => {
+    const { items, selected, update } = mountList();
+    items.value = [{ id: 'next', name: '资源类型' }];
+    selected.value = 'next';
+    await nextTick();
+    expect(container.textContent).toContain('字典列表筛选已选 资源类型分页');
+    expect(container.textContent).not.toContain('运输方式');
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('加载和禁用时保留内容并阻止选择，空列表仍显示操作插槽', async () => {
     const { busy, disabled, items, update } = mountList();
     const button = container.querySelector<HTMLButtonElement>(
@@ -123,6 +132,7 @@ describe('卡片列表 JoeCardList', () => {
     await nextTick();
     expect(button?.disabled).toBe(true);
     expect(button?.textContent).toBe('运输方式');
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     button?.click();
     expect(update).not.toHaveBeenCalled();
     items.value = [];
