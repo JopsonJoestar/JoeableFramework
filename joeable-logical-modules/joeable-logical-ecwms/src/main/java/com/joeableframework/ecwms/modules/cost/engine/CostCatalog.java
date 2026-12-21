@@ -3,8 +3,8 @@ package com.joeableframework.ecwms.modules.cost.engine;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Currency;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICurrencyService;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostContract;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostContractRate;
@@ -15,7 +15,7 @@ import com.joeableframework.ecwms.modules.cost.service.ICostContractService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateRangeService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,11 +23,11 @@ import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@Service
+@Component
 @RequiredArgsConstructor
 public class CostCatalog {
 
-    private final BaseAccess access;
+    private final DataAccessScope access;
     private final ICostContractService contractService;
     private final ICostContractRateService linkService;
     private final ICostRateService rateService;

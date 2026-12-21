@@ -3,7 +3,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import { expect, it, vi } from 'vitest';
 
 import { getSysFileThumbnail } from '../src/api/basedata/sys-file';
-import FileThumbnail from '../src/views/basedata/sys-file/components/file-thumbnail.vue';
+import FileThumbnail from '../src/views/basedata/sys-file/components/sys-file-thumbnail.vue';
 
 const { visible } = vi.hoisted(() => ({ visible: { value: false } }));
 vi.mock('../src/api/basedata/sys-file', () => ({

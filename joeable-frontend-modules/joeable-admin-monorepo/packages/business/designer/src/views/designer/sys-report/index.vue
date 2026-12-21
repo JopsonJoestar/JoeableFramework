@@ -41,13 +41,15 @@ import {
   doSave,
   doSetState,
 } from '../../../api/designer/sys-report';
-import { extractRequestErrorMessage } from '../../../api/designer/sys-report/error';
+import { extractRequestErrorMessage } from '../../../api/designer/sys-report/sys-report-error';
+import Preview from './components/sys-report-preview.vue';
+import StandardTemplateImport from './components/sys-report-standard-template-import.vue';
 import { newReport } from './engine/model';
-import Preview from './preview.vue';
-import StandardTemplateImport from './standard-template-import.vue';
 
 defineOptions({ name: 'SysReportManage' });
-const Editor = defineAsyncComponent(() => import('./editor.vue'));
+const Editor = defineAsyncComponent(
+  () => import('./components/sys-report-editor.vue'),
+);
 const { hasPermission: hasAccessByCodes } = useSysRights();
 const userStore = useUserStore();
 const loadingImages = new Set<string>();

@@ -4,7 +4,7 @@ import { createApp } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import SysRoleEditor from '../src/views/rights/sys-role/components/editor.vue';
+import SysRoleEditor from '../src/views/rights/sys-role/components/sys-role-editor.vue';
 
 const state = vi.hoisted(() => ({
   admin: true,

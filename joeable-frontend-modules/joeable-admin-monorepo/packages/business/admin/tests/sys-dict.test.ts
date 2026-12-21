@@ -15,8 +15,8 @@ import {
 } from '@joeable/ui';
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 
-import SysDictBadges from '../src/views/basedata/sys-dict/components/badges.vue';
-import SysDictColorPicker from '../src/views/basedata/sys-dict/components/color-picker.vue';
+import SysDictBadges from '../src/views/basedata/sys-dict/components/sys-dict-badges.vue';
+import SysDictColorPicker from '../src/views/basedata/sys-dict/components/sys-dict-color-picker.vue';
 
 vi.mock('@joeable/core/locales', () => ({
   $t: (key: string) => key,

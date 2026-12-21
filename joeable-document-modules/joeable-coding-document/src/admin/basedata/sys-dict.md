@@ -30,7 +30,7 @@
 
 首次接入 `IMPORT_STATUS` 时，未同步过资源导入字典的环境直接使用新定义。已同步的开发库需要先核对新编码是否被占用，再一次性修正原内置字典的编码、名称和明细顺序，最后同步补齐缺项。常规同步不会自动更名。新旧字典并存或有自定义字典占用新编码时，先核对归属，避免覆盖其他配置。
 
-[SysDictEnumRegistry](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/facade/impl/SysDictEnumRegistry.java) 在启动时扫描类路径下 `com.joeableframework` 中带 [@SysDict](../../framework/backend/core/json.md#业务枚举) 的枚举。扫描结果保存在只读集合中，供编码校验、选项查询和增量同步使用。启动和选项查询不写入数据库。部署新枚举定义后重启应用，再按需同步。
+[SysDictEnumRegistry](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/facade/support/SysDictEnumRegistry.java) 在启动时扫描类路径下 `com.joeableframework` 中带 [@SysDict](../../framework/backend/core/json.md#业务枚举) 的枚举。扫描结果保存在只读集合中，供编码校验、选项查询和增量同步使用。启动和选项查询不写入数据库。部署新枚举定义后重启应用，再按需同步。
 
 同步在一个 `SERIALIZABLE` 事务中补充缺失的主表和明细记录，已有记录的 ID、名称、颜色和排序保持不变。返回新增和跳过的字典数、明细数，以及枚举中不存在的定义 `removed`。移除的编码保留在库中，运行时不再作为内置选项返回。多个枚举占用同一字典编码、定义无效或自定义字典占用内置字典编码时，返回 `5104` 和冲突明细，整批不写入。代码定义重复或无效的字典不提供运行时选项，其他字典仍可读取。同步遇到锁竞争、字典或明细编码唯一索引冲突时，整批回滚并返回 `4109`，可刷新后再同步。
 

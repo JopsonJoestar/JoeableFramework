@@ -8,7 +8,7 @@ import com.joeableframework.ecwms.modules.cost.domain.entity.CostItem;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostItemRate;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostRentDay;
 import com.joeableframework.ecwms.modules.cost.engine.pricing.CostPriceEngine;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;

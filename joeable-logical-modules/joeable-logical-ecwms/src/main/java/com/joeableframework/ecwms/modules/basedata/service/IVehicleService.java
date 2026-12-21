@@ -20,4 +20,6 @@ public interface IVehicleService extends ICrudService<Vehicle> {
     boolean updateEnabledById(Vehicle vehicle, Boolean enabled);
 
     PageResult<BaseOption> listOptions(BaseOptionQuery query);
+
+    Optional<Vehicle> getEnabledByNoForUpdate(String vehicleNo);
 }

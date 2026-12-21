@@ -18,7 +18,7 @@
         ORDER BY label, `value`
     </select>
 
-    <select id="existsInboundReference" resultType="boolean">
+    <select id="existsLocinOrStockReference" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND pack_id = #{packId})
             OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND pack_id = #{packId})
             OR EXISTS (SELECT 1 FROM w_stock_origin WHERE pack_id = #{packId})

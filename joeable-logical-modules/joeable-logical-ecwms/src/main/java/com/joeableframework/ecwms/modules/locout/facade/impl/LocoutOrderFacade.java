@@ -9,13 +9,15 @@ import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
 import com.joeableframework.ecwms.common.enums.LocoutOrderStatusEnum;
 import com.joeableframework.ecwms.common.enums.LocoutStatusEnum;
 import com.joeableframework.ecwms.common.enums.LocoutTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.PartnerCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.SkuCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locout.convert.LocoutOrderConvert;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderActionParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderAuditParam;
@@ -27,9 +29,12 @@ import com.joeableframework.ecwms.modules.locout.domain.dto.result.LocoutOrderDe
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutOrder;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutOrderFacade;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutExtFields;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutOrderItemAssembler;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobService;
+import com.joeableframework.ecwms.modules.locout.service.ILocoutOrderItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutOrderService;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,16 +43,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class LocoutOrderFacade implements ILocoutOrderFacade {
 
-    private final BaseAccess access;
-    private final InboundCatalog catalog;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final PartnerCatalog partnerCatalog;
+    private final SkuCatalog skuCatalog;
     private final StockCapacity stockCapacity;
-    private final OutboundAttributes attributes;
-    private final LocoutOrderLines lines;
+    private final LocoutExtFields locoutExtFields;
+    private final LocoutOrderItemAssembler locoutOrderItemAssembler;
+    private final ILocoutOrderItemService locoutOrderItemService;
     private final LocoutOrderConvert locoutOrderConvert;
     private final ILocoutOrderService locoutOrderService;
     private final ILocoutJobService locoutJobService;
@@ -55,16 +64,16 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
     @Override
     public R<PageResult<LocoutOrderDetail>> doPageGrid(LocoutOrderPageQuery query) {
         var page = locoutOrderService.listPage(query);
-        return R.ok(new PageResult<>(lines.rows(page.getItems(), false, false), page.getTotal()));
+        return R.ok(new PageResult<>(locoutOrderItemAssembler.rows(page.getItems(), false, false), page.getTotal()));
     }
 
     @Override
     public R<LocoutOrderDetail> doGetById(String locoutOrderId, boolean edit) {
-        if (edit && !access.hasPermission("Ecwms:Locout:Order:UpdateById")
-                && !access.hasPermission("Ecwms:Locout:Order:Create")) {
+        if (edit && !dataAccessScope.hasPermission("Ecwms:Locout:Order:UpdateById")
+                && !dataAccessScope.hasPermission("Ecwms:Locout:Order:Create")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
-        return R.ok(lines.rows(List.of(visible(locoutOrderId)), true, edit).getFirst());
+        return R.ok(locoutOrderItemAssembler.rows(List.of(visible(locoutOrderId)), true, edit).getFirst());
     }
 
     @Override
@@ -76,10 +85,12 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
         order.setLocoutOrderNo(locoutOrderService.getNextNumber(warehouse.getWarehouseCode(), warehouse.getTimeZone()));
         order.setSysOrgCode(warehouse.getSysOrgCode());
         order.setLocoutStatus(LocoutOrderStatusEnum.DRAFT);
-        attributes.store(order.getEntrusterId(), null, param.getLocoutExtJson(), order::setLocoutExtJson);
-        var items = lines.prepare(order, param.getItems());
-        OutboundChecks.saved(locoutOrderService.save(order));
-        lines.replace(order.getLocoutOrderId(), items, false);
+        locoutExtFields.store(order.getEntrusterId(), null, param.getLocoutExtJson(), order::setLocoutExtJson);
+        var items = locoutOrderItemAssembler.prepare(order, param.getItems());
+        if (!locoutOrderService.save(order)) {
+            throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
+        }
+        locoutOrderItemService.saveByOrderId(order.getLocoutOrderId(), items, false);
         return R.ok(order.getLocoutOrderId());
     }
 
@@ -97,10 +108,12 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
         }
         locoutOrderConvert.toEntity(param, order);
         check(order);
-        attributes.store(order.getEntrusterId(), order.getLocoutExtJson(), param.getLocoutExtJson(), order::setLocoutExtJson);
-        var items = lines.prepare(order, param.getItems());
-        OutboundChecks.updated(locoutOrderService.updateById(order));
-        lines.replace(order.getLocoutOrderId(), items, true);
+        locoutExtFields.store(order.getEntrusterId(), order.getLocoutExtJson(), param.getLocoutExtJson(), order::setLocoutExtJson);
+        var items = locoutOrderItemAssembler.prepare(order, param.getItems());
+        if (!locoutOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locoutOrderItemService.saveByOrderId(order.getLocoutOrderId(), items, true);
         return R.ok(order.getLocoutOrderId());
     }
 
@@ -113,11 +126,11 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
             }
             check(order);
-            var items = lines.list(order.getLocoutOrderId());
+            var items = locoutOrderItemService.listByOrderIds(List.of(order.getLocoutOrderId()));
             if (items.isEmpty()) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "订单缺少商品明细");
             }
-            items.forEach(item -> lines.validate(item, true));
+            items.forEach(item -> locoutOrderItemAssembler.validate(item, true));
             order.setLocoutStatus(LocoutOrderStatusEnum.AUDITED);
             order.setAuditId(SecurityUtil.requireLoginUser().getSysUserId());
             order.setAuditTime(LocalDateTime.now());
@@ -131,8 +144,10 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
             order.setAuditId(null);
             order.setAuditTime(null);
         }
-        lines.status(order.getLocoutOrderId(), order.getLocoutStatus());
-        OutboundChecks.updated(locoutOrderService.updateById(order));
+        locoutOrderItemService.updateStatus(order.getLocoutOrderId(), order.getLocoutStatus());
+        if (!locoutOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -145,8 +160,10 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
         }
         requireUnreferenced(order.getLocoutOrderId());
         order.setLocoutStatus(LocoutOrderStatusEnum.VOID);
-        lines.status(order.getLocoutOrderId(), LocoutOrderStatusEnum.VOID);
-        OutboundChecks.updated(locoutOrderService.updateById(order));
+        locoutOrderItemService.updateStatus(order.getLocoutOrderId(), LocoutOrderStatusEnum.VOID);
+        if (!locoutOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -158,8 +175,10 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
         }
         requireUnreferenced(order.getLocoutOrderId());
-        lines.remove(order.getLocoutOrderId());
-        OutboundChecks.updated(locoutOrderService.deleteById(order.getLocoutOrderId()));
+        locoutOrderItemService.deleteByOrderId(order.getLocoutOrderId());
+        if (!locoutOrderService.deleteById(order.getLocoutOrderId())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -169,8 +188,8 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
         if (order.getLocoutStatus() != LocoutOrderStatusEnum.AUDITED && order.getLocoutStatus() != LocoutOrderStatusEnum.ASSIGNING) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "订单未审核或已无可下达数量");
         }
-        access.requireService(order.getWarehouseId(), order.getEntrusterId());
-        var row = lines.rows(List.of(order), true, true).getFirst();
+        dataAccessScope.requireService(order.getWarehouseId(), order.getEntrusterId());
+        var row = locoutOrderItemAssembler.rows(List.of(order), true, true).getFirst();
         row.setItems(row.getItems().stream().filter(item -> item.getAvailableQty().signum() > 0).toList());
         return R.ok(row);
     }
@@ -191,39 +210,43 @@ public class LocoutOrderFacade implements ILocoutOrderFacade {
 
     @Override
     public R<PageResult<BaseOption>> doPartners(BaseOptionQuery query) {
-        return R.ok(catalog.partners(query));
+        return R.ok(partnerCatalog.partners(query));
     }
 
     @Override
     public R<List<ExtFieldConfigRow>> doFields(String warehouseId, String entrusterId) {
-        access.requireService(warehouseId, entrusterId);
-        return R.ok(attributes.fields(entrusterId));
+        dataAccessScope.requireService(warehouseId, entrusterId);
+        return R.ok(locoutExtFields.fields(entrusterId));
     }
 
     @Override
-    public R<LocinProduct> doProduct(LocinProductQuery query) {
-        return R.ok(catalog.product(query));
+    public R<SkuCatalogDetail> doProduct(SkuCatalogQuery query) {
+        return R.ok(skuCatalog.product(query));
     }
 
     private void check(LocoutOrder order) {
-        access.requireService(order.getWarehouseId(), order.getEntrusterId());
-        catalog.requirePartner(order.getEntrusterId(), order.getCarrierId(), CustomerTypeEnum.CARRIER);
-        access.requireCountry(order.getConsigneeCountryCode());
+        dataAccessScope.requireService(order.getWarehouseId(), order.getEntrusterId());
+        partnerCatalog.requirePartner(order.getEntrusterId(), order.getCarrierId(), CustomerTypeEnum.CARRIER);
+        standardDataValidator.requireCountry(order.getConsigneeCountryCode());
         if (order.getLocoutType() == LocoutTypeEnum.LOSS) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "盘亏由盘点业务处理");
         }
     }
 
     private LocoutOrder visible(String id) {
-        var order = locoutOrderService.getOptById(id).orElseThrow(OutboundChecks::missing);
-        access.requireVisible(order.getSysOrgCode(), order.getCreateId());
+        var order = locoutOrderService.getOptById(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        dataAccessScope.requireVisible(order.getSysOrgCode(), order.getCreateId());
         return order;
     }
 
     private LocoutOrder lock(String id, Long version) {
         stockCapacity.lockWarehouse(visible(id).getWarehouseId());
-        var order = locoutOrderService.getByIdForUpdate(id).orElseThrow(OutboundChecks::missing);
-        OutboundChecks.version(version, order.getVersion());
+        var order = locoutOrderService.getByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        if (!Objects.equals(version, order.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return order;
     }
 

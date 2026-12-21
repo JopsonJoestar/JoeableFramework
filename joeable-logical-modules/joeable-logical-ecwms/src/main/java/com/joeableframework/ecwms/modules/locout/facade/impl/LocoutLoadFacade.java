@@ -8,8 +8,8 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LoadSelectionEnum;
 import com.joeableframework.ecwms.common.enums.LocoutStatusEnum;
 import com.joeableframework.ecwms.common.enums.StockStageEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Vehicle;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.IVehicleService;
 import com.joeableframework.ecwms.modules.locout.convert.ExecutionConvert;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ExecutionPageQuery;
@@ -23,12 +23,15 @@ import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobReviewIt
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutLoad;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutLoadItem;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutLoadFacade;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutExecutionMeasure;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobGuard;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobProgress;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutStockSource;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobReviewItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutLoadItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutLoadService;
-import com.joeableframework.ecwms.modules.locout.service.LocoutJobProgress;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
-import com.joeableframework.ecwms.modules.stock.service.StockMeasure;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
+import com.joeableframework.ecwms.modules.stock.measure.StockMeasure;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -39,41 +42,42 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.function.Function;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class LocoutLoadFacade implements ILocoutLoadFacade {
-    private final OutboundExecution execution;
+    private final LocoutJobGuard locoutJobGuard;
+    private final LocoutStockSource locoutStockSource;
     private final ExecutionConvert executionConvert;
-    private final BaseAccess access;
+    private final DataAccessScope dataAccessScope;
     private final ILocoutJobReviewItemService reviewService;
     private final ILocoutLoadService loadService;
     private final ILocoutLoadItemService loadItemService;
     private final IVehicleService vehicleService;
     private final StockLedger stockLedger;
-    private final LocoutJobProgress progress;
+    private final LocoutJobProgress locoutJobProgress;
 
     @Override
     public PageResult<LoadRow> doPageGrid(ExecutionPageQuery param) {
-        execution.readable(param.getWarehouseId());
+        locoutJobGuard.readable(param.getWarehouseId());
         return loadService.listLoads(param);
     }
 
     @Override
     public PageResult<ReviewRow> doListCandidates(ExecutionPageQuery param) {
-        execution.readable(param.getWarehouseId());
+        locoutJobGuard.readable(param.getWarehouseId());
         return reviewService.listCandidates(param);
     }
 
     @Override
     public LoadRow doGetById(String warehouseId, String locoutLoadId) {
-        execution.readable(warehouseId);
+        locoutJobGuard.readable(warehouseId);
         var header = visible(warehouseId, locoutLoadId);
         var result = executionConvert.toDetail(header);
         result.setItems(loadService.listLoadItems(locoutLoadId));
@@ -83,7 +87,7 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
     private LocoutLoad visible(String warehouseId, String id) {
         var header = loadService.getOptById(id).filter(it -> warehouseId.equals(it.getWarehouseId()))
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "装车单不存在"));
-        access.requireVisible(header.getSysOrgCode(), header.getCreateId());
+        dataAccessScope.requireVisible(header.getSysOrgCode(), header.getCreateId());
         return header;
     }
 
@@ -112,13 +116,13 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
     }
 
     private String save(LoadConfirmParam param, boolean confirm) {
-        var warehouse = execution.lock(param.getWarehouseId());
+        var warehouse = locoutJobGuard.lock(param.getWarehouseId());
         var key = (confirm ? "LOAD/" : "DRAFT/") + warehouse.getWarehouseId() + "/" + param.getEventKey();
         var hash = stockLedger.hash(param);
         var previous = loadService.getOneOpt(Wrappers.<LocoutLoad>lambdaQuery().eq(LocoutLoad::getEventKey, key));
         if (previous.isPresent()) {
             var load = previous.get();
-            access.requireVisible(load.getSysOrgCode(), load.getCreateId());
+            dataAccessScope.requireVisible(load.getSysOrgCode(), load.getCreateId());
             if (!hash.equals(load.getRequestHash())) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "装车执行标识重复且内容不同");
             }
@@ -179,7 +183,7 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
             int n = 0;
             for (var row : lines) {
                 var job = jobs.get(row.getLocoutJobId());
-                var stock = execution.held(job, row.getLocoutJobTaskItemId(), row.getStockItemId(),
+                var stock = locoutStockSource.held(job, row.getLocoutJobTaskItemId(), row.getStockItemId(),
                         row.getStockUsedId(), StockStageEnum.REVIEW, row.getLoadQty());
                 var amount = new StockMeasure(row.getLoadQty(), row.getLoadPiece(), row.getLoadArea(),
                         row.getLoadVolume(), row.getLoadGrossWeight(), row.getLoadNetWeight());
@@ -189,14 +193,13 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
             if (!loadService.updateById(load)) {
                 throw new BusinessException(ResultCode.VERSION_CONFLICT);
             }
-            jobs.keySet().forEach(progress::refresh);
+            jobs.keySet().forEach(locoutJobProgress::refresh);
         }
         return load.getLocoutLoadId();
     }
 
     private void setVehicle(LocoutLoad load, String vehicleNo) {
-        Vehicle vehicle = StrUtil.isBlank(vehicleNo) ? null : vehicleService.getOneOpt(Wrappers.<Vehicle>lambdaQuery()
-                        .eq(Vehicle::getVehicleNo, vehicleNo).eq(Vehicle::getEnabled, true).last("FOR UPDATE"))
+        Vehicle vehicle = StrUtil.isBlank(vehicleNo) ? null : vehicleService.getEnabledByNoForUpdate(vehicleNo)
                 .filter(it -> it.getVehicleNo().equals(vehicleNo))
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_ARGUMENT, "请选择已启用的车辆"));
         load.setVehicleId(vehicle == null ? null : vehicle.getVehicleId());
@@ -222,24 +225,24 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
                 .orderByAsc(LocoutJobReviewItem::getLocoutJobReviewItemId));
         List<LocoutLoadItem> lines = new ArrayList<>();
         for (var review : rows) {
-            access.requireVisible(review.getSysOrgCode(), review.getCreateId());
-            var job = jobs.computeIfAbsent(review.getLocoutJobId(), id -> execution.job(load.getWarehouseId(), id));
+            dataAccessScope.requireVisible(review.getSysOrgCode(), review.getCreateId());
+            var job = jobs.computeIfAbsent(review.getLocoutJobId(), id -> locoutJobGuard.job(load.getWarehouseId(), id));
             if (job.getLocoutStatus() != LocoutStatusEnum.REVIEWED && job.getLocoutStatus() != LocoutStatusEnum.LOADING) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅允许已复核或部分装车的作业");
             }
             var request = requests.get(byJob ? job.getLocoutJobId() : review.getLocoutJobReviewItemId());
-            OutboundExecution.requireVersion(request.getVersion(), byJob ? job.getVersion() : review.getVersion());
-            var remaining = ExecutionMeasures.review(review).subtract(ExecutionMeasures.load(review));
+            LocoutJobGuard.requireVersion(request.getVersion(), byJob ? job.getVersion() : review.getVersion());
+            var remaining = LocoutExecutionMeasure.review(review).subtract(LocoutExecutionMeasure.load(review));
             if (remaining.getQty().signum() <= 0) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "可装车数量已经变化");
             }
-            var part = byJob ? remaining : byPiece(remaining, request.getPiece(), execution.precision(review.getQtyUnit()));
+            var part = byJob ? remaining : byPiece(remaining, request.getPiece(), locoutStockSource.precision(review.getQtyUnit()));
             var line = executionConvert.toEntity(review);
             line.setLocoutStatus(load.getLocoutStatus());
             line.setPlannedPiece(part.getPiece());
             line.setPlannedQty(part.getQty());
             if (confirm) {
-                ExecutionMeasures.load(line, part);
+                LocoutExecutionMeasure.load(line, part);
             }
             lines.add(line);
         }
@@ -311,7 +314,7 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
     }
 
     private static void requireDraft(LocoutLoad row, Long version) {
-        OutboundExecution.requireVersion(version, row.getVersion());
+        LocoutJobGuard.requireVersion(version, row.getVersion());
         if (row.getLocoutStatus() != LocoutStatusEnum.DRAFT) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "装车单已处理");
         }
@@ -320,7 +323,7 @@ public class LocoutLoadFacade implements ILocoutLoadFacade {
     @Override
     @Transactional
     public void doCancel(LoadCancelParam param) {
-        execution.lock(param.getWarehouseId());
+        locoutJobGuard.lock(param.getWarehouseId());
         var header = visible(param.getWarehouseId(), param.getLocoutLoadId());
         requireDraft(header, param.getVersion());
         var rows = loadItemService.list(Wrappers.<LocoutLoadItem>lambdaQuery()

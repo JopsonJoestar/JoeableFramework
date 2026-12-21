@@ -16,16 +16,16 @@ import {
 
 import { getSysLogPage } from '../src/api/logging/sys-log';
 import logging from '../src/resources/logging.json';
-import SysLogDetailDrawer from '../src/views/logging/sys-log/components/detail-drawer.vue';
+import {
+  formatLogTime,
+  recentLogDates,
+} from '../src/views/logging/shared/detail/log-time';
+import SysLogDetailDrawer from '../src/views/logging/sys-log/components/sys-log-detail-drawer.vue';
 import {
   buildLogQuery,
   formatDuration,
   logResult,
-} from '../src/views/logging/sys-log/utils/log-util';
-import {
-  formatLogTime,
-  recentLogDates,
-} from '../src/views/logging/utils/log-util';
+} from '../src/views/logging/sys-log/sys-log-query';
 
 const { get, copy, success, error } = vi.hoisted(() => ({
   get: vi.fn(),

@@ -19,7 +19,7 @@ import {
   vi,
 } from 'vitest';
 
-import SysResImportModal from '../../../packages/business/admin/src/views/rights/sys-res/components/import-modal.vue';
+import SysResImportModal from '../../../packages/business/admin/src/views/rights/sys-res/components/sys-res-import-modal.vue';
 import { application, basedata } from '../src/application';
 import analysis from '../src/resources/analysis.json';
 import cost from '../src/resources/cost.json';

@@ -5,17 +5,17 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.StockStageEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.service.ISkuPackService;
 import com.joeableframework.ecwms.modules.basedata.service.ISkuService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaHit;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPack;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPosition;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaProduct;
 import com.joeableframework.ecwms.modules.pda.facade.IPdaQueryFacade;
-import com.joeableframework.ecwms.modules.pda.service.PdaCapacity;
+import com.joeableframework.ecwms.modules.pda.facade.support.PdaPositionCapacityAssembler;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow;
 import com.joeableframework.ecwms.modules.stock.service.IStockItemService;
@@ -32,17 +32,17 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PdaQueryFacade implements IPdaQueryFacade {
 
-    private final BaseAccess access;
-    private final CountGuard countGuard;
+    private final DataAccessScope dataAccessScope;
+    private final LocnerCountGuard locnerCountGuard;
     private final IStockItemService stockService;
     private final IWareBinService binService;
     private final ISkuService skuService;
     private final ISkuPackService packService;
-    private final PdaCapacity capacity;
+    private final PdaPositionCapacityAssembler pdaPositionCapacityAssembler;
 
     private void check(StockPageQuery query) {
-        access.requireWarehouse(query.getWarehouseId());
-        countGuard.checkRead(query.getWarehouseId());
+        dataAccessScope.requireWarehouse(query.getWarehouseId());
+        locnerCountGuard.checkRead(query.getWarehouseId());
         if (query.getPageSize() > 500) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "每页最多查询 500 条");
         }
@@ -61,7 +61,7 @@ public class PdaQueryFacade implements IPdaQueryFacade {
         query.setPageSize(100);
         check(query);
         var hits = new ArrayList<PdaHit>();
-        if (access.hasPermission("Ecwms:Pda:Query:Sku")) {
+        if (dataAccessScope.hasPermission("Ecwms:Pda:Query:Sku")) {
             PageResult<PdaProduct> page;
             do {
                 page = skuService.listProducts(query);
@@ -72,19 +72,19 @@ public class PdaQueryFacade implements IPdaQueryFacade {
             } while (!page.getItems().isEmpty() && hits.size() < page.getTotal());
         }
         query.setPage(1);
-        if (access.hasPermission("Ecwms:Pda:Query:Bin")) {
+        if (dataAccessScope.hasPermission("Ecwms:Pda:Query:Bin")) {
             for (var bin : binService.listPositions(query).getItems()) {
                 hits.add(new PdaHit("BIN", bin.getWareBinId(), bin.getWareBinCode(), bin.getWareBinName(), null));
             }
         }
-        if (access.hasPermission("Ecwms:Pda:Query:Pallet")) {
+        if (dataAccessScope.hasPermission("Ecwms:Pda:Query:Pallet")) {
             query.setPalletOnly(true);
             query.setPageSize(1);
             if (!stockService.listDetails(query).getItems().isEmpty()) {
                 hits.add(new PdaHit("PALLET", keyword, keyword, null, null));
             }
         }
-        if (access.hasPermission("Ecwms:Pda:Query:Stock")) {
+        if (dataAccessScope.hasPermission("Ecwms:Pda:Query:Stock")) {
             matchStoredCodes(query, hits);
         }
         return R.ok(hits);
@@ -144,7 +144,7 @@ public class PdaQueryFacade implements IPdaQueryFacade {
 
     @Override
     public R<PageResult<PdaProduct>> doSku(StockPageQuery query) {
-        access.requireWarehouse(query.getWarehouseId());
+        dataAccessScope.requireWarehouse(query.getWarehouseId());
         if (query.getPageSize() > 500) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "每页最多查询 500 条");
         }
@@ -159,13 +159,13 @@ public class PdaQueryFacade implements IPdaQueryFacade {
     public R<PageResult<PdaPosition>> doBin(StockPageQuery query) {
         check(query);
         var page = binService.listPositions(query);
-        capacity.fill(query.getWarehouseId(), page.getItems());
+        pdaPositionCapacityAssembler.fill(query.getWarehouseId(), page.getItems());
         return R.ok(page);
     }
 
     @Override
     public R<PageResult<PdaPosition>> doWorkBin(StockPageQuery query) {
-        access.requireWarehouse(query.getWarehouseId());
+        dataAccessScope.requireWarehouse(query.getWarehouseId());
         if (query.getKeyword() == null || query.getKeyword().isBlank()) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请扫描目标库位");
         }

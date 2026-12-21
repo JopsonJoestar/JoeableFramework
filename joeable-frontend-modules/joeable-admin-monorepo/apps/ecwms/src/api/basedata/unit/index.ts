@@ -1,6 +1,6 @@
 import { requestClient } from '@joeable/core/api/request';
 
-import { standardApi } from './standard';
+import { standardApi } from '../shared/standard-data';
 
 export const unitApi = standardApi('unit');
 

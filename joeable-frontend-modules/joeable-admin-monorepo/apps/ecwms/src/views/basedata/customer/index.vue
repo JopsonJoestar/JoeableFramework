@@ -33,7 +33,7 @@ import {
 } from '#/components/basedata';
 import CatalogGrid from '#/components/basedata/catalog-grid.vue';
 
-import CustomerEditor from './components/editor.vue';
+import CustomerEditor from './components/customer-editor.vue';
 
 defineOptions({ name: 'Customer' });
 const list = ref<CatalogList>();

@@ -2,7 +2,7 @@ import type { MenuRecordRaw } from '@vben/types';
 
 import { describe, expect, it } from 'vitest';
 
-import { workspaceGroups } from '../src/views/dashboard/workspace/shortcuts';
+import { workspaceGroups } from '../src/views/dashboard/workspace/workspace-shortcuts';
 
 describe('工作台快捷入口', () => {
   it('按授权目录分组，忽略隐藏、禁用、不可进入和重复的菜单', () => {

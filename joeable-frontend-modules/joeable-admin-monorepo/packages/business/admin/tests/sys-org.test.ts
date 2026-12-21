@@ -44,7 +44,7 @@ vi.mock('@joeable/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@joeable/ui')>()),
   JoeDictTag: 'span',
 }));
-vi.mock('../src/views/rights/sys-org/components/editor.vue', () => ({
+vi.mock('../src/views/rights/sys-org/components/sys-org-editor.vue', () => ({
   default: 'div',
 }));
 const query = vi.hoisted(() => ({

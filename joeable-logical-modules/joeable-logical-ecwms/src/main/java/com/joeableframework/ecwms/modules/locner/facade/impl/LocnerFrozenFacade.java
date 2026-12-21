@@ -6,7 +6,9 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocnerFrozenStatusEnum;
 import com.joeableframework.ecwms.common.enums.LocnerFrozenTypeEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
+import com.joeableframework.ecwms.modules.basedata.service.IWarehouseService;
 import com.joeableframework.ecwms.modules.locner.convert.LocnerFrozenConvert;
 import com.joeableframework.ecwms.modules.locner.convert.LocnerFrozenItemConvert;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.FrozenCreateParam;
@@ -17,9 +19,12 @@ import com.joeableframework.ecwms.modules.locner.domain.dto.result.FrozenDetail;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerFrozen;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerFrozenItem;
 import com.joeableframework.ecwms.modules.locner.facade.ILocnerFrozenFacade;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerFrozenPosting;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerStockSource;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.locner.service.ILocnerFrozenService;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockItem;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -29,15 +34,18 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class LocnerFrozenFacade implements ILocnerFrozenFacade {
 
-    private final BaseAccess access;
-    private final CountGuard countGuard;
-    private final MoveFrozenStocks moveFrozenStocks;
-    private final FrozenWork frozenWork;
+    private final DataAccessScope dataAccessScope;
+    private final AuditNameResolver auditNameResolver;
+    private final LocnerCountGuard locnerCountGuard;
+    private final LocnerStockSource locnerStockSource;
+    private final IWarehouseService warehouseService;
+    private final LocnerFrozenPosting locnerFrozenPosting;
     private final StockLedger stockLedger;
     private final ILocnerFrozenService locnerFrozenService;
     private final LocnerFrozenConvert locnerFrozenConvert;
@@ -45,28 +53,28 @@ public class LocnerFrozenFacade implements ILocnerFrozenFacade {
 
     @Override
     public R<PageResult<FrozenDetail>> doPageGrid(FrozenPageQuery query) {
-        countGuard.checkRead(query.getWarehouseId());
+        locnerCountGuard.checkRead(query.getWarehouseId());
         if (query.getWarehouseId() != null) {
-            access.visibleWarehouse(query.getWarehouseId());
+            dataAccessScope.visibleWarehouse(query.getWarehouseId());
         }
         var page = locnerFrozenService.listPage(query);
-        var names = moveFrozenStocks.warehouses(page.getItems().stream().map(LocnerFrozen::getWarehouseId).distinct().toList());
+        var names = warehouseService.listNamesByIds(page.getItems().stream().map(LocnerFrozen::getWarehouseId).distinct().toList());
         var rows = page.getItems().stream().map(locnerFrozenConvert::toDetail).toList();
         rows.forEach(row -> row.setWarehouseName(names.get(row.getWarehouseId())));
-        access.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
     @Override
     public R<FrozenDetail> doGetById(String warehouseId, String locnerFrozenId) {
-        countGuard.checkRead(warehouseId);
-        var warehouse = access.visibleWarehouse(warehouseId);
+        locnerCountGuard.checkRead(warehouseId);
+        var warehouse = dataAccessScope.visibleWarehouse(warehouseId);
         var header = visible(warehouseId, locnerFrozenId);
         var detail = locnerFrozenConvert.toDetail(header);
         detail.setWarehouseName(warehouse.getWarehouseName());
-        access.fillAudit(List.of(detail));
-        var rows = frozenWork.items(locnerFrozenId);
-        var sources = moveFrozenStocks.describe(warehouseId, rows.stream().map(LocnerFrozenItem::getStockItemId).toList());
+        auditNameResolver.fillAudit(List.of(detail));
+        var rows = locnerFrozenPosting.items(locnerFrozenId);
+        var sources = locnerStockSource.describe(warehouseId, rows.stream().map(LocnerFrozenItem::getStockItemId).toList());
         detail.setItems(rows.stream().map(line -> {
             var stock = sources.getStocks().get(line.getStockItemId());
             return locnerFrozenItemConvert.toRow(line, stock, sources.getOrigins().get(stock.getStockOriginId()),
@@ -78,7 +86,7 @@ public class LocnerFrozenFacade implements ILocnerFrozenFacade {
     private LocnerFrozen visible(String warehouseId, String frozenId) {
         var header = locnerFrozenService.getOptById(frozenId).filter(h -> warehouseId.equals(h.getWarehouseId()))
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "冻结单不存在"));
-        access.requireVisible(header.getSysOrgCode(), header.getCreateId());
+        dataAccessScope.requireVisible(header.getSysOrgCode(), header.getCreateId());
         return header;
     }
 
@@ -88,43 +96,47 @@ public class LocnerFrozenFacade implements ILocnerFrozenFacade {
         if (param.getLocnerFrozenType() == LocnerFrozenTypeEnum.COUNT) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "盘点专属冻结由盘点单生成");
         }
-        var warehouse = moveFrozenStocks.lockWarehouse(param.getWarehouseId());
+        var warehouse = locnerStockSource.lockWarehouse(param.getWarehouseId());
         String key = "FREEZE/" + warehouse.getWarehouseId() + "/" + param.getEventKey();
         var previous = stockLedger.find(key, param);
         if (previous != null) {
             return R.ok(visible(warehouse.getWarehouseId(), previous.getBizId()).getLocnerFrozenNo());
         }
-        var stocks = moveFrozenStocks.load(warehouse.getWarehouseId(),
+        var stocks = locnerStockSource.load(warehouse.getWarehouseId(),
                 param.getItems().stream().map(FrozenItemParam::getStockItemId).toList(), true);
         var amounts = new LinkedHashMap<String, BigDecimal>();
         for (var item : param.getItems()) {
             var stock = stocks.get(item.getStockItemId());
-            MoveFrozenStocks.version(item.getVersion(), stock.getVersion());
+            if (!Objects.equals(item.getVersion(), stock.getVersion())) {
+                throw new BusinessException(ResultCode.VERSION_CONFLICT);
+            }
             amounts.put(item.getStockItemId(), item.getFrozenQty());
         }
         stocks.values().stream().map(StockItem::getEntrusterId).distinct()
-                .forEach(id -> access.requireService(warehouse.getWarehouseId(), id));
+                .forEach(id -> dataAccessScope.requireService(warehouse.getWarehouseId(), id));
         var header = locnerFrozenConvert.toEntity(param);
-        frozenWork.freeze(warehouse, header, amounts.keySet().stream().map(stocks::get).toList(), amounts, key, param);
+        locnerFrozenPosting.freeze(warehouse, header, amounts.keySet().stream().map(stocks::get).toList(), amounts, key, param);
         return R.ok(header.getLocnerFrozenNo());
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doUnfreeze(FrozenReleaseParam param) {
-        moveFrozenStocks.lockWarehouse(param.getWarehouseId());
+        locnerStockSource.lockWarehouse(param.getWarehouseId());
         var header = visible(param.getWarehouseId(), param.getLocnerFrozenId());
         String key = "UNFREEZE/" + header.getLocnerFrozenId() + "/" + param.getEventKey();
         if (stockLedger.find(key, param) != null) {
             return R.ok(header.getLocnerFrozenNo());
         }
-        MoveFrozenStocks.version(param.getVersion(), header.getVersion());
+        if (!Objects.equals(param.getVersion(), header.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         if (header.getLocnerFrozenType() == LocnerFrozenTypeEnum.COUNT
                 || header.getLocnerFrozenStatus() != LocnerFrozenStatusEnum.FROZEN
                 && header.getLocnerFrozenStatus() != LocnerFrozenStatusEnum.RELEASING) {
             throw new BusinessException(ResultCode.INVALID_RESOURCE_STATE, "当前冻结单不能手工解冻");
         }
-        var rows = frozenWork.items(header.getLocnerFrozenId());
+        var rows = locnerFrozenPosting.items(header.getLocnerFrozenId());
         var amounts = new HashMap<String, BigDecimal>();
         for (var item : param.getItems()) {
             if (amounts.put(item.getLocnerFrozenItemId(), item.getUnfrozenQty()) != null) {
@@ -136,8 +148,8 @@ public class LocnerFrozenFacade implements ILocnerFrozenFacade {
         if (ids.size() != amounts.size()) {
             throw new BusinessException(ResultCode.INVALID_REFERENCE, "解冻明细必须属于原冻结单");
         }
-        var stocks = moveFrozenStocks.load(param.getWarehouseId(), ids, true);
-        frozenWork.release(header, rows, stocks, amounts, param.getReason(), key, param);
+        var stocks = locnerStockSource.load(param.getWarehouseId(), ids, true);
+        locnerFrozenPosting.release(header, rows, stocks, amounts, param.getReason(), key, param);
         return R.ok(header.getLocnerFrozenNo());
     }
 }

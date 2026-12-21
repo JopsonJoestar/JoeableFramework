@@ -5,10 +5,10 @@ import com.joeableframework.ecwms.common.enums.ChargeScopeEnum;
 import com.joeableframework.ecwms.common.enums.CostNodeEnum;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostRentDay;
 import com.joeableframework.ecwms.modules.cost.engine.rent.RentEngine;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -17,12 +17,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 试算和生成共享的只读计算。每次确认均重读业务事实并核对摘要。 */
-@Service
+@Component
 @RequiredArgsConstructor
 public class CostCalculation {
 
     private final CostCatalog catalog;
-    private final CountGuard countGuard;
+    private final LocnerCountGuard locnerCountGuard;
     private final WorkCharges workCharges;
     private final RentEngine rentEngine;
     private final ChargeLineFactory lineFactory;
@@ -30,7 +30,7 @@ public class CostCalculation {
 
     public CostQuote preview(String costContractId, LocalDate date) {
         var context = catalog.require(costContractId);
-        countGuard.checkRead(context.warehouse().getWarehouseId());
+        locnerCountGuard.checkRead(context.warehouse().getWarehouseId());
         var period = CostPeriod.of(context.contract(), date);
         var lines = new ArrayList<CostLine>();
         var errors = new ArrayList<String>();

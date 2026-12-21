@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { AnalysisRow, View } from '#/api/analysis/model';
+import type { AnalysisRow, View } from '#/api/analysis/shared/query/model';
 
 import { computed, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -14,19 +14,19 @@ import { $t } from '@joeable/core/locales';
 import { coreRouteNames } from '@joeable/core/router/routes';
 import { Button, Select, Spin } from 'antdv-next';
 
-import { getBaseOptions } from '#/api/basedata/options';
-import { WarehouseSelect } from '#/components/basedata';
-import Trend from '#/views/analysis/components/trend.vue';
+import { getBaseOptions } from '#/api/basedata/shared/options';
 import {
   choices,
   format,
   metrics,
   reportQuery,
   t,
-} from '#/views/analysis/metrics';
-import { useStatistics } from '#/views/analysis/statistics';
+} from '#/components/analysis/analysis-metrics';
+import Trend from '#/components/analysis/analysis-trend.vue';
+import { WarehouseSelect } from '#/components/basedata';
+import { useAnalysisStatistics } from '#/hooks/use-analysis-statistics';
 
-import { workspaceGroups } from './shortcuts';
+import { workspaceGroups } from './workspace-shortcuts';
 
 const users = useUserStore();
 const user = computed(() => users.userInfo);
@@ -104,7 +104,7 @@ const cardPermissions = [
   'Stock:Item:Totals',
   'Stock:Item:Totals',
 ];
-const { results, refresh, cutoff, load, clear } = useStatistics(
+const { results, refresh, cutoff, load, clear } = useAnalysisStatistics(
   'workspace',
   () => ({
     ids: warehouse.value ? [warehouse.value] : [],

@@ -23,8 +23,8 @@ import { UnitSelect } from '#/components/basedata';
 import CatalogGrid from '#/components/basedata/catalog-grid.vue';
 import { useCatalogRecord } from '#/components/basedata/use-catalog-editor';
 
-import PackEditor from './components/editor.vue';
-import PackTrial from './components/trial.vue';
+import PackEditor from './components/pack-editor.vue';
+import PackTrial from './components/pack-trial-modal.vue';
 
 defineOptions({ name: 'Pack' });
 const list = ref<CatalogList>();

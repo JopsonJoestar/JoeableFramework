@@ -1,12 +1,12 @@
 import type { SetupContext } from 'vue';
 
-import type { GrantTreeRow } from '../src/views/rights/sys-role-auth/utils/tree-util';
+import type { GrantTreeRow } from '../src/views/rights/sys-role-auth/sys-role-auth-grant-tree';
 
 import { createApp, h, nextTick, ref, shallowRef } from 'vue';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import SysRoleAuthDrawer from '../src/views/rights/sys-role-auth/components/drawer.vue';
+import SysRoleAuthDrawer from '../src/views/rights/sys-role-auth/components/sys-role-auth-drawer.vue';
 
 const { confirm, save, translate } = vi.hoisted(() => ({
   confirm: vi.fn(),

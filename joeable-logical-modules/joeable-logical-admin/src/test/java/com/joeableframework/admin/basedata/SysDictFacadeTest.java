@@ -16,9 +16,9 @@ import com.joeableframework.admin.modules.basedata.domain.dto.result.SysDictOpti
 import com.joeableframework.admin.modules.basedata.domain.dto.result.SysDictRow;
 import com.joeableframework.admin.modules.basedata.domain.entity.SysDict;
 import com.joeableframework.admin.modules.basedata.domain.entity.SysDictItem;
-import com.joeableframework.admin.modules.basedata.facade.impl.SysDictEnumRegistry;
 import com.joeableframework.admin.modules.basedata.facade.impl.SysDictFacade;
 import com.joeableframework.admin.modules.basedata.facade.impl.SysDictItemFacade;
+import com.joeableframework.admin.modules.basedata.facade.support.SysDictEnumRegistry;
 import com.joeableframework.admin.modules.basedata.service.ISysDictItemService;
 import com.joeableframework.admin.modules.basedata.service.ISysDictService;
 import com.joeableframework.core.domain.page.PageResult;

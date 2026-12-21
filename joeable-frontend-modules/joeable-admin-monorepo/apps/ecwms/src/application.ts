@@ -41,10 +41,20 @@ export const application = defineApplication(
     },
     designerModule,
     {
-      views: import.meta.glob([
-        './views/**/*.vue',
-        '!./views/**/components/**',
-      ]),
+      // 保留已导入的菜单组件路径，物理目录与接口对象对应。
+      views: {
+        ...import.meta.glob([
+          './views/*/*/index.vue',
+          '!./views/*/shared/**',
+          '!./views/dashboard/workspace/**',
+          '!./views/locout/job-wave/**',
+          '!./views/locout/job-review/**',
+        ]),
+        './views/locout/wave/index.vue': () =>
+          import('./views/locout/job-wave/index.vue'),
+        './views/locout/review/index.vue': () =>
+          import('./views/locout/job-review/index.vue'),
+      },
       routes: mergeRouteModules(
         import.meta.glob('./router/routes/modules/**/*.ts', { eager: true }),
       ),

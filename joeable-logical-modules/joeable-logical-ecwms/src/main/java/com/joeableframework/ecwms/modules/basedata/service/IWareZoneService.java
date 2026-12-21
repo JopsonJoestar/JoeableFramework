@@ -7,6 +7,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.mybatisplus.service.ICrudService;
 
+import java.util.List;
+
 public interface IWareZoneService extends ICrudService<WareZone> {
 
     PageResult<WareZone> listPage(WareZonePageQuery query);
@@ -18,4 +20,6 @@ public interface IWareZoneService extends ICrudService<WareZone> {
     boolean existsByWarehouseId(String warehouseId);
 
     PageResult<BaseOption> listOptions(BaseOptionQuery query);
+
+    List<WareZone> listByWarehouse(String warehouseId, boolean lock);
 }

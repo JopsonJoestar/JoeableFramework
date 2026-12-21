@@ -11,7 +11,7 @@ import {
 } from './paper';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 describe('纸张与设计态参考范围', () => {
   it('已有合并格同步不产生多余历史，纸型操作可一次撤销', () => {

@@ -21,7 +21,7 @@ import {
   objectTarget,
   regionLabels,
 } from '../../engine/object-commands';
-import Expression from '../../expression.vue';
+import Expression from '../sys-report-expression.vue';
 const props = defineProps<{
   object: ObjectDraft;
   creating: boolean;

@@ -14,12 +14,34 @@ import com.joeableframework.ecwms.modules.basedata.service.IWarehouseService;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
 @Service
 public class WarehouseService extends CrudService<WarehouseMapper, Warehouse> implements IWarehouseService {
 
     @Override
-    public boolean existsInboundReference(String warehouseId) {
-        return getBaseMapper().existsInboundReference(warehouseId);
+    public Map<String, String> listNamesByIds(List<String> warehouseIds) {
+        if (warehouseIds.isEmpty()) {
+            return Map.of();
+        }
+        return list(Wrappers.<Warehouse>lambdaQuery()
+                        .select(Warehouse::getWarehouseId, Warehouse::getWarehouseName)
+                        .in(Warehouse::getWarehouseId, warehouseIds))
+                .stream().collect(Collectors.toMap(Warehouse::getWarehouseId, Warehouse::getWarehouseName));
+    }
+
+    @Override
+    public Optional<Warehouse> getByIdForUpdate(String warehouseId) {
+        return getOneOpt(Wrappers.<Warehouse>lambdaQuery()
+                .eq(Warehouse::getWarehouseId, warehouseId).last("FOR UPDATE"));
+    }
+
+    @Override
+    public boolean existsLocinOrStockReference(String warehouseId) {
+        return getBaseMapper().existsLocinOrStockReference(warehouseId);
     }
 
     @Override

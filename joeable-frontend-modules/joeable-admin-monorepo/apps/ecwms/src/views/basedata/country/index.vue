@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { countryApi } from '#/api/basedata/country';
 
-import StandardList from '../unit/components/standard-list.vue';
+import StandardList from '../shared/standard-data/components/standard-data-list.vue';
 
 defineOptions({ name: 'Country' });
 </script>

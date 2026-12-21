@@ -22,7 +22,7 @@
         ORDER BY label, `value`
     </select>
 
-    <select id="existsInboundReference" resultType="boolean">
+    <select id="existsLocinOrStockReference" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND plan_ware_bin_id = #{wareBinId})
             OR EXISTS (SELECT 1 FROM w_locin_job_plan_item WHERE deleted = 0 AND ware_bin_id = #{wareBinId})
             OR EXISTS (SELECT 1 FROM w_locin_job_act_item WHERE deleted = 0 AND ware_bin_id = #{wareBinId})

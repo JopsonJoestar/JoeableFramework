@@ -1,5 +1,5 @@
 import type { ChildTab } from '../src/api/basedata/customer/model';
-import type { Details } from '../src/views/basedata/customer/components/details';
+import type { Details } from '../src/views/basedata/customer/customer-details';
 
 import { createApp, h, nextTick, ref } from 'vue';
 
@@ -8,12 +8,12 @@ import { globalShareState } from '@vben/common-ui';
 import { initSetupVbenForm } from '@joeable/core/adapter/form';
 import { afterEach, assert, beforeAll, expect, it, vi } from 'vitest';
 
-import DetailRows from '../src/views/basedata/customer/components/detail-rows.vue';
+import DetailRows from '../src/views/basedata/customer/components/customer-detail-rows.vue';
 import {
   copyDetails,
   detailChanges,
   tabs,
-} from '../src/views/basedata/customer/components/details';
+} from '../src/views/basedata/customer/customer-details';
 
 vi.mock('@joeable/core/locales', () => ({ $t: (key: string) => key }));
 vi.mock('@joeable/core/hooks/use-sys-rights', () => ({

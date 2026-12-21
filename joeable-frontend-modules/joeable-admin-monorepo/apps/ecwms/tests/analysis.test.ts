@@ -1,4 +1,4 @@
-import type { AnalysisResult } from '../src/api/analysis/model';
+import type { AnalysisResult } from '../src/api/analysis/shared/query/model';
 
 import { describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,7 @@ import {
   normalize,
   reportQuery,
   trendRows,
-} from '../src/views/analysis/metrics';
+} from '../src/components/analysis/analysis-metrics';
 vi.mock('@joeable/core/locales', () => ({ $t: (key: string) => key }));
 const data: AnalysisResult = {
   warehouseId: 'QA9W',

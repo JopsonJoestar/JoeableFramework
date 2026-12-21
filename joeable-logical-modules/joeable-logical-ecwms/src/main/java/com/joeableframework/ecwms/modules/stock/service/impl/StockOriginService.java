@@ -8,10 +8,11 @@ import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockOrigin;
 import com.joeableframework.ecwms.modules.stock.mapper.StockOriginMapper;
 import com.joeableframework.ecwms.modules.stock.service.IStockOriginService;
+import com.joeableframework.mybatisplus.service.BaseService;
 import org.springframework.stereotype.Service;
 
 @Service
-public class StockOriginService extends StockAppendService<StockOriginMapper, StockOrigin> implements IStockOriginService {
+public class StockOriginService extends BaseService<StockOriginMapper, StockOrigin> implements IStockOriginService {
 
     @Override
     @DataScope(selfWithinOrg = true)

@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.ecwms.common.enums.LocnerMoveStatusEnum;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.MovePageQuery;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerMove;
 import com.joeableframework.ecwms.modules.locner.mapper.LocnerMoveMapper;
@@ -31,6 +31,6 @@ public class LocnerMoveService extends CrudService<LocnerMoveMapper, LocnerMove>
 
     @Override
     public String getNextNumber(String warehouseCode, String timeZone) {
-        return DocumentNumber.next("MV", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("MV", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
     }
 }

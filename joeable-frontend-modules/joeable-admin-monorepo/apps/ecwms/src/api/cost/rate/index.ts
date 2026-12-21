@@ -1,14 +1,13 @@
 import type { PageResult } from '@vben/types';
 
+import type { Amount } from '../../shared/amount';
+import type { TermAction, TermsPage } from '../shared/terms/model';
 import type {
-  Amount,
   RateId,
   RateOption,
   RateRow,
   RateWrite,
   Simulation,
-  TermAction,
-  TermsPage,
 } from './model';
 
 import { requestClient } from '@joeable/core/api/request';

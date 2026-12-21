@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface PackMapper extends CrudMapper<Pack> {
 
-    boolean existsInboundReference(@Param("packId") String packId);
+    boolean existsLocinOrStockReference(@Param("packId") String packId);
 
     Page<BaseOption> selectOptions(Page<BaseOption> page, @Param("query") BaseOptionQuery query);
 }

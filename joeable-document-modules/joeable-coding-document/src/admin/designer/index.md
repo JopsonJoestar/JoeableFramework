@@ -20,6 +20,8 @@ ECWMS Website 装配通用 Admin 模块。设计器使用应用已有的 MySQL�
 | 管理动作 | `Admin:Designer:SysReport` 下的 `Page`、`Create`、`Design`、`Enabled`、`DeleteById`、`Preview`、`ExportPdf`、`Print` 分开授权。导出模板包需设计和导出，另存需设计和新建。 |
 | 业务动作 | 入库订单同时校验 `Ecwms:Locin:Order:GetById` 与 `Ecwms:Locin:Order:Print`，沿用订单详情的可见范围、逻辑删除和状态。仅开放预览与打印。 |
 
+保存时，`SysReportFacade` 在同一事务内校验主版本并更新模板。工作表、数据集、字段、参数和关联分别由各表的 `saveSnapshot` 调用 `SysReportDetailSynchronizer`，只比较当前父级的明细。已有记录沿用数据库版本，新增前排除其他报表已经占用的主键，缺失明细按当前范围移除。空快照会清空该范围的明细。归属或版本冲突使整次保存回滚。运行和打印结果另由 `ReportSnapshotStore` 管理。
+
 接口前缀为 `/designer/sys-report`。分页入口为 `GET page`，设计读写为 `GET get-by-id`、`POST save`。管理端以 `POST run` 携带模板 ID、版本和分数据集参数。业务页面以 `POST run-by-code` 提交固定编码和单据 ID。
 
 ```json
@@ -45,14 +47,14 @@ ECWMS Website 装配通用 Admin 模块。设计器使用应用已有的 MySQL�
 
 ## 从业务页面打开预览
 
-[入库订单打印入口](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/locin/components/use-order-print.ts) 先核对单据类型、状态和两项权限，再调用 `useReportPreview()` 返回的 `previewReport('ECWMS_LOCIN_ORDER', { locinOrderId })`。公共包处理防重复提交、浏览器拦截、打开独立预览和失败时关闭空窗口。报表中心、编辑器及运行页按需加载。单据取数和输出动作仍由业务提供器校验。
+[入库订单打印入口](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/locin/order/use-locin-order-print.ts) 先核对单据类型、状态和两项权限，再调用 `useReportPreview()` 返回的 `previewReport('ECWMS_LOCIN_ORDER', { locinOrderId })`。公共包处理防重复提交、浏览器拦截、打开独立预览和失败时关闭空窗口。报表中心、编辑器及运行页按需加载。单据取数和输出动作仍由业务提供器校验。
 
 ## 增加业务数据源
 
 参考 Website 的 `config/LocinOrderReportProvider.java` 和 `src/main/resources/designer/templates/ECWMS_LOCIN_ORDER.zip`。
 
 1. 在接入应用注册 `ReportDataProvider` Bean。声明唯一的 `code()`、显示名称、基础权限、字段和参数。数据集字段使用稳定编码，主键使用字符串，数量使用 BigDecimal。保留金额、小数和大整数精度。
-2. 在 `query` 中通过业务 Facade 取数，使用当前登录身份和既有可见范围。返回对象或对象列表，单个数据集最多 10,000 行和 20 MiB，限时 15 秒。不要信任客户端传入的用户或组织。入库订单复用详情行与 InboundTotals，按单位编码分组，展示单位名称，找不到名称时保留编码。
+2. 在 `query` 中通过业务 Facade 取数，使用当前登录身份和既有可见范围。返回对象或对象列表，单个数据集最多 10,000 行和 20 MiB，限时 15 秒。不要信任客户端传入的用户或组织。入库订单复用详情行与 LocinTotalsCalculator，按单位编码分组，展示单位名称，找不到名称时保留编码。
 3. 通过 `checkSnapshotAccess` 重验原始记录的权限、状态与范围。业务直达还需实现 `businessActions`，返回该次运行允许的动作。未声明业务动作的提供器不能直接授权单据运行。
 4. 在报表中心设计模板并导出 ZIP。业务直达模板只使用登记的单个数据提供器，保留其必填参数原名。将包放入 Website 类路径 `designer/templates/`，以 `ReportBuiltinTemplate` 注册编码、名称、文件名与提供器编码。
 5. 验证两种入口、失效权限和组织切换。检查多单位、长商品名、跨页、无数据和大数值。入库订单的单元测试覆盖实际内置包解码、条码和分单位展开。

@@ -11,7 +11,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface WarehouseMapper extends CrudMapper<Warehouse> {
 
-    boolean existsInboundReference(@Param("warehouseId") String warehouseId);
+    boolean existsLocinOrStockReference(@Param("warehouseId") String warehouseId);
 
     Page<BaseOption> selectOptions(Page<BaseOption> page, @Param("query") BaseOptionQuery query);
 }

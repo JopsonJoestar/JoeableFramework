@@ -3,12 +3,12 @@ package com.joeableframework.ecwms.modules.stock.facade.impl;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.stock.controller.*;
-import com.joeableframework.ecwms.modules.stock.domain.StockReport;
 import com.joeableframework.ecwms.modules.stock.domain.StockReport.View;
+import com.joeableframework.ecwms.modules.stock.domain.StockReport;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockReportQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportResult;
 import com.joeableframework.ecwms.modules.stock.facade.IStockReportFacade;
@@ -63,7 +63,7 @@ class StockReportFacadeTest {
 
     @Test
     void pagesAfterNewPostingUseLedgerAtOriginalCutoff() {
-        var access = mock(BaseAccess.class);
+        var access = mock(DataAccessScope.class);
         var warehouse = new Warehouse();
         warehouse.setTimeZone("Asia/Shanghai");
         warehouse.setWarehouseId("W");
@@ -74,7 +74,7 @@ class StockReportFacadeTest {
         var events = mock(IStockEventService.class);
         var items = mock(IStockEventItemService.class);
         var balances = mock(IStockItemService.class);
-        var facade = new StockReportFacade(access, mock(CountGuard.class), events, items, balances);
+        var facade = new StockReportFacade(access, mock(), mock(LocnerCountGuard.class), events, items, balances);
         when(events.exists(any())).thenReturn(false, true);
         when(balances.listReport(eq(query), any())).thenReturn(new PageResult<>(List.of(), 2));
         when(items.listReport(eq(query), any())).thenReturn(new PageResult<>(List.of(), 2));
@@ -108,8 +108,8 @@ class StockReportFacadeTest {
 
     @Test
     void blindCountingBlocksEveryReadBeforeAnyBalanceOrEventAccess() {
-        var access = mock(BaseAccess.class);
-        var guard = mock(CountGuard.class);
+        var access = mock(DataAccessScope.class);
+        var guard = mock(LocnerCountGuard.class);
         var events = mock(IStockEventService.class);
         var items = mock(IStockEventItemService.class);
         var balances = mock(IStockItemService.class);
@@ -118,7 +118,7 @@ class StockReportFacadeTest {
         query.setWarehouseId("W");
         when(access.visibleWarehouse("W")).thenReturn(warehouse);
         doThrow(new IllegalStateException("blind")).when(guard).checkRead("W");
-        var facade = new StockReportFacade(access, guard, events, items, balances);
+        var facade = new StockReportFacade(access, mock(), guard, events, items, balances);
         for (var report : StockReport.values()) {
             assertThatThrownBy(() -> facade.doPageGrid(report, query)).hasMessage("blind");
             assertThatThrownBy(() -> facade.doDetails(report, query)).hasMessage("blind");

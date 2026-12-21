@@ -1,13 +1,16 @@
 package com.joeableframework.ecwms.modules.stock.service.impl;
 
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.ecwms.common.enums.QcStatusEnum;
+import com.joeableframework.ecwms.common.enums.StockStageEnum;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
+import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerCount;
 import com.joeableframework.ecwms.modules.stock.domain.StockReport;
 import com.joeableframework.ecwms.modules.stock.domain.StockReportScope;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
@@ -22,7 +25,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -108,5 +113,40 @@ public class StockItemService extends CrudService<StockItemMapper, StockItem> im
         }
         var rows = getBaseMapper().selectRisk(page, query, scope);
         return new PageResult<>(rows, page == null ? rows.size() : page.getTotal());
+    }
+
+    @Override
+    public List<StockItem> listByIdsForUpdate(Collection<String> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return list(Wrappers.<StockItem>lambdaQuery().in(StockItem::getStockItemId, ids)
+                .orderByAsc(StockItem::getStockItemId).last("FOR UPDATE"));
+    }
+
+    @Override
+    public List<StockItem> listByWarehouseAndIds(String warehouseId, Collection<String> ids, boolean lock) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return list(Wrappers.<StockItem>lambdaQuery()
+                .eq(StockItem::getWarehouseId, warehouseId).in(StockItem::getStockItemId, ids)
+                .orderByAsc(StockItem::getStockItemId).last(lock, "FOR UPDATE"));
+    }
+
+    @Override
+    public List<StockItem> listByCountScopeForUpdate(LocnerCount count, Set<String> bins, List<String> changedIds) {
+        return list(Wrappers.<StockItem>lambdaQuery().eq(StockItem::getWarehouseId, count.getWarehouseId())
+                .eq(StockItem::getStockStage, StockStageEnum.STORED).gt(StockItem::getStockQty, BigDecimal.ZERO)
+                .in(StockItem::getWareBinId, bins)
+                .eq(count.getEntrusterId() != null, StockItem::getEntrusterId, count.getEntrusterId())
+                .eq(count.getShipperId() != null, StockItem::getShipperId, count.getShipperId())
+                .eq(count.getSkuId() != null, StockItem::getSkuId, count.getSkuId())
+                .eq(count.getPalletNo() != null, StockItem::getPalletNo, count.getPalletNo())
+                .eq(count.getQcStatus() != null, StockItem::getQcStatus, count.getQcStatus())
+                .ge(count.getPutStartTime() != null, StockItem::getPutTime, count.getPutStartTime())
+                .le(count.getPutEndTime() != null, StockItem::getPutTime, count.getPutEndTime())
+                .in(!changedIds.isEmpty(), StockItem::getStockItemId, changedIds)
+                .orderByAsc(StockItem::getStockItemId).last("FOR UPDATE"));
     }
 }

@@ -93,7 +93,7 @@ public interface SysFileConvert {
 
 ## 文件记录
 
-Admin 显式依赖 `joeable-starter-xfile`，在默认文件存储装配前通过 [SysFileRecorder](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/facade/impl/SysFileRecorder.java) 实现 XFile 的 `FileRecorder` 接口，保存文件和分片记录。使用 Website 配置的私有存储，不扫描磁盘补录文件。上传和分片操作由调用存储服务的业务模块发起。
+Admin 显式依赖 `joeable-starter-xfile`，在默认文件存储装配前通过 [SysFileRecorder](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/file/SysFileRecorder.java) 实现 XFile 的 `FileRecorder` 接口，保存文件和分片记录。使用 Website 配置的私有存储，不扫描磁盘补录文件。上传和分片操作由调用存储服务的业务模块发起。
 
 [个人中心](../system/sys-profile.md#头像与文件)通过专用接口上传和读取本人头像。头像归属由 `sys_user.avatar_file_id` 维护，无需填写 `object_type` 或 `object_id`。更换或恢复默认头像后保留原文件，清理时仍须通过文件管理的权限和归属检查。
 

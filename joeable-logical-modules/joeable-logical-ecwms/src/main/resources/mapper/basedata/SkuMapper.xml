@@ -30,7 +30,7 @@
         ORDER BY label, `value`
     </select>
 
-    <select id="existsInboundReference" resultType="boolean">
+    <select id="existsLocinOrStockReference" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND sku_id = #{skuId})
             OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND sku_id = #{skuId})
             OR EXISTS (SELECT 1 FROM w_stock_origin WHERE sku_id = #{skuId})

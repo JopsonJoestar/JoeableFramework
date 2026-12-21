@@ -7,8 +7,9 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocoutStatusEnum;
 import com.joeableframework.ecwms.common.enums.StockStageEnum;
 import com.joeableframework.ecwms.common.enums.WaveStatusEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.locout.convert.ExecutionConvert;
+import com.joeableframework.ecwms.modules.locout.domain.LocoutPickGroupKey;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ExecutionLineParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ExecutionPageQuery;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.WaveAuditParam;
@@ -23,11 +24,12 @@ import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobPickItem
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobWave;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutOrder;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutWaveFacade;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobGuard;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutStockSource;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobPickItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobWaveService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutOrderService;
-import com.joeableframework.ecwms.modules.locout.service.PickGroupKey;
 import com.joeableframework.ecwms.modules.rule.domain.dto.param.OrderSample;
 import com.joeableframework.ecwms.modules.rule.domain.dto.param.RuleSimulateParam;
 import com.joeableframework.ecwms.modules.rule.domain.dto.result.RuleRow;
@@ -44,19 +46,20 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.function.Function;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class LocoutWaveFacade implements ILocoutWaveFacade {
-    private final BaseAccess access;
-    private final OutboundExecution execution;
+    private final DataAccessScope dataAccessScope;
+    private final LocoutJobGuard locoutJobGuard;
+    private final LocoutStockSource locoutStockSource;
     private final ExecutionConvert executionConvert;
     private final ILocoutJobWaveService waveService;
     private final ILocoutJobService jobService;
@@ -74,20 +77,20 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
 
     @Override
     public PageResult<WaveRow> doPageGrid(ExecutionPageQuery param) {
-        execution.readable(param.getWarehouseId());
+        locoutJobGuard.readable(param.getWarehouseId());
         return waveService.listWaves(param);
     }
 
     @Override
     public PageResult<WaveJobRow> doListCandidates(ExecutionPageQuery param) {
-        execution.readable(param.getWarehouseId());
+        locoutJobGuard.readable(param.getWarehouseId());
         return waveService.listCandidates(param);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WavePreview> doPreview(WaveGroupParam param) {
-        execution.readable(param.getWarehouseId());
+        locoutJobGuard.readable(param.getWarehouseId());
         return batches(param).stream().map(batch -> {
             var preview = new WavePreview();
             preview.setRuleName(batch.getRule() == null ? null : batch.getRule().getRuleName());
@@ -100,7 +103,7 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
     @Override
     @Transactional
     public List<String> doCreate(WaveGroupParam param) {
-        var warehouse = execution.lock(param.getWarehouseId());
+        var warehouse = locoutJobGuard.lock(param.getWarehouseId());
         List<String> result = new ArrayList<>();
         for (var batch : batches(param)) {
             var jobs = batch.getJobs();
@@ -141,10 +144,10 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
     private List<Batch> batches(WaveGroupParam param) {
         Map<String, List<LocoutJob>> jobs = new LinkedHashMap<>();
         Map<String, OrderSample> orders = new LinkedHashMap<>();
-        var versions = OutboundExecution.versions(param.getItems());
+        var versions = LocoutJobGuard.versions(param.getItems());
         for (var selection : versions.entrySet()) {
-            var job = execution.job(param.getWarehouseId(), selection.getKey());
-            OutboundExecution.requireVersion(selection.getValue(), job.getVersion());
+            var job = locoutJobGuard.job(param.getWarehouseId(), selection.getKey());
+            LocoutJobGuard.requireVersion(selection.getValue(), job.getVersion());
             if (job.getLocoutJobWaveId() != null) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "作业已属于其他波次");
             }
@@ -213,12 +216,12 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
         }
         Map<String, BigDecimal> used = new HashMap<>();
         for (var row : lines) {
-            access.requireVisible(row.getSysOrgCode(), row.getCreateId());
+            dataAccessScope.requireVisible(row.getSysOrgCode(), row.getCreateId());
             if (row.getLocoutStatus() != LocoutStatusEnum.ALLOCATED || row.getExceptionReason() != null) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "已开拣或有未解决异常");
             }
             var total = used.merge(row.getSourceStockUsedId(), row.getPlanQty(), BigDecimal::add);
-            execution.held(job, row.getLocoutJobTaskItemId(), row.getStockItemId(), row.getSourceStockUsedId(),
+            locoutStockSource.held(job, row.getLocoutJobTaskItemId(), row.getStockItemId(), row.getSourceStockUsedId(),
                     StockStageEnum.STORED, total);
         }
     }
@@ -226,22 +229,22 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
     private LocoutJobWave visible(String warehouseId, String id) {
         var wave = waveService.getOptById(id).filter(row -> warehouseId.equals(row.getWarehouseId()))
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "当前仓库没有该波次"));
-        access.requireVisible(wave.getSysOrgCode(), wave.getCreateId());
+        dataAccessScope.requireVisible(wave.getSysOrgCode(), wave.getCreateId());
         return wave;
     }
 
     @Override
     @Transactional
     public void doAuditById(WaveAuditParam param) {
-        execution.lock(param.getWarehouseId());
+        locoutJobGuard.lock(param.getWarehouseId());
         var wave = visible(param.getWarehouseId(), param.getLocoutJobWaveId());
-        OutboundExecution.requireVersion(param.getVersion(), wave.getVersion());
+        LocoutJobGuard.requireVersion(param.getVersion(), wave.getVersion());
         if (wave.getWaveStatus() != (param.getAudit() ? WaveStatusEnum.DRAFT : WaveStatusEnum.AUDITED)) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "当前波次状态不允许审核或撤审");
         }
         if (param.getAudit()) {
             for (var job : members(wave)) {
-                access.requireService(job.getWarehouseId(), job.getEntrusterId());
+                dataAccessScope.requireService(job.getWarehouseId(), job.getEntrusterId());
                 checkPlans(job);
             }
         }
@@ -260,16 +263,16 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
         if (rows.isEmpty()) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "波次没有有效作业");
         }
-        rows.forEach(row -> access.requireVisible(row.getSysOrgCode(), row.getCreateId()));
+        rows.forEach(row -> dataAccessScope.requireVisible(row.getSysOrgCode(), row.getCreateId()));
         return rows;
     }
 
     @Override
     @Transactional
     public void doCancel(WaveCancelParam param) {
-        execution.lock(param.getWarehouseId());
+        locoutJobGuard.lock(param.getWarehouseId());
         var wave = visible(param.getWarehouseId(), param.getLocoutJobWaveId());
-        OutboundExecution.requireVersion(param.getVersion(), wave.getVersion());
+        LocoutJobGuard.requireVersion(param.getVersion(), wave.getVersion());
         if (wave.getWaveStatus() != WaveStatusEnum.DRAFT && wave.getWaveStatus() != WaveStatusEnum.AUDITED) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "已开拣的波次不允许作废");
         }
@@ -289,17 +292,17 @@ public class LocoutWaveFacade implements ILocoutWaveFacade {
 
     @Override
     public List<PickRow> doListPickItems(String warehouseId, String locoutJobWaveId) {
-        execution.readable(warehouseId);
+        locoutJobGuard.readable(warehouseId);
         var wave = visible(warehouseId, locoutJobWaveId);
         var jobs = members(wave).stream().collect(Collectors.toMap(LocoutJob::getLocoutJobId, Function.identity()));
         var query = new ExecutionPageQuery();
         query.setWarehouseId(warehouseId);
         query.setLocoutJobWaveId(locoutJobWaveId);
         query.setStatus(LocoutStatusEnum.ALLOCATED.getCode());
-        Map<PickGroupKey, PickRow> grouped = new LinkedHashMap<>();
+        Map<LocoutPickGroupKey, PickRow> grouped = new LinkedHashMap<>();
         for (var row : pickService.listJobPicks(query)) {
-            var stock = execution.stock(jobs.get(row.getLocoutJobId()), row.getStockItemId());
-            var key = PickGroupKey.of(stock, execution.origin(stock));
+            var stock = locoutStockSource.stock(jobs.get(row.getLocoutJobId()), row.getStockItemId());
+            var key = LocoutPickGroupKey.of(stock, locoutStockSource.origin(stock));
             if (row.getExceptionReason() != null) {
                 continue;
             }

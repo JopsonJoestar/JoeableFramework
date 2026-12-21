@@ -16,9 +16,9 @@ import { Button, message, Modal, Spin, Tabs } from 'antdv-next';
 import { getProfileDetail, resetAvatar } from '../../../api/system/profile';
 import { $t } from '../../../locales';
 import { useAuthStore } from '../../../store';
-import AvatarCropper from './components/avatar-cropper.vue';
-import BaseSetting from './components/base-setting.vue';
-import PasswordSetting from './components/password-setting.vue';
+import AvatarCropper from './components/profile-avatar-cropper.vue';
+import BaseSetting from './components/profile-base-setting.vue';
+import PasswordSetting from './components/profile-password-setting.vue';
 
 const auth = useAuthStore();
 const users = useUserStore();

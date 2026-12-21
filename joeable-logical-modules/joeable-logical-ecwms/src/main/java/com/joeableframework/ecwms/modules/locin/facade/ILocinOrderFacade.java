@@ -3,16 +3,16 @@ package com.joeableframework.ecwms.modules.locin.facade;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderActionParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderAuditParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderCreateParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderUpdateParam;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinOrderDetail;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
 
 import java.util.List;
 
@@ -44,5 +44,5 @@ public interface ILocinOrderFacade {
 
     R<List<ExtFieldConfigRow>> doFields(String warehouseId, String entrusterId);
 
-    R<LocinProduct> doProduct(LocinProductQuery query);
+    R<SkuCatalogDetail> doProduct(SkuCatalogQuery query);
 }

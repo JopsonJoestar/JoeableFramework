@@ -5,6 +5,7 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.modules.basedata.convert.CurrencyConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CurrencyCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CurrencyEnabledParam;
@@ -17,7 +18,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.StandardImp
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.StandardImportResult;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Currency;
 import com.joeableframework.ecwms.modules.basedata.facade.ICurrencyFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.StandardDataImporter;
 import com.joeableframework.ecwms.modules.basedata.service.ICurrencyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,14 +33,14 @@ public class CurrencyFacade implements ICurrencyFacade {
 
     private final ICurrencyService currencyService;
     private final CurrencyConvert currencyConvert;
-    private final BaseAccess baseAccess;
-    private final StandardCatalog standardCatalog;
+    private final AuditNameResolver auditNameResolver;
+    private final StandardDataImporter standardDataImporter;
 
     @Override
     public R<PageResult<CurrencyRow>> doPageGrid(CurrencyPageQuery query) {
         var page = currencyService.listPage(query);
         var rows = page.getItems().stream().map(currencyConvert::toRow).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
@@ -46,7 +48,7 @@ public class CurrencyFacade implements ICurrencyFacade {
     public R<CurrencyRow> doGetById(String currencyId) {
         var row = currencyConvert.toRow(currencyService.getOptById(currencyId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND)));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -54,7 +56,7 @@ public class CurrencyFacade implements ICurrencyFacade {
     @Transactional
     public R<String> doCreate(CurrencyCreateParam param) {
         var currency = currencyConvert.toEntity(param);
-        if (!BaseDataWrite.unique(currency, currencyService::save)) {
+        if (!BaseDataUniqueKey.unique(currency, currencyService::save)) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT);
         }
         return R.ok(currency.getCurrencyId());
@@ -110,8 +112,8 @@ public class CurrencyFacade implements ICurrencyFacade {
                 currencyService, currencyConvert::toEntity, currencyConvert::toEntity));
     }
 
-    private StandardCatalog.Plan<Currency, CurrencyCreateParam> compareCatalog(boolean lock) {
-        return standardCatalog.compare("currency", CurrencyCreateParam.class, currencyService.listForImport(lock),
+    private StandardDataImporter.Plan<Currency, CurrencyCreateParam> compareCatalog(boolean lock) {
+        return standardDataImporter.compare("currency", CurrencyCreateParam.class, currencyService.listForImport(lock),
                 Currency::getCurrencyCode, Currency::getCurrencyId);
     }
 }

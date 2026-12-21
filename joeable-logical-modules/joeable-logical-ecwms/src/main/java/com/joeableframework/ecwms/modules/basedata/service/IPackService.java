@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface IPackService extends ICrudService<Pack> {
 
-    boolean existsInboundReference(String packId);
+    boolean existsLocinOrStockReference(String packId);
 
     PageResult<Pack> listPage(PackPageQuery query);
 

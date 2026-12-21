@@ -27,10 +27,10 @@ import com.joeableframework.ecwms.modules.cost.engine.CostMeasure;
 import com.joeableframework.ecwms.modules.cost.engine.CostPeriod;
 import com.joeableframework.ecwms.modules.cost.engine.CostTariff;
 import com.joeableframework.ecwms.modules.cost.service.ICostRentDayService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRentMovement;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import com.joeableframework.ecwms.modules.stock.service.IStockEventService;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -55,7 +55,7 @@ class RentEngineTest {
     private final JsonMapper mapper = JsonMapper.builder().build();
     private final IStockEventService stockEventService = mock(IStockEventService.class);
     private final IUnitService units = mock(IUnitService.class);
-    private final RentEngine engine = new RentEngine(stockEventService, mock(CountGuard.class),
+    private final RentEngine engine = new RentEngine(stockEventService, mock(LocnerCountGuard.class),
             new CostMeasure(units, null), new StockLedger(null, null, null, null, mapper), mapper);
     private final CostContract contract = new CostContract();
     private final CostRate rate = new CostRate();

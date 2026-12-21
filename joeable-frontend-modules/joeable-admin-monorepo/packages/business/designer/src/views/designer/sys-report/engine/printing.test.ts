@@ -10,7 +10,7 @@ import { paginate } from './layout';
 import { newSheet } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 const context = {
   font: '',

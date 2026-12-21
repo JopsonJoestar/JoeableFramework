@@ -6,6 +6,10 @@ import { effectScope } from 'vue';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  productFilters,
+  propertyLabel,
+} from '../src/components/basedata/sku-properties';
+import {
   useCatalogEditor,
   useCatalogRecord,
 } from '../src/components/basedata/use-catalog-editor';
@@ -13,17 +17,13 @@ import {
   controls,
   draft,
   validateConfig,
-} from '../src/views/basedata/ext-field-config/fields';
-import { checkPack } from '../src/views/basedata/pack/components/quantities';
-import {
-  productFilters,
-  propertyLabel,
-} from '../src/views/basedata/sku/components/properties';
+} from '../src/views/basedata/ext-field-config/ext-field-config-schema';
+import { checkPack } from '../src/views/basedata/pack/pack-quantities';
 import {
   payload,
   skuDraft,
   validateSku,
-} from '../src/views/basedata/sku/components/sku-form';
+} from '../src/views/basedata/sku/sku-form';
 
 vi.mock('#/api/basedata/ext-field-config', () => ({
   listExtFieldConfigs: vi.fn(),

@@ -2,12 +2,13 @@ package com.joeableframework.ecwms.modules.locout.facade.impl;
 
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.QcStatusEnum;
+import com.joeableframework.ecwms.modules.locout.domain.LocoutPickGroupKey;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ExecutionLineParam;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
-import com.joeableframework.ecwms.modules.locout.service.PickGroupKey;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobGuard;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockItem;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockOrigin;
-import com.joeableframework.ecwms.modules.stock.service.StockMeasure;
+import com.joeableframework.ecwms.modules.stock.measure.StockMeasure;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -79,20 +80,20 @@ class LocoutExecutionTest {
         stock.setQcStatus(QcStatusEnum.NORMAL);
         var origin = new StockOrigin();
         origin.setBatchNo("DAY");
-        var group = PickGroupKey.of(stock, origin);
+        var group = LocoutPickGroupKey.of(stock, origin);
         origin.setStockOriginId("second");
-        assertThat(PickGroupKey.of(stock, origin)).isEqualTo(group);
+        assertThat(LocoutPickGroupKey.of(stock, origin)).isEqualTo(group);
         stock.setShipperId("B");
-        assertThat(PickGroupKey.of(stock, origin)).isNotEqualTo(group);
+        assertThat(LocoutPickGroupKey.of(stock, origin)).isNotEqualTo(group);
         stock.setShipperId("A");
         stock.setWareBinId("B2");
-        assertThat(PickGroupKey.of(stock, origin)).isNotEqualTo(group);
+        assertThat(LocoutPickGroupKey.of(stock, origin)).isNotEqualTo(group);
         stock.setWareBinId("B1");
         stock.setQcStatus(QcStatusEnum.DEFECTIVE);
-        assertThat(PickGroupKey.of(stock, origin)).isNotEqualTo(group);
+        assertThat(LocoutPickGroupKey.of(stock, origin)).isNotEqualTo(group);
         stock.setQcStatus(QcStatusEnum.NORMAL);
         stock.setPalletNo("P2");
-        assertThat(PickGroupKey.of(stock, origin)).isNotEqualTo(group);
+        assertThat(LocoutPickGroupKey.of(stock, origin)).isNotEqualTo(group);
     }
 
     @Test
@@ -100,7 +101,7 @@ class LocoutExecutionTest {
         var line = new ExecutionLineParam();
         line.setId("pick");
         line.setVersion(1L);
-        assertThatThrownBy(() -> OutboundExecution.versions(List.of(line, line))).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> OutboundExecution.requireVersion(1L, 2L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> LocoutJobGuard.versions(List.of(line, line))).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> LocoutJobGuard.requireVersion(1L, 2L)).isInstanceOf(BusinessException.class);
     }
 }

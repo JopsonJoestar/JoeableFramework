@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parameterDefaults, validateParameters } from './parameters';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 const param: RuntimeParameter = {
   paramCode: 'codes',
   paramName: '条件',

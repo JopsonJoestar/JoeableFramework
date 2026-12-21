@@ -12,9 +12,12 @@ import com.joeableframework.ecwms.common.enums.CostModeEnum;
 import com.joeableframework.ecwms.common.enums.CostNodeEnum;
 import com.joeableframework.ecwms.common.enums.MinimumCycleEnum;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Currency;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICurrencyService;
+import com.joeableframework.ecwms.modules.basedata.service.IWarehouseService;
 import com.joeableframework.ecwms.modules.cost.convert.CostRateConvert;
 import com.joeableframework.ecwms.modules.cost.convert.CostRateRangeConvert;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.CostRateActionParam;
@@ -31,10 +34,11 @@ import com.joeableframework.ecwms.modules.cost.domain.entity.CostRate;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostRateRange;
 import com.joeableframework.ecwms.modules.cost.engine.pricing.CostPriceEngine;
 import com.joeableframework.ecwms.modules.cost.facade.ICostRateFacade;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostUniqueKey;
 import com.joeableframework.ecwms.modules.cost.service.ICostContractRateService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateRangeService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateService;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -50,9 +54,11 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class CostRateFacade implements ICostRateFacade {
 
-    private final BaseAccess access;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
     private final StockCapacity stockCapacity;
-    private final CostTerms terms;
+    private final IWarehouseService warehouseService;
     private final JsonMapper json;
     private final ICurrencyService currencyService;
     private final ICostRateService costRateService;
@@ -64,13 +70,13 @@ public class CostRateFacade implements ICostRateFacade {
     @Override
     public R<PageResult<CostRateDetail>> doPageGrid(CostRatePageQuery query) {
         var page = costRateService.listPage(query, false);
-        var names = terms.warehouseNames(page.getItems().stream().map(CostRate::getWarehouseId).distinct().toList());
+        var names = warehouseService.listNamesByIds(page.getItems().stream().map(CostRate::getWarehouseId).distinct().toList());
         var rows = page.getItems().stream().map(rate -> {
             var row = detail(rate);
             row.setWarehouseName(names.get(rate.getWarehouseId()));
             return row;
         }).toList();
-        access.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
@@ -78,9 +84,9 @@ public class CostRateFacade implements ICostRateFacade {
     public R<CostRateDetail> doGetById(String costRateId) {
         var rate = visible(costRateId);
         var row = detail(rate);
-        row.setWarehouseName(access.visibleWarehouse(rate.getWarehouseId()).getWarehouseName());
+        row.setWarehouseName(dataAccessScope.visibleWarehouse(rate.getWarehouseId()).getWarehouseName());
         row.setRanges(ranges(costRateId).stream().map(costRateRangeConvert::toRow).toList());
-        access.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -95,7 +101,7 @@ public class CostRateFacade implements ICostRateFacade {
         if (query.getWarehouseId() == null) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请先选择仓库");
         }
-        access.requireWarehouse(query.getWarehouseId());
+        dataAccessScope.requireWarehouse(query.getWarehouseId());
         var page = costRateService.listPage(query, true);
         return R.ok(new PageResult<>(page.getItems().stream().map(costRateConvert::toOption).toList(), page.getTotal()));
     }
@@ -112,7 +118,7 @@ public class CostRateFacade implements ICostRateFacade {
         rate.setBusinessNodes(json.writeValueAsString(param.getBusinessNodes()));
         var ranges = param.getRanges().stream().map(costRateRangeConvert::toEntity).toList();
         check(rate, param.getBusinessNodes(), ranges);
-        CostTerms.saveUnique("uk_cost_rate_no", () -> costRateService.save(rate));
+        CostUniqueKey.saveUnique("uk_cost_rate_no", () -> costRateService.save(rate));
         saveRanges(rate.getCostRateId(), ranges);
         return R.ok(rate.getCostRateId());
     }
@@ -199,7 +205,7 @@ public class CostRateFacade implements ICostRateFacade {
 
     private CostRate visible(String id) {
         var rate = costRateService.getOptById(id).orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        access.requireVisible(rate.getSysOrgCode(), rate.getCreateId());
+        dataAccessScope.requireVisible(rate.getSysOrgCode(), rate.getCreateId());
         return rate;
     }
 
@@ -239,10 +245,12 @@ public class CostRateFacade implements ICostRateFacade {
     }
 
     private void check(CostRate rate, List<CostNodeEnum> nodes, List<CostRateRange> ranges) {
-        CostTerms.checkDates(rate.getEffectiveStartTime(), rate.getEffectiveEndTime());
+        if (rate.getEffectiveEndTime() != null && !rate.getEffectiveEndTime().isAfter(rate.getEffectiveStartTime())) {
+            throw new BusinessException(ResultCode.INVALID_ARGUMENT, "截止日必须晚于生效日，且不包含截止日");
+        }
         validateScope(rate, nodes);
         CostPriceEngine.validate(rate, ranges);
-        access.requireCurrency(rate.getCurrencyCode());
+        standardDataValidator.requireCurrency(rate.getCurrencyCode());
         var type = switch (rate.getCostBasis()) {
             case NET, GROSS -> UnitTypeEnum.W;
             case VOLUME -> UnitTypeEnum.V;
@@ -252,7 +260,7 @@ public class CostRateFacade implements ICostRateFacade {
         if (rate.getCostUnit() == null && (type != null || rate.getCostBasis() == CostBasisEnum.QUANTITY)) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请选择计费单位");
         }
-        access.requireUnit(rate.getCostUnit(), type);
+        standardDataValidator.requireUnit(rate.getCostUnit(), type);
     }
 
     static void validateScope(CostRate rate, List<CostNodeEnum> nodes) {

@@ -4,14 +4,14 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.service.ISkuPackService;
 import com.joeableframework.ecwms.modules.basedata.service.ISkuService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.pda.controller.PdaQueryController;
 import com.joeableframework.ecwms.modules.pda.facade.impl.PdaQueryFacade;
-import com.joeableframework.ecwms.modules.pda.service.PdaCapacity;
+import com.joeableframework.ecwms.modules.pda.facade.support.PdaPositionCapacityAssembler;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow;
 import com.joeableframework.ecwms.modules.stock.service.IStockItemService;
@@ -33,13 +33,13 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 
 class PdaQueryTest {
 
-    private final BaseAccess access = mock(BaseAccess.class);
-    private final CountGuard guard = mock(CountGuard.class);
+    private final DataAccessScope access = mock(DataAccessScope.class);
+    private final LocnerCountGuard guard = mock(LocnerCountGuard.class);
     private final IStockItemService stock = mock(IStockItemService.class);
     private final IWareBinService bins = mock(IWareBinService.class);
     private final ISkuService products = mock(ISkuService.class);
     private final PdaQueryFacade facade = new PdaQueryFacade(access, guard, stock, bins, products,
-            mock(ISkuPackService.class), mock(PdaCapacity.class));
+            mock(ISkuPackService.class), mock(PdaPositionCapacityAssembler.class));
 
     @Test
     void stockOnlyScanKeepsLeadingZerosAndDeduplicatesOriginsWithoutReadingMasterData() throws Exception {

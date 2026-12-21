@@ -61,7 +61,7 @@
         ORDER BY label, `value`
     </select>
 
-    <select id="existsInboundReference" resultType="boolean">
+    <select id="existsLocinOrStockReference" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM w_locin_order WHERE deleted = 0 AND #{customerId} IN (entruster_id, supplier_id))
             OR EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND #{customerId} IN (shipper_id, supplier_id))
             OR EXISTS (SELECT 1 FROM w_locin_job WHERE deleted = 0 AND #{customerId} IN (entruster_id, supplier_id, carrier_id, loading_team_id, forklift_team_id, crane_provider_id, tally_company_id))

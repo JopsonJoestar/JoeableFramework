@@ -21,11 +21,11 @@ import { JoeDictTag, JoeTableAction } from '@joeable/ui';
 import { Button, message, Modal } from 'antdv-next';
 
 import { countAction, countDetail, countPage } from '#/api/locner/count';
-import { pendingField } from '#/views/dashboard/workspace/pending';
+import { pendingField } from '#/components/dashboard/pending-task-field';
 
-import CountForm from './count-form.vue';
-import CountSheet from './count-sheet.vue';
-import { filters, permission, title } from './fields';
+import CountForm from './components/locner-count-form.vue';
+import CountSheet from './components/locner-count-sheet.vue';
+import { filters, permission, title } from './locner-count-fields';
 
 defineOptions({ name: 'LocnerCount' });
 const { hasPermission } = useSysRights();

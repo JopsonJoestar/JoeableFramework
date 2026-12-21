@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requiredValue } from './engine/required-value';
 import Manage from './index.vue';
 
-import './test-locale';
+import './sys-report-test-locale';
 
 const state = vi.hoisted(() => ({
   forms: [] as Array<{
@@ -98,11 +98,15 @@ vi.mock('../../../api/designer/sys-report', () => ({
   doSetState: vi.fn(),
   doExportPackage: vi.fn(),
 }));
-vi.mock('./standard-template-import.vue', () => ({
+vi.mock('./components/sys-report-standard-template-import.vue', () => ({
   default: { template: '<div />' },
 }));
-vi.mock('./editor.vue', () => ({ default: { template: '<div />' } }));
-vi.mock('./preview.vue', () => ({ default: { template: '<div />' } }));
+vi.mock('./components/sys-report-editor.vue', () => ({
+  default: { template: '<div />' },
+}));
+vi.mock('./components/sys-report-preview.vue', () => ({
+  default: { template: '<div />' },
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();

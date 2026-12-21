@@ -18,6 +18,8 @@ public interface ILocinJobActFacade {
 
     R<BinScan> doScanBin(String locinJobId, String barcode);
 
+    R<BinScan> doScanBinByWarehouse(String warehouseId, String barcode);
+
     R<List<ReceiptRecord>> doRecords(String locinJobId);
 
     R<String> doReceive(ReceiveParam param);

@@ -12,7 +12,7 @@ import { shallowRef } from 'vue';
 import { $t } from '@joeable/core/locales';
 import { message, Modal } from 'antdv-next';
 
-import { extractRequestErrorMessage } from '../../../../api/designer/sys-report/error';
+import { extractRequestErrorMessage } from '../../../../api/designer/sys-report/sys-report-error';
 import { address, cellText, contains } from '../engine/grid';
 
 export function droppedField(data: string) {

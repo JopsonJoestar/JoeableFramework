@@ -14,7 +14,7 @@ import type {
 
 import { requestClient } from '@joeable/core/api/request';
 
-import { prepareDefinition } from './definition';
+import { prepareDefinition } from './sys-report-definition';
 export * from './model';
 const SysReportUrls = { ROOT: '/designer/sys-report' } as const;
 const url = (operation: string) => `${SysReportUrls.ROOT}/${operation}`;

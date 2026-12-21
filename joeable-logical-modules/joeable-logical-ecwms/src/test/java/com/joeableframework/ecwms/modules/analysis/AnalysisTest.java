@@ -8,11 +8,11 @@ import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
 import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
 import com.joeableframework.ecwms.modules.analysis.facade.IAnalysisFacade;
 import com.joeableframework.ecwms.modules.analysis.facade.impl.AnalysisFacade;
-import com.joeableframework.ecwms.modules.analysis.service.AnalysisPeriod;
-import com.joeableframework.ecwms.modules.analysis.service.WorkspacePending;
+import com.joeableframework.ecwms.modules.analysis.facade.support.AnalysisPeriodResolver;
+import com.joeableframework.ecwms.modules.analysis.facade.support.WorkspacePendingQuery;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.stock.service.IStockEventItemService;
 import com.joeableframework.ecwms.modules.stock.service.IStockItemService;
 import com.joeableframework.security.annotation.HasPermission;
@@ -46,20 +46,20 @@ class AnalysisTest {
 
     @Test
     void localDatesAndPreviousMonthStayIndependent() {
-        var east = AnalysisPeriod.resolve(AnalysisView.STOCK_TURNOVER, query, ZoneId.of("Asia/Shanghai"), time, true, true);
-        var west = AnalysisPeriod.resolve(AnalysisView.STOCK_TURNOVER, query, ZoneId.of("America/New_York"), time, true, true);
+        var east = AnalysisPeriodResolver.resolve(AnalysisView.STOCK_TURNOVER, query, ZoneId.of("Asia/Shanghai"), time, true, true);
+        var west = AnalysisPeriodResolver.resolve(AnalysisView.STOCK_TURNOVER, query, ZoneId.of("America/New_York"), time, true, true);
         assertThat(east.getEndDate()).isEqualTo(LocalDate.of(2026, 2, 28));
         assertThat(east.getStartDate()).isEqualTo(east.getEndDate().minusDays(29));
         assertThat(west.getEndDate()).isEqualTo(east.getEndDate().minusDays(1));
         query.setPeriod(AnalysisQuery.Period.PREVIOUS);
-        var february = AnalysisPeriod.resolve(AnalysisView.OPERATION_OVERVIEW, query, ZoneId.of("Asia/Shanghai"), time, true, true);
+        var february = AnalysisPeriodResolver.resolve(AnalysisView.OPERATION_OVERVIEW, query, ZoneId.of("Asia/Shanghai"), time, true, true);
         assertThat(february.getPreviousStart()).isEqualTo(LocalDate.of(2026, 1, 1));
         query.setStartDate(LocalDate.of(2026, 1, 2));
         query.setEndDate(LocalDate.of(2026, 1, 9));
-        var range = AnalysisPeriod.resolve(AnalysisView.OPERATION_OVERVIEW, query, ZoneId.of("UTC"), time, true, true);
+        var range = AnalysisPeriodResolver.resolve(AnalysisView.OPERATION_OVERVIEW, query, ZoneId.of("UTC"), time, true, true);
         assertThat(range.getPreviousStart()).isEqualTo(LocalDate.of(2025, 12, 25));
         query.setStartDate(east.getToday().plusDays(1));
-        assertThatThrownBy(() -> AnalysisPeriod.resolve(AnalysisView.STOCK_TREND, query, ZoneId.of("UTC"), time, true, true))
+        assertThatThrownBy(() -> AnalysisPeriodResolver.resolve(AnalysisView.STOCK_TREND, query, ZoneId.of("UTC"), time, true, true))
                 .isInstanceOf(BusinessException.class);
     }
 
@@ -88,23 +88,23 @@ class AnalysisTest {
     }
 
     private String sql(Configuration configuration, AnalysisView view, String statement) {
-        var scope = AnalysisPeriod.resolve(view, query, ZoneId.of("UTC"), time, true, true);
+        var scope = AnalysisPeriodResolver.resolve(view, query, ZoneId.of("UTC"), time, true, true);
         return configuration.getMappedStatement(statement).getBoundSql(Map.of("q", query, "r", scope))
                 .getSql().replaceAll("\\s+", " ");
     }
 
     @Test
     void blindWarehouseDoesNotReachAggregatesAndProfileHasNoImplicitAccess() {
-        var access = mock(BaseAccess.class);
+        var access = mock(DataAccessScope.class);
         var warehouse = new Warehouse();
         warehouse.setTimeZone("Asia/Shanghai");
         warehouse.setWarehouseId("QA10");
         query.setWarehouseId("QA10");
         when(access.requireWarehouse("QA10")).thenReturn(warehouse);
-        var guard = mock(CountGuard.class);
+        var guard = mock(LocnerCountGuard.class);
         var events = mock(IStockEventItemService.class);
         var stock = mock(IStockItemService.class);
-        var facade = new AnalysisFacade(access, guard, mock(WorkspacePending.class), events, stock, mock(), mock(), mock());
+        var facade = new AnalysisFacade(access, guard, mock(WorkspacePendingQuery.class), events, stock, mock(), mock(), mock());
         when(guard.isBlind("QA10")).thenReturn(true);
         for (var view : AnalysisView.values()) {
             if (!view.name().startsWith("COST_")) {
@@ -120,7 +120,7 @@ class AnalysisTest {
 
     @Test
     void overviewUsesOneActivityQueryPerViewAndPreservesWorkspacePermissions() {
-        var access = mock(BaseAccess.class);
+        var access = mock(DataAccessScope.class);
         var warehouse = new Warehouse();
         warehouse.setTimeZone("Asia/Shanghai");
         warehouse.setWarehouseId("QA10");

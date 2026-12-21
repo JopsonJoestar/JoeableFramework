@@ -1,34 +1,42 @@
 package com.joeableframework.ecwms.modules.basedata.service.impl;
 
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
-import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPosition;
-import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareBinPageQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareBin;
 import com.joeableframework.ecwms.modules.basedata.mapper.WareBinMapper;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
+import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPosition;
+import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class WareBinService extends CrudService<WareBinMapper, WareBin> implements IWareBinService {
 
     @Override
-    public boolean existsInboundReference(String wareBinId) {
-        return getBaseMapper().existsInboundReference(wareBinId);
+    public List<WareBin> listByScanCode(String warehouseId, String code, boolean enabledOnly) {
+        return list(Wrappers.<WareBin>lambdaQuery().eq(WareBin::getWarehouseId, warehouseId)
+                .eq(enabledOnly, WareBin::getEnabled, true)
+                .and(it -> it.eq(WareBin::getWareBinCode, code).or().eq(WareBin::getWareBinBarcode, code)));
+    }
+
+    @Override
+    public boolean existsLocinOrStockReference(String wareBinId) {
+        return getBaseMapper().existsLocinOrStockReference(wareBinId);
     }
 
     @Override
@@ -89,5 +97,12 @@ public class WareBinService extends CrudService<WareBinMapper, WareBin> implemen
         }
         var rows = getBaseMapper().selectUtilization(page, query, scope);
         return new PageResult<>(rows, page == null ? rows.size() : page.getTotal());
+    }
+
+    @Override
+    public List<WareBin> listByWarehouse(String warehouseId, Set<String> targets, boolean lock) {
+        return list(Wrappers.<WareBin>lambdaQuery().eq(WareBin::getWarehouseId, warehouseId)
+                .in(!targets.isEmpty(), WareBin::getWareBinId, targets)
+                .orderByAsc(WareBin::getWareBinId).last(lock, "FOR UPDATE"));
     }
 }

@@ -7,7 +7,7 @@ import { globalShareState } from '@vben/common-ui';
 import { initSetupVbenForm } from '@joeable/core/adapter/form';
 import { afterEach, assert, beforeAll, expect, it, vi } from 'vitest';
 
-import SkuEditor from '../src/views/basedata/sku/components/editor.vue';
+import SkuEditor from '../src/views/basedata/sku/components/sku-editor.vue';
 
 const { save, list } = vi.hoisted(() => ({ save: vi.fn(), list: vi.fn() }));
 vi.mock('vue-router', async (original) => ({

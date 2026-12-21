@@ -14,7 +14,7 @@ import java.util.Map;
 
 public interface ISkuService extends ICrudService<Sku> {
 
-    boolean existsInboundReference(String skuId);
+    boolean existsLocinOrStockReference(String skuId);
 
     boolean existsByEntrusterId(String entrusterId);
 

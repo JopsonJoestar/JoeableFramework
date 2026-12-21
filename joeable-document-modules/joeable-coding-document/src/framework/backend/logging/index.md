@@ -23,7 +23,7 @@ Logging 引入 [Core](../core/index.md) 和 AspectJ。应用提供一个 `ISysLo
 | 仅 Servlet | 应用已有的 Servlet 依赖 | 仅手动提交 |
 | 原生 Spring Boot MVC | 应用已有的 `spring-boot-starter-webmvc` | 手动提交及 `@SysLog` 自动采集，保留应用自己的 MVC 异常处理和访问日志配置 |
 | Joeable MVC | [`joeable-starter-web`](../web/index.md) | 手动提交及 `@SysLog` 自动采集，沿用 Joeable 的 MVC 配置 |
-| Logical Admin | Admin 已声明 Logging 和 Web | 通过 [SysLogRecordService](../../../admin/logging/sys-log.md) 写入 `sys_log` |
+| Logical Admin | Admin 已声明 Logging 和 Web | 通过 [AdminSysLogWriter](../../../admin/logging/sys-log.md) 写入 `sys_log` |
 
 文件日志和 HTTP 访问日志分别由 [Core](../core/application-logs.md) 与 [Web](../web/index.md#http-访问日志) 配置。Spring Boot 的基础日志组件负责常规应用日志，采集业务事件还需提供[操作记录服务](./persistence.md)。
 

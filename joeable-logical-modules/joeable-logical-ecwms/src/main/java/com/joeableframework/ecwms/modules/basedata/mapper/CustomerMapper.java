@@ -12,7 +12,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface CustomerMapper extends CrudMapper<Customer> {
 
-    boolean existsInboundReference(@Param("customerId") String customerId);
+    boolean existsLocinOrStockReference(@Param("customerId") String customerId);
 
     Page<Customer> selectCustomerPage(Page<Customer> page,
                                       @Param("query") CustomerPageQuery query,

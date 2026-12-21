@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { ReportSheet } from '../../../../api/designer/sys-report/model';
 import type { DetailGeometry } from '../composables/use-detail-editing';
-import type { MenuEntry } from '../context-menu.vue';
 import type { editableDetail } from '../engine/detail';
 import type { DetailChange } from '../engine/detail-edit';
 import type { Diagnostics } from '../engine/print-diagnostics';
+import type { MenuEntry } from './sys-report-context-menu.vue';
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -14,13 +14,13 @@ import { $t } from '@joeable/core/locales';
 import { Button, Input, InputNumber, message, Modal, Select } from 'antdv-next';
 
 import { droppedField } from '../composables/use-field-binding';
-import ContextMenu from '../context-menu.vue';
 import { resizeEstimate } from '../engine/detail-edit';
 import { numberFormats } from '../engine/formats';
 import { PX_PER_MM } from '../engine/grid';
 import { autoFitSizes } from '../engine/layout';
 import { mm, percent } from '../engine/print-diagnostics';
 import { requiredValue } from '../engine/required-value';
+import ContextMenu from './sys-report-context-menu.vue';
 
 const props = defineProps<{
   canvas: HTMLElement;

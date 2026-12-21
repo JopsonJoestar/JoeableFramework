@@ -19,7 +19,7 @@
 
 ## 时间和库存
 
-StockReportFacade 先校验仓库可见性及 CountGuard.checkRead。按仓库时区计算开始日零点和末日次日零点，左闭右开。收货按 w_stock_origin.receive_time，装车按已确认的 w_locout_load.load_time，盘点和内部转移按 w_stock_event.event_time。装车时间已经是仓库时间，其余时间由系统时区换算。MySQL 要能解析应用及仓库的命名时区。
+StockReportFacade 先校验仓库可见性及 LocnerCountGuard.checkRead。按仓库时区计算开始日零点和末日次日零点，左闭右开。收货按 w_stock_origin.receive_time，装车按已确认的 w_locout_load.load_time，盘点和内部转移按 w_stock_event.event_time。装车时间已经是仓库时间，其余时间由系统时区换算。MySQL 要能解析应用及仓库的命名时区。
 
 当前库龄、效期优先用 w_stock_item。首次截止之后有新过账时沿用原截止重放。历史查询在 StockEventItemMapper 内按 w_stock_event_item 的增减汇总，完整反向事件与原事件按截止时间成对排除。收发存仅取收货、装车、盘盈和盘亏。历史位置同时包含上架、移仓和拣货等实际转移。汇总和分页在数据库完成。
 

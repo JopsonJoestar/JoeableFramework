@@ -16,7 +16,7 @@ import { dimensions, paginate, wrapText } from './layout';
 import { clone, newId, newReport, newSheet, ReportHistory } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 function report() {
   const d = newReport();
   d.sysReportId = newId();

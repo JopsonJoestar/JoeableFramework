@@ -2,7 +2,10 @@ import type { LocinAttachmentRow, LocinJobDetail } from './model';
 
 import { requestClient } from '@joeable/core/api/request';
 
-export const jobPath = '/locin/job';
+import { documentApi } from '#/api/shared/document';
+
+const jobPath = '/locin/job';
+export const locinJobApi = documentApi<LocinJobDetail>(jobPath, 'locinJobId');
 
 export function saveAttachments(
   job: LocinJobDetail,

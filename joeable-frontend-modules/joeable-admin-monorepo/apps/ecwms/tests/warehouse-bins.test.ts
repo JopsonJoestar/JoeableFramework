@@ -9,7 +9,7 @@ import {
   validateChanges,
   validatePreview,
   validateRule,
-} from '../src/views/basedata/ware-bin/batch';
+} from '../src/views/basedata/ware-bin/ware-bin-batch';
 
 const defaults = { warehouseId: 'W', wareZoneId: 'Z', wareBinType: 'SHELF' };
 describe('库位批量新增', () => {

@@ -3,6 +3,7 @@ package com.joeableframework.ecwms.modules.basedata;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerBankConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerContactConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerConvert;
@@ -19,7 +20,6 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerBank;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerContact;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerRole;
 import com.joeableframework.ecwms.modules.basedata.facade.impl.CustomerFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerBankService;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerContactService;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerRelationService;
@@ -55,9 +55,9 @@ class CustomerFacadeTest {
     private final ICustomerContactService contacts = mock(ICustomerContactService.class);
     private final ICustomerRelationService relations = mock(ICustomerRelationService.class);
     private final ISkuService skus = mock(ISkuService.class);
-    private final BaseAccess access = mock(BaseAccess.class);
+    private final DataAccessScope access = mock(DataAccessScope.class);
     private final CustomerFacade facade = new CustomerFacade(customers, roles, contacts, banks, relations,
-            mock(IWarehouseEntrusterService.class), skus, mock(IExtFieldConfigService.class), access,
+            mock(IWarehouseEntrusterService.class), skus, mock(IExtFieldConfigService.class), access, mock(), mock(),
             Mappers.getMapper(CustomerConvert.class), Mappers.getMapper(CustomerContactConvert.class),
             Mappers.getMapper(CustomerBankConvert.class), Mappers.getMapper(CustomerRelationConvert.class));
 

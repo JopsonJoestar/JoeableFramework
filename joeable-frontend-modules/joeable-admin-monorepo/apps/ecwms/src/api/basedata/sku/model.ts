@@ -34,6 +34,39 @@ export interface SkuScanResult {
   qtyUnit: string;
 }
 
+export interface SkuPackSnapshot {
+  packId: string;
+  packName: string;
+  mainUnit: string;
+  innerQty?: string;
+  innerUnit?: string;
+  outerQty?: string;
+  outerUnit?: string;
+  palletQty?: string;
+  palletUnit?: string;
+}
+
+export interface SkuCatalogDetail {
+  skuId: string;
+  skuCode: string;
+  skuName: string;
+  skuSpec?: string;
+  skuModel?: string;
+  customerSkuCode?: string;
+  hsCode?: string;
+  customsRecordNo?: string;
+  countryCode?: string;
+  qtyUnit: string;
+  volumeUnit?: string;
+  weightUnit?: string;
+  packId: string;
+  convertedArea?: string;
+  convertedVolume?: string;
+  convertedGrossWeight?: string;
+  convertedNetWeight?: string;
+  packs: SkuPackSnapshot[];
+}
+
 export interface SkuSave {
   skuId?: string;
   version?: number;

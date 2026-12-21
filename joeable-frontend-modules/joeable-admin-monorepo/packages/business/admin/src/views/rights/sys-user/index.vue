@@ -6,7 +6,7 @@ import type {
   SysUserRow,
   SysUserSummary,
 } from '../../../api/rights/sys-user/model';
-import type { SysUserEditorProps } from './components/editor.vue';
+import type { SysUserEditorProps } from './components/sys-user-editor.vue';
 
 import { computed, shallowRef, watch } from 'vue';
 
@@ -30,9 +30,9 @@ import {
   getSysUserPage,
   setSysUserEnabled,
 } from '../../../api/rights/sys-user';
-import SysRightsDrawer from '../sys-rights/components/drawer.vue';
-import SysUserEditor from './components/editor.vue';
-import UserAvatar from './components/user-avatar.vue';
+import SysRightsDrawer from '../sys-rights/components/sys-rights-drawer.vue';
+import UserAvatar from './components/sys-user-avatar.vue';
+import SysUserEditor from './components/sys-user-editor.vue';
 
 defineOptions({ name: 'SysUser' });
 const { isMobile } = usePreferences();

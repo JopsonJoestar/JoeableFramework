@@ -38,8 +38,8 @@ import {
   getSysRoleTree,
   setSysRoleEnabled,
 } from '../../../api/rights/sys-role';
-import SysRoleAuthDrawer from '../sys-role-auth/components/drawer.vue';
-import SysRoleEditor from './components/editor.vue';
+import SysRoleAuthDrawer from '../sys-role-auth/components/sys-role-auth-drawer.vue';
+import SysRoleEditor from './components/sys-role-editor.vue';
 
 defineOptions({ name: 'SysRole' });
 const { currentRights, isAdmin, hasPermission } = useSysRights();

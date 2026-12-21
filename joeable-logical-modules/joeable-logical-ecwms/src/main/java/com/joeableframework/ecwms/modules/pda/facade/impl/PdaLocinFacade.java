@@ -5,10 +5,11 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.ForceCompleteParam;
+import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinWorkPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.PutawayParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.ReceiveParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.result.BinScan;
@@ -20,53 +21,50 @@ import com.joeableframework.ecwms.modules.locin.facade.ILocinJobActFacade;
 import com.joeableframework.ecwms.modules.locin.facade.ILocinJobPutFacade;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobService;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobTaskItemService;
-import com.joeableframework.ecwms.modules.locin.service.InboundPosting;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundScan;
-import com.joeableframework.ecwms.modules.locin.service.OrderProgress;
 import com.joeableframework.ecwms.modules.pda.convert.PdaLocinConvert;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinWorkPageQuery;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaJob;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaWarehouse;
 import com.joeableframework.ecwms.modules.pda.facade.IPdaLocinFacade;
-import com.joeableframework.ecwms.modules.pda.service.PdaWork;
+import com.joeableframework.ecwms.modules.pda.facade.support.PdaLocinJobQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class PdaLocinFacade implements IPdaLocinFacade {
 
-    private final BaseAccess baseAccess;
-    private final PdaWork pdaWork;
+    private final DataAccessScope dataAccessScope;
+    private final PdaLocinJobQuery pdaLocinJobQuery;
     private final ILocinJobService locinJobService;
     private final ICustomerService customerService;
     private final ILocinJobTaskItemService locinJobTaskItemService;
-    private final InboundPosting inboundPosting;
-    private final InboundScan inboundScan;
     private final ILocinJobActFacade locinJobActFacade;
     private final ILocinJobPutFacade locinJobPutFacade;
     private final PdaLocinConvert pdaLocinConvert;
 
     @Override
     public R<List<PdaWarehouse>> doWarehouses() {
-        return R.ok(pdaWork.warehouses().stream().map(pdaLocinConvert::toWarehouse).toList());
+        return R.ok(pdaLocinJobQuery.warehouses().stream().map(pdaLocinConvert::toWarehouse).toList());
     }
 
     @Override
     public R<PageResult<PdaJob>> doJobs(LocinWorkPageQuery query) {
-        baseAccess.requireWarehouse(query.getWarehouseId());
+        dataAccessScope.requireWarehouse(query.getWarehouseId());
         var page = locinJobService.listPending(query);
         return R.ok(new PageResult<>(progress(page.getItems()), page.getTotal()));
     }
 
     @Override
     public R<PdaJob> doScanJob(String warehouseId, String locinJobNo) {
-        baseAccess.requireWarehouse(warehouseId);
-        var job = pdaWork.scan(warehouseId, locinJobNo);
-        inboundPosting.requireJob(job.getLocinJobId());
+        dataAccessScope.requireWarehouse(warehouseId);
+        var job = pdaLocinJobQuery.scan(warehouseId, locinJobNo);
+        dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
+        dataAccessScope.requireService(job.getWarehouseId(), job.getEntrusterId());
         return R.ok(progress(List.of(job)).getFirst());
     }
 
@@ -85,9 +83,12 @@ public class PdaLocinFacade implements IPdaLocinFacade {
             var lines = details.getOrDefault(job.getLocinJobId(), List.of());
             if (!lines.isEmpty() && lines.stream().map(LocinJobTaskItem::getQtyUnit).distinct().count() == 1) {
                 result.setQtyUnit(lines.getFirst().getQtyUnit());
-                result.setTaskQty(OrderProgress.sum(lines, LocinJobTaskItem::getTaskQty));
-                result.setActQty(OrderProgress.sum(lines, LocinJobTaskItem::getActQty));
-                result.setPutQty(OrderProgress.sum(lines, LocinJobTaskItem::getPutQty));
+                result.setTaskQty(lines.stream().map(LocinJobTaskItem::getTaskQty)
+                        .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+                result.setActQty(lines.stream().map(LocinJobTaskItem::getActQty)
+                        .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+                result.setPutQty(lines.stream().map(LocinJobTaskItem::getPutQty)
+                        .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
             }
             return result;
         }).toList();
@@ -105,7 +106,7 @@ public class PdaLocinFacade implements IPdaLocinFacade {
 
     @Override
     public R<BinScan> doScanBin(String warehouseId, String barcode) {
-        return R.ok(inboundScan.scanBin(warehouseId, barcode));
+        return locinJobActFacade.doScanBinByWarehouse(warehouseId, barcode);
     }
 
     @Override

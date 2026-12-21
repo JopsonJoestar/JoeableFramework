@@ -14,7 +14,7 @@ import { clone, newReport, newSheet, ReportHistory } from './model';
 import { requiredValue } from './required-value';
 import { borders, pageBorders } from './style';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 const range = { startRow: 0, endRow: 0, startColumn: 0, endColumn: 0 };
 function fixture() {
   const d = newReport();

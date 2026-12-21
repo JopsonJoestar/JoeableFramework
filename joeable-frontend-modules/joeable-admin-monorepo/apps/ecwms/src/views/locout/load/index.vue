@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { JoeTableActionItem } from '@joeable/ui';
 
-import type { LoadRow } from '#/api/locout/execution/model';
+import type { LoadRow } from '#/api/locout/load/model';
 
 import { onScopeDispose, shallowRef } from 'vue';
 import { useRoute } from 'vue-router';
@@ -14,7 +14,7 @@ import { $t } from '@joeable/core/locales';
 import { JoeDictTag, JoeTableAction } from '@joeable/ui';
 import { Button } from 'antdv-next';
 
-import { cancelLoad, getLoad, loadPage } from '#/api/locout/execution';
+import { cancelLoad, getLoad, loadPage } from '#/api/locout/load';
 
 import {
   actionsColumn,
@@ -22,9 +22,9 @@ import {
   col,
   label,
   permit,
-  useExecutionGrid,
-} from '../pick/grid';
-import Editor from './editor.vue';
+  useLocoutExecutionGrid,
+} from '../shared/execution/use-locout-execution-grid';
+import Editor from './components/locout-load-editor.vue';
 
 defineOptions({ name: 'LocoutLoad' });
 const route = useRoute();
@@ -43,7 +43,7 @@ const {
   loadingRows,
   appliedFilters,
   maxVisible,
-} = useExecutionGrid<LoadRow>({
+} = useLocoutExecutionGrid<LoadRow>({
   initialWarehouse:
     typeof route.query.warehouseId === 'string'
       ? route.query.warehouseId

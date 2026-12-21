@@ -1,28 +1,29 @@
 package com.joeableframework.ecwms.modules.stock.service.impl;
 
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
 import com.joeableframework.ecwms.modules.stock.domain.StockReport;
 import com.joeableframework.ecwms.modules.stock.domain.StockReportScope;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockReportQuery;
-import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockChargeActivity;
+import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockEventItem;
 import com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper;
 import com.joeableframework.ecwms.modules.stock.service.IStockEventItemService;
+import com.joeableframework.mybatisplus.service.BaseService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
-public class StockEventItemService extends StockAppendService<StockEventItemMapper, StockEventItem> implements IStockEventItemService {
+public class StockEventItemService extends BaseService<StockEventItemMapper, StockEventItem> implements IStockEventItemService {
 
     @Override
     @DataScope(selfWithinOrg = true)

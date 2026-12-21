@@ -6,8 +6,10 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocinStatusEnum;
 import com.joeableframework.ecwms.common.enums.StockChangeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
+import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
 import com.joeableframework.ecwms.modules.locin.convert.ReceiptConvert;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.CancelReceiptParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.ForceCompleteParam;
@@ -20,15 +22,17 @@ import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJob;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJobActItem;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJobTaskItem;
 import com.joeableframework.ecwms.modules.locin.facade.ILocinJobActFacade;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobActMeasure;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobActPosting;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobActScan;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobGuard;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobProgress;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinOrderProgress;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobActItemService;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobTaskItemService;
-import com.joeableframework.ecwms.modules.locin.service.InboundPosting;
-import com.joeableframework.ecwms.modules.locin.service.OrderProgress;
-import com.joeableframework.ecwms.modules.locin.service.ReceiptMeasure;
-import com.joeableframework.ecwms.modules.locin.service.ReceiptWriter;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockEventItem;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import com.joeableframework.ecwms.modules.stock.service.IStockEventItemService;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -48,35 +52,48 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LocinJobActFacade implements ILocinJobActFacade {
 
-    private final InboundPosting inboundPosting;
-    private final InboundScan inboundScan;
-    private final OrderProgress orderProgress;
+    private final LocinJobGuard locinJobGuard;
+    private final LocinJobProgress locinJobProgress;
+    private final LocinJobActScan locinJobActScan;
+    private final DataAccessScope dataAccessScope;
+    private final IWareBinService wareBinService;
+    private final LocinOrderProgress locinOrderProgress;
     private final ILocinJobActItemService locinJobActItemService;
     private final ILocinJobTaskItemService locinJobTaskItemService;
     private final ICustomerService customerService;
     private final IStockEventItemService stockEventItemService;
     private final ReceiptConvert receiptConvert;
     private final StockLedger stockLedger;
-    private final ReceiptWriter receiptWriter;
+    private final LocinJobActPosting locinJobActPosting;
 
     @Override
     public R<List<TaskScan>> doScanSku(String locinJobId, String barcode) {
-        return R.ok(inboundScan.scan(inboundPosting.requireJob(locinJobId), barcode, null));
+        return R.ok(locinJobActScan.scan(locinJobGuard.requireJob(locinJobId), barcode, null));
     }
 
     @Override
     public R<List<TaskScan>> doScanPallet(String locinJobId, String palletNo) {
-        return R.ok(inboundScan.scan(inboundPosting.requireJob(locinJobId), null, palletNo));
+        return R.ok(locinJobActScan.scan(locinJobGuard.requireJob(locinJobId), null, palletNo));
     }
 
     @Override
     public R<BinScan> doScanBin(String locinJobId, String barcode) {
-        return R.ok(inboundScan.scanBin(inboundPosting.requireJob(locinJobId).getWarehouseId(), barcode));
+        return doScanBinByWarehouse(locinJobGuard.requireJob(locinJobId).getWarehouseId(), barcode);
+    }
+
+    @Override
+    public R<BinScan> doScanBinByWarehouse(String warehouseId, String barcode) {
+        dataAccessScope.requireWarehouse(warehouseId);
+        var matches = wareBinService.listByScanCode(warehouseId, barcode, true);
+        if (matches.size() != 1) {
+            throw new BusinessException(ResultCode.INVALID_REFERENCE, "未找到唯一的有效库位，请检查编码或条码");
+        }
+        return R.ok(receiptConvert.toBin(matches.getFirst()));
     }
 
     @Override
     public R<List<ReceiptRecord>> doRecords(String locinJobId) {
-        inboundPosting.requireJob(locinJobId);
+        locinJobGuard.requireJob(locinJobId);
         var records = locinJobActItemService.list(Wrappers.<LocinJobActItem>lambdaQuery().eq(LocinJobActItem::getLocinJobId, locinJobId));
         if (records.isEmpty()) {
             return R.ok(List.of());
@@ -104,16 +121,16 @@ public class LocinJobActFacade implements ILocinJobActFacade {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doReceive(ReceiveParam param) {
-        var job = inboundPosting.lockJob(param.getLocinJobId());
+        var job = locinJobGuard.lockJob(param.getLocinJobId());
         var prior = stockLedger.find(job, StockChangeEnum.RECEIVE, param.getEventKey(), param);
         if (prior != null) {
             return R.ok(prior.getStockEventId());
         }
-        inboundPosting.checkVersion(job, param.getVersion());
+        locinJobGuard.checkVersion(job, param.getVersion());
         var ids = param.getItems().stream().map(ReceiveItemParam::getLocinJobTaskItemId).distinct().toList();
         var selected = taskMap(job.getLocinJobId(), ids);
         var event = stockLedger.begin(job, StockChangeEnum.RECEIVE, param.getEventKey(), param);
-        receiptWriter.post(job, param, selected, event);
+        locinJobActPosting.post(job, param, selected, event);
         finish(job, selected.values());
         return R.ok(event.getStockEventId());
     }
@@ -121,8 +138,8 @@ public class LocinJobActFacade implements ILocinJobActFacade {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doForceComplete(ForceCompleteParam param) {
-        var job = inboundPosting.lockJob(param.getLocinJobId());
-        inboundPosting.checkVersion(job, param.getVersion());
+        var job = locinJobGuard.lockJob(param.getLocinJobId());
+        locinJobGuard.checkVersion(job, param.getVersion());
         var taskId = param.getLocinJobTaskItemId();
         var selected = locinJobTaskItemService.list(Wrappers.<LocinJobTaskItem>lambdaQuery().eq(LocinJobTaskItem::getLocinJobId, job.getLocinJobId())
                 .eq(taskId != null, LocinJobTaskItem::getLocinJobTaskItemId, taskId)).stream()
@@ -134,7 +151,7 @@ public class LocinJobActFacade implements ILocinJobActFacade {
         var now = LocalDateTime.now();
         var operator = SecurityUtil.requireLoginUser().getSysUserId();
         for (var task : selected) {
-            inboundPosting.requireOwner(job, task.getShipperId());
+            locinJobGuard.requireOwner(job, task.getShipperId());
             task.setForced(true);
             task.setShortQty(task.getTaskQty().subtract(Objects.requireNonNullElse(task.getActQty(), BigDecimal.ZERO)));
             task.setForceId(operator);
@@ -147,8 +164,8 @@ public class LocinJobActFacade implements ILocinJobActFacade {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doCancelReceipt(CancelReceiptParam param) {
-        var job = inboundPosting.lockJob(param.getLocinJobId());
-        inboundPosting.checkVersion(job, param.getVersion());
+        var job = locinJobGuard.lockJob(param.getLocinJobId());
+        locinJobGuard.checkVersion(job, param.getVersion());
         var lines = stockLedger.reverse(job, StockChangeEnum.RECEIVE, param.getStockEventId());
         var ids = lines.stream().map(StockEventItem::getBizItemId).distinct().toList();
         var records = locinJobActItemService.listByIds(ids);
@@ -166,7 +183,7 @@ public class LocinJobActFacade implements ILocinJobActFacade {
                 throw new BusinessException(ResultCode.VERSION_CONFLICT);
             }
             var task = selected.get(act.getLocinJobTaskItemId());
-            ReceiptMeasure.undo(task, act);
+            LocinJobActMeasure.undo(task, act);
             task.setForced(false);
             task.setShortQty(BigDecimal.ZERO);
             task.setForceId(null);
@@ -187,14 +204,14 @@ public class LocinJobActFacade implements ILocinJobActFacade {
 
     private void finish(LocinJob job, Collection<LocinJobTaskItem> selected) {
         for (var task : selected) {
-            task.setLocinStatus(InboundPosting.taskStatus(task));
+            task.setLocinStatus(LocinJobProgress.taskStatus(task));
             if (!locinJobTaskItemService.updateById(task)) {
                 throw new BusinessException(ResultCode.VERSION_CONFLICT);
             }
         }
-        inboundPosting.refresh(job);
+        locinJobProgress.refresh(job);
         if (job.getLocinOrderId() != null) {
-            orderProgress.refresh(job.getLocinOrderId());
+            locinOrderProgress.refresh(job.getLocinOrderId());
         }
     }
 }

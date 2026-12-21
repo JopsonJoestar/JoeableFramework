@@ -1,4 +1,8 @@
-import type { AuditFields, RateFilter, Terms } from '#/api/cost/rate/model';
+import type {
+  AuditFields,
+  RateFilter,
+  Terms,
+} from '#/api/cost/shared/terms/model';
 
 export interface ContractRate extends RateFilter {
   costRateId: string;

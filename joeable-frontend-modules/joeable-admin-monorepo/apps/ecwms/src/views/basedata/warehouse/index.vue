@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { VxeTableGridOptions } from '@joeable/core/adapter/vxe-table';
 
-import type { EditorData } from './management';
+import type { EditorData } from '../shared/location/warehouse-location-management';
 
 import type { WarehouseRow } from '#/api/basedata/warehouse/model';
 
@@ -27,10 +27,14 @@ import {
 } from '#/api/basedata/warehouse';
 import { OrgSelect } from '#/components/basedata';
 
-import Locations from '../ware-bin/components/locations.vue';
-import Audit from './components/audit.vue';
-import Editor from './components/editor.vue';
-import { binPrefix, useLocationActions, warehousePrefix } from './management';
+import Audit from '../shared/location/components/warehouse-location-audit.vue';
+import {
+  binPrefix,
+  useLocationActions,
+  warehousePrefix,
+} from '../shared/location/warehouse-location-management';
+import Editor from './components/warehouse-editor.vue';
+import Locations from './components/warehouse-location-panel.vue';
 
 defineOptions({ name: 'Warehouse' });
 const { hasPermission } = useSysRights();

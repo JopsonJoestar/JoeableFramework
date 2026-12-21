@@ -16,7 +16,7 @@ import {
 } from './print-diagnostics';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 function fixture(count = 10) {
   const d = newReport();
   const sheet = requiredValue(d.sheets[0]);

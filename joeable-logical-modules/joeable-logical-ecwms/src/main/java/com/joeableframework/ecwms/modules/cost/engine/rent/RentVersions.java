@@ -6,7 +6,7 @@ import com.joeableframework.ecwms.modules.cost.domain.dto.result.RentRow;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostRentDay;
 import com.joeableframework.ecwms.modules.cost.service.ICostRentDayService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@Service
+@Component
 @RequiredArgsConstructor
 public class RentVersions {
 

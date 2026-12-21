@@ -3,8 +3,11 @@ package com.joeableframework.ecwms.modules.cost.facade.impl;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CostDirectionEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.PartnerCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.CostContractAuditParam;
 import com.joeableframework.ecwms.modules.cost.domain.entity.CostContract;
@@ -12,8 +15,7 @@ import com.joeableframework.ecwms.modules.cost.service.ICostContractRateService;
 import com.joeableframework.ecwms.modules.cost.service.ICostContractService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateService;
 import com.joeableframework.ecwms.modules.cost.service.ICostService;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,9 +37,11 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CostContractFacadeTest {
 
-    @Mock private BaseAccess access;
+    @Mock private DataAccessScope access;
+    @Mock private AuditNameResolver auditNames;
+    @Mock private StandardDataValidator standardData;
     @Mock private StockCapacity stockCapacity;
-    @Mock private InboundCatalog partners;
+    @Mock private PartnerCatalog partnerCatalog;
     @Mock private ICostContractService contracts;
     @Mock private ICostContractRateService links;
     @Mock private ICostRateService rates;

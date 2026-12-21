@@ -11,10 +11,10 @@ import com.joeableframework.ecwms.modules.cost.engine.CostContext;
 import com.joeableframework.ecwms.modules.cost.engine.CostMeasure;
 import com.joeableframework.ecwms.modules.cost.engine.CostPeriod;
 import com.joeableframework.ecwms.modules.cost.engine.CostTariff;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRentMovement;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import com.joeableframework.ecwms.modules.stock.service.IStockEventService;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 public class RentEngine {
 
     private final IStockEventService stockEventService;
-    private final CountGuard countGuard;
+    private final LocnerCountGuard locnerCountGuard;
     private final CostMeasure costMeasure;
     private final StockLedger stockLedger;
     private final JsonMapper jsonMapper;
@@ -51,7 +51,7 @@ public class RentEngine {
             return List.of();
         }
         var contract = context.contract();
-        countGuard.checkRead(contract.getWarehouseId());
+        locnerCountGuard.checkRead(contract.getWarehouseId());
         if (contract.getIeTag() == CostDirectionEnum.EXPENSE) {
             throw new BusinessException(ResultCode.BUSINESS_RULE_VIOLATION,
                     "库存流水没有实际仓储服务商记录，支出仓租请核实服务商后手工补录");

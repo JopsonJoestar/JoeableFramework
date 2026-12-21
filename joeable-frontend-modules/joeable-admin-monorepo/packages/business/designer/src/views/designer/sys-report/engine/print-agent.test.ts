@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PrintAgent, validateBindings } from './print-agent';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 const otherSheet = 'b'.repeat(32);
 const sheet = 'a'.repeat(32);

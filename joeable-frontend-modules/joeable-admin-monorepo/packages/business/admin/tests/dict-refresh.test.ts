@@ -64,24 +64,30 @@ vi.mock('antdv-next', () => ({
   Tooltip: 'div',
   Tag: 'span',
 }));
-vi.mock('../src/views/basedata/sys-dict/components/badges.vue', () => ({
-  default: 'div',
-}));
-vi.mock('../src/views/basedata/sys-dict/components/editor.vue', () => ({
-  default: {
-    emits: ['closed', 'saved'],
-    setup(_: unknown, { emit }: SetupContext) {
-      return () =>
-        h('button', {
-          id: 'save',
-          onClick: () => {
-            emit('closed');
-            emit('saved', 'a', 'A', 'item');
-          },
-        });
+vi.mock(
+  '../src/views/basedata/sys-dict/components/sys-dict-badges.vue',
+  () => ({
+    default: 'div',
+  }),
+);
+vi.mock(
+  '../src/views/basedata/sys-dict/components/sys-dict-editor.vue',
+  () => ({
+    default: {
+      emits: ['closed', 'saved'],
+      setup(_: unknown, { emit }: SetupContext) {
+        return () =>
+          h('button', {
+            id: 'save',
+            onClick: () => {
+              emit('closed');
+              emit('saved', 'a', 'A', 'item');
+            },
+          });
+      },
     },
-  },
-}));
+  }),
+);
 it.each([false, true])(
   '写入明细只刷新所属字典，保存时已切换字典 %s',
   async (switched) => {

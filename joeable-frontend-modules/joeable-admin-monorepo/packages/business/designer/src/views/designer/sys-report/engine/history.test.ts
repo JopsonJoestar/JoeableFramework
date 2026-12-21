@@ -6,7 +6,7 @@ import { ReportHistory } from './history';
 import { newReport, newSheet } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 describe('编辑会话与差量历史', () => {
   it('保存基准、分支及60个状态的容量独立', () => {

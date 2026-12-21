@@ -60,7 +60,7 @@ SysLogDetail toDetail(SysLog log, @Context AdminNameContext context);
 
 ## 异步写入与诊断
 
-Admin 注册 `SysLogRecordService`，由 Logging 的 `joeableSysLogExecutor` 异步调用，保存业务执行时采集的操作人。登录审计使用独立的 `sysLoginLogExecutor`。队列满、写库失败或进程退出时可能丢失记录。排查缺失记录时查看 `SysLogRecorder` 的拒绝或写入失败告警，原业务响应不受影响。记录稍后可见，可刷新查询。
+Admin 注册 `AdminSysLogWriter`，由 Logging 的 `joeableSysLogExecutor` 异步调用，保存业务执行时采集的操作人。登录审计使用独立的 `sysLoginLogExecutor`。队列满、写库失败或进程退出时可能丢失记录。排查缺失记录时查看 `SysLogRecorder` 的拒绝或写入失败告警，原业务响应不受影响。记录稍后可见，可刷新查询。
 
 `TraceIdFilter` 保留 MDC 已有的 `traceId`，缺失时为请求生成 32 位无连字符 UUID，请求结束后恢复原值。后台任务按提交的记录保存。只有调用方提供了业务标识或阶段计时才会显示相应内容，不解析请求正文或响应正文，不采集密码、令牌。登录、访问日志和运行日志不在本页采集范围内。
 

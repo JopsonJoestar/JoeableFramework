@@ -1,21 +1,21 @@
 package com.joeableframework.ecwms.modules.cost.service.impl;
 
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
-import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
-import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
 import com.joeableframework.ecwms.common.enums.CostStatusEnum;
 import com.joeableframework.ecwms.common.enums.CostTypeEnum;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
+import com.joeableframework.ecwms.modules.analysis.domain.AnalysisView;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
+import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.BillPageQuery;
 import com.joeableframework.ecwms.modules.cost.domain.dto.result.BillRow;
 import com.joeableframework.ecwms.modules.cost.domain.entity.Cost;
 import com.joeableframework.ecwms.modules.cost.mapper.CostMapper;
 import com.joeableframework.ecwms.modules.cost.service.ICostService;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
@@ -61,7 +61,7 @@ public class CostService extends CrudService<CostMapper, Cost>
 
     @Override
     public String getNextNumber(String warehouseCode, String timeZone) {
-        return DocumentNumber.next("FC", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("FC", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
     }
 
     @Override

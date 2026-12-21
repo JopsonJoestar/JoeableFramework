@@ -6,8 +6,8 @@ import com.joeableframework.ecwms.modules.locout.domain.dto.param.PickConfirmPar
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.PickExceptionParam;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutPickFacade;
 import com.joeableframework.ecwms.modules.pda.domain.dto.param.PdaPickQuery;
-import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaOutbound;
-import com.joeableframework.ecwms.modules.pda.facade.IPdaOutboundFacade;
+import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaLocout;
+import com.joeableframework.ecwms.modules.pda.facade.IPdaLocoutFacade;
 import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PdaPickController {
 
-    private final IPdaOutboundFacade pdaOutboundFacade;
+    private final IPdaLocoutFacade pdaLocoutFacade;
     private final ILocoutPickFacade locoutPickFacade;
 
     @GetMapping("/scan")
     @HasPermission("Ecwms:Pda:Pick:Scan")
-    public R<PdaOutbound> doScanPick(@Valid @ModelAttribute PdaPickQuery query) {
-        return pdaOutboundFacade.doScanPick(query);
+    public R<PdaLocout> doScanPick(@Valid @ModelAttribute PdaPickQuery query) {
+        return pdaLocoutFacade.doScanPick(query);
     }
 
     @PostMapping("/confirm")

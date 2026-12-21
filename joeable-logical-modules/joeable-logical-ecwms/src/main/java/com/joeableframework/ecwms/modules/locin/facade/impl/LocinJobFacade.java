@@ -5,7 +5,7 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocinStatusEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.locin.convert.LocinJobConvert;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinAttachmentSaveParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinJobActionParam;
@@ -17,8 +17,15 @@ import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinJobDetail
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJob;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinOrder;
 import com.joeableframework.ecwms.modules.locin.facade.ILocinJobFacade;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinCatalog;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinExtFields;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobAttachmentBinding;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobTaskAssembler;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinOrderAssignment;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinOrderProgress;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinTotalsCalculator;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobService;
-import com.joeableframework.ecwms.modules.locin.service.OrderProgress;
+import com.joeableframework.ecwms.modules.locin.service.ILocinJobTaskItemService;
 import com.joeableframework.security.util.SecurityUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -36,30 +43,31 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class LocinJobFacade implements ILocinJobFacade {
 
-    private final BaseAccess access;
-    private final InboundCatalog catalog;
-    private final InboundAttributes attributes;
-    private final LocinJobLines lines;
-    private final InboundFiles files;
+    private final DataAccessScope dataAccessScope;
+    private final LocinCatalog locinCatalog;
+    private final LocinExtFields locinExtFields;
+    private final LocinJobTaskAssembler locinJobTaskAssembler;
+    private final ILocinJobTaskItemService locinJobTaskItemService;
+    private final LocinJobAttachmentBinding locinJobAttachmentBinding;
     private final LocinJobConvert locinJobConvert;
     private final ILocinJobService locinJobService;
-    private final OrderAssignment assignment;
-    private final OrderProgress progress;
+    private final LocinOrderAssignment locinOrderAssignment;
+    private final LocinOrderProgress locinOrderProgress;
 
     @Override
     public R<PageResult<LocinJobDetail>> doPageGrid(LocinJobPageQuery query) {
         var page = locinJobService.listPage(query);
-        return R.ok(new PageResult<>(lines.rows(page.getItems(), false, false), page.getTotal()));
+        return R.ok(new PageResult<>(locinJobTaskAssembler.rows(page.getItems(), false, false), page.getTotal()));
     }
 
     @Override
     public R<LocinJobDetail> doGetById(String locinJobId, boolean edit) {
-        if (edit && !access.hasPermission("Ecwms:Locin:Job:UpdateById")) {
+        if (edit && !dataAccessScope.hasPermission("Ecwms:Locin:Job:UpdateById")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
-        var detail = lines.rows(List.of(visible(locinJobId)), true, edit).getFirst();
-        if (access.hasPermission("Ecwms:Locin:Job:Attachment") || access.hasPermission("Ecwms:Locin:Job:Attachments")) {
-            detail.setAttachments(files.list(locinJobId));
+        var detail = locinJobTaskAssembler.rows(List.of(visible(locinJobId)), true, edit).getFirst();
+        if (dataAccessScope.hasPermission("Ecwms:Locin:Job:Attachment") || dataAccessScope.hasPermission("Ecwms:Locin:Job:Attachments")) {
+            detail.setAttachments(locinJobAttachmentBinding.list(locinJobId));
         }
         return R.ok(detail);
     }
@@ -67,19 +75,21 @@ public class LocinJobFacade implements ILocinJobFacade {
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doCreate(LocinJobCreateParam param) {
-        var warehouse = catalog.lockWarehouse(param.getWarehouseId());
-        var order = assignment.lock(param.getLocinOrderId());
+        var warehouse = locinCatalog.lockWarehouse(param.getWarehouseId());
+        var order = locinOrderAssignment.lock(param.getLocinOrderId());
         var job = locinJobConvert.toEntity(param);
-        catalog.checkJob(job);
+        locinCatalog.checkJob(job);
         job.setLocinJobNo(locinJobService.getNextNumber(warehouse.getWarehouseCode(), warehouse.getTimeZone()));
         job.setSysOrgCode(warehouse.getSysOrgCode());
         job.setLocinStatus(LocinStatusEnum.DRAFT);
-        attributes.store(job.getEntrusterId(), null, param.getLocinExtJson(), job::setLocinExtJson);
-        var tasks = lines.prepare(job, param.getItems());
-        assignment.check(order, job, tasks);
-        InboundTotals.fill(job, tasks);
-        InboundChecks.saved(locinJobService.save(job));
-        lines.replace(job.getLocinJobId(), tasks, false);
+        locinExtFields.store(job.getEntrusterId(), null, param.getLocinExtJson(), job::setLocinExtJson);
+        var tasks = locinJobTaskAssembler.prepare(job, param.getItems());
+        locinOrderAssignment.check(order, job, tasks);
+        LocinTotalsCalculator.fill(job, tasks);
+        if (!locinJobService.save(job)) {
+            throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
+        }
+        locinJobTaskItemService.saveByJobId(job.getLocinJobId(), tasks, false);
         return R.ok(job.getLocinJobId());
     }
 
@@ -88,20 +98,24 @@ public class LocinJobFacade implements ILocinJobFacade {
     public R<String> doUpdateById(LocinJobUpdateParam param) {
         var locked = lock(param.getLocinJobId(), param.getVersion());
         var job = locked.getJob();
-        InboundChecks.draft(job.getLocinStatus());
+        if (job.getLocinStatus() != LocinStatusEnum.DRAFT) {
+            throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+        }
         if (!job.getWarehouseId().equals(param.getWarehouseId())
                 || !job.getEntrusterId().equals(param.getEntrusterId())
                 || !Objects.equals(job.getLocinOrderId(), param.getLocinOrderId())) {
             throw new BusinessException(ResultCode.IMMUTABLE_FIELD, "仓库、委托人和关联订单不可变更");
         }
         locinJobConvert.toEntity(param, job);
-        catalog.checkJob(job);
-        attributes.store(job.getEntrusterId(), job.getLocinExtJson(), param.getLocinExtJson(), job::setLocinExtJson);
-        var tasks = lines.prepare(job, param.getItems());
-        assignment.check(locked.getOrder(), job, tasks);
-        InboundTotals.fill(job, tasks);
-        InboundChecks.updated(locinJobService.updateById(job));
-        lines.replace(job.getLocinJobId(), tasks, true);
+        locinCatalog.checkJob(job);
+        locinExtFields.store(job.getEntrusterId(), job.getLocinExtJson(), param.getLocinExtJson(), job::setLocinExtJson);
+        var tasks = locinJobTaskAssembler.prepare(job, param.getItems());
+        locinOrderAssignment.check(locked.getOrder(), job, tasks);
+        LocinTotalsCalculator.fill(job, tasks);
+        if (!locinJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locinJobTaskItemService.saveByJobId(job.getLocinJobId(), tasks, true);
         return R.ok(job.getLocinJobId());
     }
 
@@ -110,15 +124,17 @@ public class LocinJobFacade implements ILocinJobFacade {
     public R<Void> doAuditById(LocinJobAuditParam param) {
         var locked = lock(param.getLocinJobId(), param.getVersion());
         var job = locked.getJob();
-        var tasks = lines.list(job.getLocinJobId());
+        var tasks = locinJobTaskItemService.listByJobIds(List.of(job.getLocinJobId()));
         if (param.getAudit()) {
-            InboundChecks.draft(job.getLocinStatus());
-            catalog.checkJob(job);
+            if (job.getLocinStatus() != LocinStatusEnum.DRAFT) {
+                throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+            }
+            locinCatalog.checkJob(job);
             if (tasks.isEmpty()) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "作业缺少商品任务");
             }
-            tasks.forEach(task -> lines.validate(task, true));
-            assignment.check(locked.getOrder(), job, tasks);
+            tasks.forEach(task -> locinJobTaskAssembler.validate(task, true));
+            locinOrderAssignment.check(locked.getOrder(), job, tasks);
             job.setLocinStatus(LocinStatusEnum.AUDITED);
             job.setAuditId(SecurityUtil.requireLoginUser().getSysUserId());
             job.setAuditTime(LocalDateTime.now());
@@ -131,9 +147,11 @@ public class LocinJobFacade implements ILocinJobFacade {
             job.setAuditId(null);
             job.setAuditTime(null);
         }
-        lines.status(tasks, job.getLocinStatus());
-        InboundChecks.updated(locinJobService.updateById(job));
-        progress.refresh(job.getLocinOrderId());
+        locinJobTaskItemService.updateStatus(tasks, job.getLocinStatus());
+        if (!locinJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locinOrderProgress.refresh(job.getLocinOrderId());
         return R.ok();
     }
 
@@ -141,10 +159,14 @@ public class LocinJobFacade implements ILocinJobFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doVoid(LocinJobActionParam param) {
         var job = lock(param.getLocinJobId(), param.getVersion()).getJob();
-        InboundChecks.draft(job.getLocinStatus());
-        lines.status(lines.list(job.getLocinJobId()), LocinStatusEnum.VOID);
+        if (job.getLocinStatus() != LocinStatusEnum.DRAFT) {
+            throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+        }
+        locinJobTaskItemService.updateStatus(locinJobTaskItemService.listByJobIds(List.of(job.getLocinJobId())), LocinStatusEnum.VOID);
         job.setLocinStatus(LocinStatusEnum.VOID);
-        InboundChecks.updated(locinJobService.updateById(job));
+        if (!locinJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -152,12 +174,16 @@ public class LocinJobFacade implements ILocinJobFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doDeleteById(LocinJobActionParam param) {
         var job = lock(param.getLocinJobId(), param.getVersion()).getJob();
-        InboundChecks.draft(job.getLocinStatus());
-        if (!files.list(job.getLocinJobId()).isEmpty()) {
+        if (job.getLocinStatus() != LocinStatusEnum.DRAFT) {
+            throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+        }
+        if (!locinJobAttachmentBinding.list(job.getLocinJobId()).isEmpty()) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "请先移除关联的作业附件");
         }
-        lines.remove(job.getLocinJobId());
-        InboundChecks.updated(locinJobService.deleteById(job.getLocinJobId()));
+        locinJobTaskItemService.deleteByJobId(job.getLocinJobId());
+        if (!locinJobService.deleteById(job.getLocinJobId())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -168,29 +194,35 @@ public class LocinJobFacade implements ILocinJobFacade {
         if (job.getLocinStatus() == LocinStatusEnum.VOID) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "作废单据不能修改附件");
         }
-        files.store(job.getLocinJobId(), param.getAttachments());
-        InboundChecks.updated(locinJobService.updateById(job));
+        locinJobAttachmentBinding.store(job.getLocinJobId(), param.getAttachments());
+        if (!locinJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
     @Override
     public void doAttachment(String locinJobId, String locinJobAttachmentId, HttpServletResponse response) throws IOException {
         visible(locinJobId);
-        files.download(locinJobId, locinJobAttachmentId, response);
+        locinJobAttachmentBinding.download(locinJobId, locinJobAttachmentId, response);
     }
 
     private LocinJob visible(String id) {
-        var job = locinJobService.getOptById(id).orElseThrow(InboundChecks::missing);
-        access.requireVisible(job.getSysOrgCode(), job.getCreateId());
+        var job = locinJobService.getOptById(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "入库单据不存在"));
+        dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
         return job;
     }
 
     private LockedJob lock(String id, Long version) {
         var current = visible(id);
-        catalog.lockWarehouse(current.getWarehouseId());
-        var order = assignment.lock(current.getLocinOrderId());
-        var job = locinJobService.getByIdForUpdate(id).orElseThrow(InboundChecks::missing);
-        InboundChecks.version(version, job.getVersion());
+        locinCatalog.lockWarehouse(current.getWarehouseId());
+        var order = locinOrderAssignment.lock(current.getLocinOrderId());
+        var job = locinJobService.getByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "入库单据不存在"));
+        if (!Objects.equals(version, job.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return new LockedJob(job, order);
     }
 

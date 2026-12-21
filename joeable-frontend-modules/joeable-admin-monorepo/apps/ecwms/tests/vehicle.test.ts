@@ -3,7 +3,7 @@ import { createApp, nextTick } from 'vue';
 import { assert, expect, it, vi } from 'vitest';
 
 import { saveVehicle } from '../src/api/basedata/vehicle';
-import SecureNumber from '../src/views/basedata/customer/components/secure-number.vue';
+import SecureNumber from '../src/views/basedata/customer/components/customer-secure-number.vue';
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock('@joeable/core/api/request', () => ({ requestClient: { post } }));

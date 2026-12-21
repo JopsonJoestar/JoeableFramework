@@ -4,9 +4,6 @@ import com.alibaba.druid.spring.boot4.autoconfigure.DruidDataSourceAutoConfigure
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
-import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
-import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
-import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictPageQuery;
 import com.joeableframework.admin.modules.basedata.domain.dto.result.SysFileRow;
 import com.joeableframework.admin.modules.basedata.domain.dto.result.SysFileUploadResult;
@@ -26,6 +23,9 @@ import com.joeableframework.admin.modules.logging.facade.ISysLoginLogFacade;
 import com.joeableframework.admin.modules.logging.filter.TraceIdFilter;
 import com.joeableframework.admin.modules.logging.mapper.SysLogMapper;
 import com.joeableframework.admin.modules.logging.mapper.SysLoginLogMapper;
+import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
+import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
+import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.mapper.SysOrgMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysResMapper;
 import com.joeableframework.admin.modules.rights.mapper.SysRightsExtraMapper;
@@ -36,8 +36,8 @@ import com.joeableframework.admin.modules.rights.mapper.SysUserMapper;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.domain.session.LoginSession;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
-import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore.SessionRevocation;
+import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
@@ -47,9 +47,12 @@ import com.joeableframework.ecwms.modules.cost.facade.ICalculateFacade;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutTaskFacade;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
+import com.joeableframework.website.ecwms.config.AdminFileAccessAdapter;
+import com.joeableframework.website.ecwms.config.EcwmsDirectory;
 import com.joeableframework.website.ecwms.config.StaticResourceSecurityConfiguration;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.Cookie;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,8 +60,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.joeableframework.website.ecwms.config.EcwmsDirectory;
-import com.joeableframework.website.ecwms.config.EcwmsFiles;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -93,7 +94,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 
-import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -137,7 +137,7 @@ class LoginSecurityTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {DruidDataSourceAutoConfigure.class, DataSourceAutoConfiguration.class})
-    @Import({WebsiteController.class, EcwmsDirectory.class, EcwmsFiles.class})
+    @Import({WebsiteController.class, EcwmsDirectory.class, AdminFileAccessAdapter.class})
     static class TestConfiguration {
         @Bean
         DataSource dataSource() throws SQLException {

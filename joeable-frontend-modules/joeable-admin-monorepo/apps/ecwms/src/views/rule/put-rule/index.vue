@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import RuleBoard from '../components/rule-board.vue';
+import RuleBoard from '../shared/configuration/components/rule-board.vue';
 defineOptions({ name: 'PutRule' });
 </script>
 <template><RuleBoard kind="put" /></template>

@@ -5,10 +5,10 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderActionParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderAuditParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderBatchParam;
@@ -116,7 +116,7 @@ public class LocoutOrderController {
 
     @GetMapping("/product")
     @HasPermission("Ecwms:Locout:Order:Product")
-    public R<LocinProduct> doProduct(@Valid @ModelAttribute LocinProductQuery query) {
+    public R<SkuCatalogDetail> doProduct(@Valid @ModelAttribute SkuCatalogQuery query) {
         return locoutOrderFacade.doProduct(query);
     }
 

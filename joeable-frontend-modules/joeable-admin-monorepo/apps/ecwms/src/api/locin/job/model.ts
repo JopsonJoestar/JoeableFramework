@@ -1,102 +1,6 @@
-export interface LocinTotals {
-  unit: string;
-  orderQty: string;
-  taskQty: string;
-  actQty: string;
-  putQty: string;
-  availableQty: string;
-  pendingQty?: string;
-  pendingPutQty?: string;
-}
+import type { LocinTotals } from '../shared/document/model';
 
-export interface LocinOrderItemRow {
-  locinOrderItemId: string;
-  locinOrderId: string;
-  lineNo: number;
-  entrusterId: string;
-  shipperId: string;
-  supplierId?: string;
-  skuId: string;
-  skuCode: string;
-  customerSkuCode?: string;
-  skuName: string;
-  skuSpec?: string;
-  skuModel?: string;
-  barcode?: string;
-  hsCode?: string;
-  customsRecordNo?: string;
-  batchNo?: string;
-  palletNo?: string;
-  productionDate?: string;
-  expiryDate?: string;
-  countryCode?: string;
-  qcStatus?: string;
-  orderPiece?: string;
-  orderQty: string;
-  orderVolume?: string;
-  orderNetWeight?: string;
-  orderGrossWeight?: string;
-  taskPiece?: string;
-  taskQty: string;
-  taskVolume?: string;
-  taskNetWeight?: string;
-  taskGrossWeight?: string;
-  packId: string;
-  pieceUnit?: string;
-  qtyUnit: string;
-  volumeUnit?: string;
-  weightUnit?: string;
-  packSnapshot?: LocinPack;
-  price?: string;
-  currencyCode?: string;
-  totalAmount?: string;
-  itemExtJson?: Record<string, boolean | null | number | string>;
-  remark?: string;
-  version: number;
-  availableQty: string;
-  actQty: string;
-  putQty: string;
-  shipperName?: string;
-  packName: string;
-}
-
-export interface LocinOrderDetail {
-  locinOrderId: string;
-  locinOrderNo: string;
-  customerOrderNo?: string;
-  locinType: string;
-  locinStatus: number;
-  arrivingTime?: string;
-  warehouseId: string;
-  bonded: boolean;
-  entrusterId: string;
-  supplierId?: string;
-  supplierContactName?: string;
-  supplierContactPhone?: string;
-  billNo?: string;
-  containerNo?: string;
-  sealNo?: string;
-  voyageNo?: string;
-  palletQty?: string;
-  vehicleNo?: string;
-  vehicleType?: string;
-  returnLocoutOrderId?: string;
-  returnReason?: string;
-  auditId?: string;
-  auditTime?: string;
-  locinExtJson?: Record<string, boolean | null | number | string>;
-  remark?: string;
-  version: number;
-  warehouseName: string;
-  entrusterName: string;
-  supplierName?: string;
-  totals: LocinTotals[];
-  items: LocinOrderItemRow[];
-  createTime?: string;
-  updateTime?: string;
-  createName?: string;
-  updateName?: string;
-}
+import type { SkuPackSnapshot } from '#/api/basedata/sku/model';
 
 export interface LocinJobTaskItemRow {
   locinJobTaskItemId: string;
@@ -143,7 +47,7 @@ export interface LocinJobTaskItemRow {
   qtyUnit: string;
   volumeUnit?: string;
   weightUnit?: string;
-  packSnapshot?: LocinPack;
+  packSnapshot?: SkuPackSnapshot;
   price?: string;
   currencyCode?: string;
   totalAmount?: string;
@@ -228,39 +132,6 @@ export interface LocinAttachmentRow {
   contentType?: string;
   fileSize: number;
   version: number;
-}
-
-export interface LocinPack {
-  packId: string;
-  packName: string;
-  mainUnit: string;
-  innerQty?: string;
-  innerUnit?: string;
-  outerQty?: string;
-  outerUnit?: string;
-  palletQty?: string;
-  palletUnit?: string;
-}
-
-export interface LocinProduct {
-  skuId: string;
-  skuCode: string;
-  skuName: string;
-  skuSpec?: string;
-  skuModel?: string;
-  customerSkuCode?: string;
-  hsCode?: string;
-  customsRecordNo?: string;
-  countryCode?: string;
-  qtyUnit: string;
-  volumeUnit?: string;
-  weightUnit?: string;
-  packId: string;
-  convertedArea?: string;
-  convertedVolume?: string;
-  convertedGrossWeight?: string;
-  convertedNetWeight?: string;
-  packs: LocinPack[];
 }
 
 export type LocinTask = LocinJobTaskItemRow;

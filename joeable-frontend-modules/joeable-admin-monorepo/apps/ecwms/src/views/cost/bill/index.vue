@@ -32,11 +32,18 @@ import { Button, message } from 'antdv-next';
 
 import { billDetail, billPage } from '#/api/cost/bill';
 
-import ActionModal from './action-modal.vue';
-import { money } from './actions';
-import Detail from './detail.vue';
-import { billAuth, column, dateField, dict, label, warehouse } from './fields';
-import Manual from './manual.vue';
+import {
+  billAuth,
+  column,
+  dateField,
+  dict,
+  label,
+  warehouse,
+} from '../shared/billing/cost-billing-fields';
+import ActionModal from './components/cost-bill-action-modal.vue';
+import Detail from './components/cost-bill-detail-panel.vue';
+import Manual from './components/cost-bill-manual-drawer.vue';
+import { money } from './cost-bill-actions';
 
 defineOptions({ name: 'CostBill' });
 const route = useRoute();

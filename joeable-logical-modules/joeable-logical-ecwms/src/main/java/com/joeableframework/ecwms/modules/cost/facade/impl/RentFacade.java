@@ -3,7 +3,7 @@ package com.joeableframework.ecwms.modules.cost.facade.impl;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.cost.convert.CostRentDayConvert;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.RentPageQuery;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.RentPreviewParam;
@@ -18,7 +18,7 @@ import com.joeableframework.ecwms.modules.cost.engine.rent.RentVersions;
 import com.joeableframework.ecwms.modules.cost.facade.IRentFacade;
 import com.joeableframework.ecwms.modules.cost.service.ICostContractService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRentDayService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,8 +36,8 @@ public class RentFacade implements IRentFacade {
     private final CostRentDayConvert costRentDayConvert;
     private final ICostRentDayService costRentDayService;
     private final ICostContractService costContractService;
-    private final BaseAccess baseAccess;
-    private final CountGuard countGuard;
+    private final DataAccessScope dataAccessScope;
+    private final LocnerCountGuard locnerCountGuard;
     private final RentEngine rentEngine;
     private final RentVersions rentVersions;
     private final JsonMapper jsonMapper;
@@ -52,7 +52,7 @@ public class RentFacade implements IRentFacade {
     public RentRow doDetail(String costRentDayId) {
         var day = costRentDayService.getOptById(costRentDayId)
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE, "仓租日依据不存在"));
-        baseAccess.requireVisible(day.getSysOrgCode(), day.getCreateId());
+        dataAccessScope.requireVisible(day.getSysOrgCode(), day.getCreateId());
         var basis = jsonMapper.readValue(day.getBasisSnapshot(), RentBasis.class);
         var contract = visibleContract(basis.getCostContractId());
         if (!day.getWarehouseId().equals(contract.getWarehouseId()) || !day.getSysOrgCode().equals(contract.getSysOrgCode())) {
@@ -64,12 +64,12 @@ public class RentFacade implements IRentFacade {
     private CostContract visibleContract(String id) {
         var contract = costContractService.getOptById(id)
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE, "合同不存在"));
-        baseAccess.requireVisible(contract.getSysOrgCode(), contract.getCreateId());
-        var warehouse = baseAccess.visibleWarehouse(contract.getWarehouseId());
+        dataAccessScope.requireVisible(contract.getSysOrgCode(), contract.getCreateId());
+        var warehouse = dataAccessScope.visibleWarehouse(contract.getWarehouseId());
         if (!warehouse.getSysOrgCode().equals(contract.getSysOrgCode())) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
-        countGuard.checkRead(contract.getWarehouseId());
+        locnerCountGuard.checkRead(contract.getWarehouseId());
         return contract;
     }
 
@@ -96,7 +96,7 @@ public class RentFacade implements IRentFacade {
     }
 
     private List<RentRow> compare(List<CostRentDay> days) {
-        boolean detail = baseAccess.hasPermission("Ecwms:Cost:Rent:Detail");
+        boolean detail = dataAccessScope.hasPermission("Ecwms:Cost:Rent:Detail");
         var latest = rentVersions.latest(days);
         return days.stream().map(day -> {
             var basis = jsonMapper.readValue(day.getBasisSnapshot(), RentBasis.class);

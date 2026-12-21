@@ -7,9 +7,9 @@ import { globalShareState } from '@vben/common-ui';
 import { initSetupVbenForm } from '@joeable/core/adapter/form';
 import { afterEach, assert, beforeAll, expect, it, vi } from 'vitest';
 
-import ExtEditor from '../src/views/basedata/ext-field-config/components/editor.vue';
-import PackEditor from '../src/views/basedata/pack/components/editor.vue';
-import Trial from '../src/views/basedata/pack/components/trial.vue';
+import ExtEditor from '../src/views/basedata/ext-field-config/components/ext-field-config-editor.vue';
+import PackEditor from '../src/views/basedata/pack/components/pack-editor.vue';
+import Trial from '../src/views/basedata/pack/components/pack-trial-modal.vue';
 
 const panel = vi.hoisted(() => ({
   submit: vi.fn<() => Promise<void>>(),

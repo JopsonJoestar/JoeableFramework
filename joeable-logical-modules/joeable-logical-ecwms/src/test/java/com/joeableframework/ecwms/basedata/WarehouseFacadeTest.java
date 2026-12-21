@@ -2,6 +2,7 @@ package com.joeableframework.ecwms.basedata;
 
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.convert.WarehouseConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.WarehouseEntrusterConvert;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WarehouseCreateParam;
@@ -10,7 +11,6 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WarehouseUpd
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
 import com.joeableframework.ecwms.modules.basedata.facade.impl.WarehouseFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
 import com.joeableframework.ecwms.modules.basedata.service.IWarehouseEntrusterService;
@@ -38,8 +38,8 @@ class WarehouseFacadeTest {
     private final IWarehouseEntrusterService links = mock(IWarehouseEntrusterService.class);
     private final IWareZoneService zones = mock(IWareZoneService.class);
     private final ICustomerService customers = mock(ICustomerService.class);
-    private final BaseAccess access = mock(BaseAccess.class);
-    private final WarehouseFacade facade = new WarehouseFacade(warehouses, links, zones, customers, access,
+    private final DataAccessScope access = mock(DataAccessScope.class);
+    private final WarehouseFacade facade = new WarehouseFacade(warehouses, links, zones, customers, access, mock(),
             Mappers.getMapper(WarehouseConvert.class), Mappers.getMapper(WarehouseEntrusterConvert.class));
 
     @Test

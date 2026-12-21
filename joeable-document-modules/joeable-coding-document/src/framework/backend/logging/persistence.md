@@ -4,12 +4,12 @@ Logging 负责采集和调度，由应用选择把记录写入数据库还是其
 
 ## 实现记录服务
 
-[ISysLogRecordService](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-logging/src/main/java/com/joeableframework/core/logging/ISysLogRecordService.java) 接收已经组装好的快照。以下示例取自 [Admin 记录器](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/logging/recorder/SysLogRecordService.java)。
+[ISysLogRecordService](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-logging/src/main/java/com/joeableframework/core/logging/ISysLogRecordService.java) 接收已经组装好的快照。以下示例取自 [Admin 记录器](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/logging/recorder/AdminSysLogWriter.java)。
 
 ```java
-@Service
+@Component
 @RequiredArgsConstructor
-public class SysLogRecordService implements ISysLogRecordService {
+public class AdminSysLogWriter implements ISysLogRecordService {
     private final ISysLogService sysLogService;
     private final SysLogConvert sysLogConvert;
 

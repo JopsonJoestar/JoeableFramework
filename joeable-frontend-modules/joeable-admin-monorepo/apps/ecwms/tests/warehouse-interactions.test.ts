@@ -5,10 +5,10 @@ import { createApp, effectScope, h, nextTick, ref } from 'vue';
 import { useTableActions } from '@joeable/core/hooks/use-table-actions';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 
-import LoadEditor from '../src/views/locout/load/editor.vue';
-import { useExecutionGrid } from '../src/views/locout/pick/grid';
-import GroupDrawer from '../src/views/locout/wave/group-drawer.vue';
-import StockSelect from '../src/views/stock/components/stock-select.vue';
+import StockSelect from '../src/components/stock/stock-select.vue';
+import GroupDrawer from '../src/views/locout/job-wave/components/locout-job-wave-group-drawer.vue';
+import LoadEditor from '../src/views/locout/load/components/locout-load-editor.vue';
+import { useLocoutExecutionGrid } from '../src/views/locout/shared/execution/use-locout-execution-grid';
 
 const ui = vi.hoisted(() => ({
   stock: vi.fn(),
@@ -40,14 +40,16 @@ vi.mock('#/components/basedata', () => ({
   WarehouseSelect: {},
   VehicleSelect: {},
 }));
-vi.mock('#/api/stock', () => ({ stockPage: ui.stock }));
-vi.mock('#/api/locout/execution', () => ({
-  loadCandidates: vi.fn(),
+vi.mock('#/api/stock/item', () => ({ stockDetails: ui.stock }));
+vi.mock('#/api/locout/load', () => ({ loadCandidates: vi.fn() }));
+vi.mock('#/api/locout/job-wave', () => ({
   waveCandidates: vi.fn(),
   previewWave: ui.preview,
   createWave: ui.create,
 }));
-vi.mock('#/views/stock/item/fields', () => ({ label: (name: string) => name }));
+vi.mock('#/components/stock/stock-label', () => ({
+  label: (name: string) => name,
+}));
 vi.mock('@joeable/ui', () => ({ JoeDictTag: 'span', JoeTableAction: 'span' }));
 vi.mock('antdv-next', () => ({
   useResponsive: () => ({ laptop }),
@@ -64,7 +66,7 @@ vi.mock('@vben/common-ui', () => ({
     return ['section', { open: opts.onOpened, close: vi.fn() }];
   },
 }));
-vi.mock('#/views/locin/operations/fields', () => ({
+vi.mock('#/hooks/use-operation-drawer', () => ({
   useOperationDrawer: ({ submit }: { submit: () => Promise<boolean> }) => {
     ui.submit.mockImplementation(submit);
     return { Drawer: 'section', busy: ref(false) };
@@ -207,7 +209,7 @@ it('出库新增只允许使用本次成功查询的仓库', async () => {
   const fetch = vi.fn().mockResolvedValue({ items: [], total: 0 });
   try {
     const grid = scope.run(() =>
-      useExecutionGrid({ query: fetch, title: 'load', keyField: 'id' }),
+      useLocoutExecutionGrid({ query: fetch, title: 'load', keyField: 'id' }),
     );
     assert.isDefined(grid);
     await expect(grid.warehouse()).resolves.toBeUndefined();

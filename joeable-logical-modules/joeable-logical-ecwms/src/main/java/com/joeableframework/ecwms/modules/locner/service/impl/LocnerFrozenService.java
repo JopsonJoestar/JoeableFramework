@@ -4,7 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.FrozenPageQuery;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerFrozen;
 import com.joeableframework.ecwms.modules.locner.mapper.LocnerFrozenMapper;
@@ -28,6 +28,6 @@ public class LocnerFrozenService extends CrudService<LocnerFrozenMapper, LocnerF
 
     @Override
     public String getNextNumber(String warehouseCode, String timeZone) {
-        return DocumentNumber.next("FZ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("FZ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
     }
 }

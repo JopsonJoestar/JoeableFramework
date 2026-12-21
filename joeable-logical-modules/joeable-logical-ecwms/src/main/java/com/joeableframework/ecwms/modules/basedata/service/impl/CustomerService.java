@@ -21,8 +21,8 @@ import java.util.Optional;
 public class CustomerService extends CrudService<CustomerMapper, Customer> implements ICustomerService {
 
     @Override
-    public boolean existsInboundReference(String customerId) {
-        return getBaseMapper().existsInboundReference(customerId);
+    public boolean existsLocinOrStockReference(String customerId) {
+        return getBaseMapper().existsLocinOrStockReference(customerId);
     }
 
     @Override

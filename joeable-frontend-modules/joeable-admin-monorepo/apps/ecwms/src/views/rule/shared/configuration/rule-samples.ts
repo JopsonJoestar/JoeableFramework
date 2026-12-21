@@ -1,0 +1,161 @@
+import type { Fields, Kind } from '#/api/rule/shared/configuration/model';
+const identity = [
+  'entrusterId',
+  'skuId',
+  'shipperId',
+  'packId',
+  'supplierId',
+  'batchNo',
+  'palletNo',
+  'productionDate',
+];
+export const commonFields = [
+  'shipperId',
+  'qty',
+  'packId',
+  'qcStatus',
+  'bonded',
+  'supplierId',
+  'batchNo',
+  'palletNo',
+  'productionDate',
+  'gross',
+  'volume',
+];
+const stock = [
+  'source',
+  'wareBinId',
+  'stockStage',
+  'qcStatus',
+  'bonded',
+  'qty',
+  'usedQty',
+  'frozenQty',
+  'receiveTime',
+  'expiryDate',
+  'cartons',
+  'pallets',
+  'cartonQty',
+  'palletQty',
+  'expiryType',
+  'expiryDays',
+  'countryCode',
+  'piece',
+  'gross',
+  'net',
+  'volume',
+  ...identity,
+];
+const put = [
+  'wareBinId',
+  'planned',
+  'qty',
+  'area',
+  'volume',
+  'gross',
+  ...identity,
+];
+const wave = [
+  'orderNo',
+  'entrusterId',
+  'carrierId',
+  'bonded',
+  'audited',
+  'grouped',
+  'platform',
+  'locoutType',
+  'express',
+  'consignee',
+  'vehicle',
+  'created',
+  'sending',
+  'delivery',
+];
+export const rowFields = { pick: stock, put, wave };
+export const required = new Set([
+  'carrierId',
+  'created',
+  'entrusterId',
+  'frozenQty',
+  'locoutType',
+  'orderNo',
+  'qcStatus',
+  'qty',
+  'receiveTime',
+  'shipperId',
+  'skuId',
+  'source',
+  'stockStage',
+  'usedQty',
+  'wareBinId',
+]);
+export function sample(
+  kind: Kind,
+  context: Fields,
+  n: number,
+  wareBinId?: string,
+): Fields {
+  const {
+    entrusterId,
+    carrierId,
+    skuId,
+    packId,
+    shipperId,
+    palletNo,
+    batchNo,
+    supplierId,
+    productionDate,
+    bonded,
+    countryCode,
+  } = context;
+  const date = new Date().toISOString().slice(0, 10);
+  const code = String(n).padStart(4, '0');
+  if (kind === 'wave')
+    return {
+      orderNo: `SIM-${code}`,
+      entrusterId,
+      carrierId,
+      bonded: false,
+      audited: true,
+      grouped: false,
+      platform: 'WEB',
+      locoutType: 'SALES',
+      express: 'SF',
+      consignee: 'C1',
+      vehicle: 'V1',
+      created: `${date} 09:${String(Math.floor(n / 60) % 60).padStart(
+        2,
+        '0',
+      )}:${String(n % 60).padStart(2, '0')}`,
+    };
+  const base = {
+    wareBinId,
+    entrusterId,
+    skuId,
+    shipperId,
+    packId,
+    batchNo,
+    supplierId,
+    palletNo,
+    productionDate,
+  };
+  return kind === 'put'
+    ? { ...base, planned: true, qty: 40, area: 0.4, volume: 0.8, gross: 20 }
+    : {
+        ...base,
+        countryCode,
+        source: `SIM-${code}`,
+        stockStage: 'STORED',
+        qcStatus: 'NORMAL',
+        bonded,
+        qty: 100,
+        usedQty: 20,
+        frozenQty: 10,
+        cartons: 2,
+        cartonQty: 24,
+        pallets: 0,
+        receiveTime: `${date} 08:00:00`,
+        expiryType: 'RECEIPT',
+        expiryDays: 90,
+      };
+}

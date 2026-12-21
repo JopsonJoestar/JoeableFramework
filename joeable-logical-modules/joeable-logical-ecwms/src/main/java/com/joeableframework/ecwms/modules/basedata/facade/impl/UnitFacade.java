@@ -5,7 +5,9 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.UnitConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.StandardImportParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.UnitConvertParam;
@@ -19,7 +21,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.StandardImp
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.UnitRow;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Unit;
 import com.joeableframework.ecwms.modules.basedata.facade.IUnitFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.StandardDataImporter;
 import com.joeableframework.ecwms.modules.basedata.service.IUnitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,14 +39,15 @@ public class UnitFacade implements IUnitFacade {
 
     private final IUnitService unitService;
     private final UnitConvert unitConvert;
-    private final BaseAccess baseAccess;
-    private final StandardCatalog standardCatalog;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
+    private final StandardDataImporter standardDataImporter;
 
     @Override
     public R<PageResult<UnitRow>> doPageGrid(UnitPageQuery query) {
         var page = unitService.listPage(query);
         var rows = page.getItems().stream().map(unitConvert::toRow).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
@@ -51,7 +55,7 @@ public class UnitFacade implements IUnitFacade {
     public R<UnitRow> doGetById(String unitId) {
         var row = unitConvert.toRow(unitService.getOptById(unitId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND)));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -60,7 +64,7 @@ public class UnitFacade implements IUnitFacade {
     public R<String> doCreate(UnitCreateParam param) {
         var unit = unitConvert.toEntity(param);
         validateConversion(unit);
-        if (!BaseDataWrite.unique(unit, unitService::save)) {
+        if (!BaseDataUniqueKey.unique(unit, unitService::save)) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT);
         }
         return R.ok(unit.getUnitId());
@@ -141,8 +145,8 @@ public class UnitFacade implements IUnitFacade {
     @Override
     @Transactional(readOnly = true)
     public R<String> doConvert(UnitConvertParam param) {
-        var source = baseAccess.unit(param.getSourceCode());
-        var target = baseAccess.unit(param.getTargetCode());
+        var source = standardDataValidator.unit(param.getSourceCode());
+        var target = standardDataValidator.unit(param.getTargetCode());
         return R.ok(convert(source, target, param.getQuantity()).stripTrailingZeros().toPlainString());
     }
 
@@ -174,8 +178,8 @@ public class UnitFacade implements IUnitFacade {
                 unitService, unitConvert::toEntity, unitConvert::toEntity));
     }
 
-    private StandardCatalog.Plan<Unit, UnitCreateParam> compareCatalog(boolean lock) {
-        return standardCatalog.compare("unit", UnitCreateParam.class, unitService.listForImport(lock),
+    private StandardDataImporter.Plan<Unit, UnitCreateParam> compareCatalog(boolean lock) {
+        return standardDataImporter.compare("unit", UnitCreateParam.class, unitService.listForImport(lock),
                 Unit::getUnitCode, Unit::getUnitId);
     }
 }

@@ -8,14 +8,14 @@ import com.joeableframework.ecwms.modules.cost.domain.entity.CostRentDay;
 import com.joeableframework.ecwms.modules.cost.engine.CostPeriod;
 import com.joeableframework.ecwms.modules.cost.mapper.CostRentDayMapper;
 import com.joeableframework.ecwms.modules.cost.service.ICostRentDayService;
-import com.joeableframework.ecwms.modules.stock.service.impl.StockAppendService;
+import com.joeableframework.mybatisplus.service.BaseService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
-public class CostRentDayService extends StockAppendService<CostRentDayMapper, CostRentDay>
+public class CostRentDayService extends BaseService<CostRentDayMapper, CostRentDay>
         implements ICostRentDayService {
 
     @Override

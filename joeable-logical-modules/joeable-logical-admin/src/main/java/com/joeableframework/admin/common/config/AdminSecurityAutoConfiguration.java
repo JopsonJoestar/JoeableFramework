@@ -3,8 +3,8 @@ package com.joeableframework.admin.common.config;
 import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsExtraService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
+import com.joeableframework.admin.modules.system.security.AdminUserDetailsLoader;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
-import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.exception.ServiceUnavailableException;
 import com.joeableframework.security.config.SecurityAutoConfiguration;
@@ -40,13 +40,13 @@ public class AdminSecurityAutoConfiguration {
 
     @Bean
     AuthenticationManager loginAuthenticationManager(
-            LoginUserDetailsService loginUserDetailsService,
+            AdminUserDetailsLoader adminUserDetailsLoader,
             PasswordEncoder passwordEncoder,
             LoginCredentialStore loginCredentialStore,
             ISysRightsService sysRightsService,
             ISysRightsExtraService sysRightsExtraService,
             ISysResService sysResService) {
-        var passwordProvider = new DaoAuthenticationProvider(loginUserDetailsService);
+        var passwordProvider = new DaoAuthenticationProvider(adminUserDetailsLoader);
         passwordProvider.setPasswordEncoder(passwordEncoder);
 
         var bearerTokenProvider = new BearerTokenAuthenticationProvider(

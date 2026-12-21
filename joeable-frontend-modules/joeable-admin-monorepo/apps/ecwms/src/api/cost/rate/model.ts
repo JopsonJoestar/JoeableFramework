@@ -1,43 +1,6 @@
-import type { PageQuery } from '@vben/types';
+import type { Amount } from '../../shared/amount';
+import type { AuditFields, RateFilter, Terms } from '../shared/terms/model';
 
-export type Amount = number | string;
-export type CostDirection = -1 | 1;
-export interface TermsPage extends PageQuery {
-  keyword?: string;
-  warehouseId?: string;
-  ieTag?: CostDirection;
-  currencyCode?: string;
-  enabled?: boolean;
-  audited?: boolean;
-  costRateCode?: string;
-  entrusterId?: string;
-  costCustomerId?: string;
-}
-
-export interface AuditFields {
-  version: number;
-  warehouseName: string;
-  auditTime?: string;
-  createTime: string;
-  createName: string;
-  updateTime: string;
-  updateName: string;
-}
-
-export interface Terms {
-  warehouseId: string;
-  currencyCode: string;
-  effectiveStartTime: string;
-  effectiveEndTime?: string;
-  ieTag: CostDirection;
-  enabled: boolean;
-  remark?: string;
-}
-export interface RateFilter {
-  skuCostType?: string;
-  bonded?: boolean;
-  jobMode?: string;
-}
 export interface PriceRange {
   rangeStart: Amount;
   rangeEnd?: Amount;
@@ -72,7 +35,6 @@ export type RateOption = Pick<
   | 'rateName'
   | 'rateNo'
 >;
-export type TermAction = 'audit' | 'delete-by-id' | 'enabled';
 export type RateId = Pick<RateRow, 'costRateId' | 'version'>;
 export interface Simulation {
   amount: Amount;

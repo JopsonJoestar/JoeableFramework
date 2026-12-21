@@ -1,21 +1,22 @@
 package com.joeableframework.ecwms.modules.locner.service.impl;
 
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.joeableframework.security.util.SecurityUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.LocnerCountPageQuery;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerCount;
 import com.joeableframework.ecwms.modules.locner.mapper.LocnerCountMapper;
 import com.joeableframework.ecwms.modules.locner.service.ILocnerCountService;
 import com.joeableframework.mybatisplus.service.CrudService;
+import com.joeableframework.security.util.SecurityUtil;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class LocnerCountService extends CrudService<LocnerCountMapper, LocnerCount> implements ILocnerCountService {
@@ -41,7 +42,7 @@ public class LocnerCountService extends CrudService<LocnerCountMapper, LocnerCou
 
     @Override
     public String getNextNumber(Warehouse warehouse) {
-        return DocumentNumber.next("CT", warehouse.getWarehouseCode(), warehouse.getTimeZone(), getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("CT", warehouse.getWarehouseCode(), warehouse.getTimeZone(), getBaseMapper()::selectLastNumber);
     }
 
     @Override
@@ -52,5 +53,12 @@ public class LocnerCountService extends CrudService<LocnerCountMapper, LocnerCou
     @Override
     public boolean existsLockedBin(String warehouseId, String wareBinId) {
         return getBaseMapper().existsLockedBin(warehouseId, wareBinId);
+    }
+
+    @Override
+    public Optional<LocnerCount> getRootForUpdate(String warehouseId, String id) {
+        return getOneOpt(Wrappers.<LocnerCount>lambdaQuery()
+                .eq(LocnerCount::getLocnerCountId, id).eq(LocnerCount::getWarehouseId, warehouseId)
+                .isNull(LocnerCount::getParentCountId).last("FOR UPDATE"));
     }
 }

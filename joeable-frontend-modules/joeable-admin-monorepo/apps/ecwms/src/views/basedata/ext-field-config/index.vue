@@ -22,8 +22,8 @@ import { CustomerSelect } from '#/components/basedata';
 import CatalogGrid from '#/components/basedata/catalog-grid.vue';
 import { useCatalogRecord } from '#/components/basedata/use-catalog-editor';
 
-import ExtFieldEditor from './components/editor.vue';
-import { scalarTypes } from './fields';
+import ExtFieldEditor from './components/ext-field-config-editor.vue';
+import { scalarTypes } from './ext-field-config-schema';
 
 defineOptions({ name: 'ExtFieldConfig' });
 const list = ref<CatalogList>();

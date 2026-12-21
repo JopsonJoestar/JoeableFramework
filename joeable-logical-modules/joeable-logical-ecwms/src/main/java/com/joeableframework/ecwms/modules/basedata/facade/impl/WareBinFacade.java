@@ -5,7 +5,10 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.WareBinConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareBinBatchCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareBinBatchUpdateParam;
@@ -22,7 +25,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.WareBin;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
 import com.joeableframework.ecwms.modules.basedata.facade.IWareBinFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.WareBinCapacityCalculator;
 import com.joeableframework.ecwms.modules.basedata.service.IUnitService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
@@ -48,11 +52,13 @@ public class WareBinFacade implements IWareBinFacade {
     private final IWareZoneService wareZoneService;
     private final IUnitService unitService;
     private final WareBinConvert wareBinConvert;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final AuditNameResolver auditNameResolver;
+    private final StandardDataValidator standardDataValidator;
 
     @Override
     public R<PageResult<WareBinRow>> doPageGrid(WareBinPageQuery query) {
-        baseAccess.visibleWarehouse(query.getWarehouseId());
+        dataAccessScope.visibleWarehouse(query.getWarehouseId());
         var page = wareBinService.listPage(query);
         var rows = page.getItems().stream().map(wareBinConvert::toRow).toList();
         var zoneIds = rows.stream().map(WareBinRow::getWareZoneId).distinct().toList();
@@ -60,7 +66,7 @@ public class WareBinFacade implements IWareBinFacade {
                 .filter(zone -> query.getWarehouseId().equals(zone.getWarehouseId()))
                 .collect(Collectors.toMap(WareZone::getWareZoneId, WareZone::getWareZoneName));
         rows.forEach(row -> row.setWareZoneName(names.get(row.getWareZoneId())));
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
@@ -70,7 +76,7 @@ public class WareBinFacade implements IWareBinFacade {
         wareZoneService.getOptById(row.getWareZoneId())
                 .filter(zone -> row.getWarehouseId().equals(zone.getWarehouseId()))
                 .ifPresent(zone -> row.setWareZoneName(zone.getWareZoneName()));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -81,22 +87,22 @@ public class WareBinFacade implements IWareBinFacade {
         if (query.getSizeUnit() == null || query.getWareBinLength() == null || query.getWareBinWidth() == null) {
             return R.ok(new WareBinCapacityResult());
         }
-        return R.ok(WareBinCapacity.calculate(query, unitService.listForCapacity(codes)));
+        return R.ok(WareBinCapacityCalculator.calculate(query, unitService.listForCapacity(codes)));
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doCreate(WareBinCreateParam param) {
-        var warehouse = baseAccess.visibleWarehouse(param.getWarehouseId());
+        var warehouse = dataAccessScope.visibleWarehouse(param.getWarehouseId());
         var bin = wareBinConvert.toEntity(param);
         validateBins(warehouse, List.of(bin), null);
-        return BaseDataWrite.unique(bin, wareBinService::save) ? R.ok(bin.getWareBinId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
+        return BaseDataUniqueKey.unique(bin, wareBinService::save) ? R.ok(bin.getWareBinId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<Integer> doBatchCreate(WareBinBatchCreateParam param) {
-        Warehouse warehouse = baseAccess.visibleWarehouse(param.getWarehouseId());
+        Warehouse warehouse = dataAccessScope.visibleWarehouse(param.getWarehouseId());
         for (var item : param.getItems()) {
             if (Stream.of(item.getWareBinRow(), item.getWareBinColumn(), item.getWareBinLayer())
                     .anyMatch(value -> value == null || value < 1 || value > 99)) {
@@ -108,7 +114,7 @@ public class WareBinFacade implements IWareBinFacade {
         }
         var bins = param.getItems().stream().map(wareBinConvert::toEntity).toList();
         validateBins(warehouse, bins, null);
-        if (!BaseDataWrite.unique(WareBin.class, () -> wareBinService.saveBatch(bins))) {
+        if (!BaseDataUniqueKey.unique(WareBin.class, () -> wareBinService.saveBatch(bins))) {
             throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "库位未全部保存");
         }
         return R.ok(bins.size());
@@ -124,20 +130,20 @@ public class WareBinFacade implements IWareBinFacade {
         if (!param.getWarehouseId().equals(bin.getWarehouseId()) || !param.getWareBinCode().equals(bin.getWareBinCode())) {
             return R.fail(ResultCode.IMMUTABLE_FIELD, "库位编码和仓库创建后不可修改");
         }
-        var warehouse = baseAccess.visibleWarehouse(bin.getWarehouseId());
+        var warehouse = dataAccessScope.visibleWarehouse(bin.getWarehouseId());
         String oldZoneId = bin.getWareZoneId();
         wareBinConvert.toEntity(param, bin);
         validateBins(warehouse, List.of(bin), oldZoneId);
-        return BaseDataWrite.unique(bin, wareBinService::updateById) ? R.ok(bin.getWareBinId()) : R.fail(ResultCode.VERSION_CONFLICT);
+        return BaseDataUniqueKey.unique(bin, wareBinService::updateById) ? R.ok(bin.getWareBinId()) : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
     @Override
     @Transactional
     public R<Integer> doBatchUpdate(WareBinBatchUpdateParam param) {
-        if (param.getEnabled() != null && !baseAccess.hasPermission("Ecwms:BaseData:WareBin:Enabled")) {
+        if (param.getEnabled() != null && !dataAccessScope.hasPermission("Ecwms:BaseData:WareBin:Enabled")) {
             return R.fail(ResultCode.FORBIDDEN, "批量变更启用状态需要库位启停权限");
         }
-        baseAccess.visibleWarehouse(param.getWarehouseId());
+        dataAccessScope.visibleWarehouse(param.getWarehouseId());
         var dimensions = Stream.of(param.getWareBinLength(), param.getWareBinWidth(),
                 param.getWareBinHeight(), param.getSizeUnit()).filter(Objects::nonNull).count();
         if (dimensions != 0 && dimensions != 4) {
@@ -159,7 +165,7 @@ public class WareBinFacade implements IWareBinFacade {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND, "部分库位不存在");
         }
         for (WareBin bin : bins) {
-            baseAccess.requireVisible(bin.getSysOrgCode(), bin.getCreateId());
+            dataAccessScope.requireVisible(bin.getSysOrgCode(), bin.getCreateId());
             if (!param.getWarehouseId().equals(bin.getWarehouseId())) {
                 return R.fail(ResultCode.INVALID_REFERENCE, "只能批量修改同一仓库内的库位");
             }
@@ -203,7 +209,7 @@ public class WareBinFacade implements IWareBinFacade {
         if (!param.getVersion().equals(bin.getVersion())) {
             return R.fail(ResultCode.VERSION_CONFLICT);
         }
-        if (wareBinService.existsInboundReference(bin.getWareBinId())) {
+        if (wareBinService.existsLocinOrStockReference(bin.getWareBinId())) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "库位已有收货、上架或库存记录");
         }
         return wareBinService.deleteById(bin.getWareBinId()) ? R.ok() : R.fail(ResultCode.RESOURCE_NOT_FOUND);
@@ -212,14 +218,14 @@ public class WareBinFacade implements IWareBinFacade {
 
     private WareBin requireBin(String wareBinId) {
         var bin = getVisibleBin(wareBinId);
-        baseAccess.visibleWarehouse(bin.getWarehouseId());
+        dataAccessScope.visibleWarehouse(bin.getWarehouseId());
         return bin;
     }
 
     private WareBin getVisibleBin(String wareBinId) {
         var bin = wareBinService.getOptById(wareBinId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.requireVisible(bin.getSysOrgCode(), bin.getCreateId());
+        dataAccessScope.requireVisible(bin.getSysOrgCode(), bin.getCreateId());
         return bin;
     }
 
@@ -231,7 +237,7 @@ public class WareBinFacade implements IWareBinFacade {
             throw new BusinessException(ResultCode.INVALID_REFERENCE, "库区不存在");
         }
         for (WareZone zone : zones) {
-            baseAccess.requireVisible(zone.getSysOrgCode(), zone.getCreateId());
+            dataAccessScope.requireVisible(zone.getSysOrgCode(), zone.getCreateId());
             if (!warehouseId.equals(zone.getWarehouseId())) {
                 throw new BusinessException(ResultCode.INVALID_REFERENCE, "库区不属于当前仓库");
             }
@@ -276,7 +282,7 @@ public class WareBinFacade implements IWareBinFacade {
             collectUnit(units, bin.getWeightUnit(), UnitTypeEnum.W, bin.getMaxWeight() != null && bin.getMaxWeight().signum() != 0);
             collectUnit(units, bin.getQtyUnit(), UnitTypeEnum.Q, bin.getMaxQty() != null && bin.getMaxQty().signum() != 0);
         }
-        units.forEach(baseAccess::requireUnit);
+        units.forEach(standardDataValidator::requireUnit);
     }
 
     private static void collectUnit(Map<String, UnitTypeEnum> units, String code, UnitTypeEnum type, boolean required) {

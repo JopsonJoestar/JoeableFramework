@@ -12,8 +12,8 @@ import com.joeableframework.admin.modules.rights.convert.SysRightsConvert;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysRightsDetail;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.service.ISysResService;
-import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
+import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.audit.LoginAuditAdvice;
 import com.joeableframework.admin.modules.system.controller.LoginController;
@@ -23,9 +23,9 @@ import com.joeableframework.admin.modules.system.domain.session.LoginSession;
 import com.joeableframework.admin.modules.system.domain.session.LoginTicket;
 import com.joeableframework.admin.modules.system.facade.ILoginFacade;
 import com.joeableframework.admin.modules.system.facade.impl.LoginFacade;
-import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
-import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
+import com.joeableframework.admin.modules.system.security.AdminUserDetailsLoader;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore.SessionRevocation;
+import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.exception.ServiceUnavailableException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import org.apache.ibatis.exceptions.TooManyResultsException;
@@ -96,7 +96,7 @@ class LoginControllerTest {
 
     @BeforeEach
     void setUp() {
-        var provider = new DaoAuthenticationProvider(new LoginUserDetailsService(sysUserService));
+        var provider = new DaoAuthenticationProvider(new AdminUserDetailsLoader(sysUserService));
         provider.setPasswordEncoder(encoder);
         loginFacade = new LoginFacade(new ProviderManager(provider), sysUserService, sysRightsService, mock(ISysResService.class),
                 mock(ISysRoleAuthService.class), mock(SysRightsConvert.class), loginCredentialStore, properties,

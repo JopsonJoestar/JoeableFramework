@@ -4,9 +4,9 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LoadConfirmParam;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutLoadFacade;
-import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaOutbound;
+import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaLocout;
 import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaVehicle;
-import com.joeableframework.ecwms.modules.pda.facade.IPdaOutboundFacade;
+import com.joeableframework.ecwms.modules.pda.facade.IPdaLocoutFacade;
 import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -24,15 +24,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PdaLoadController {
 
-    private final IPdaOutboundFacade pdaOutboundFacade;
+    private final IPdaLocoutFacade pdaLocoutFacade;
     private final ILocoutLoadFacade locoutLoadFacade;
 
     @GetMapping("/scan")
     @HasPermission("Ecwms:Pda:Load:Scan")
-    public R<PdaOutbound> doScanLoad(
+    public R<PdaLocout> doScanLoad(
             @RequestParam("warehouseId") @NotBlank @Size(max = 32) String warehouseId,
             @RequestParam("number") @NotBlank @Size(max = 80) String number) {
-        return pdaOutboundFacade.doScanLoad(warehouseId, number);
+        return pdaLocoutFacade.doScanLoad(warehouseId, number);
     }
 
     @PostMapping("/confirm")
@@ -45,6 +45,6 @@ public class PdaLoadController {
     @GetMapping("/vehicle")
     @HasPermission("Ecwms:Pda:Load:Vehicle")
     public R<PdaVehicle> doVehicle(@RequestParam("vehicleNo") @NotBlank @Size(max = 50) String vehicleNo) {
-        return pdaOutboundFacade.doVehicle(vehicleNo);
+        return pdaLocoutFacade.doVehicle(vehicleNo);
     }
 }

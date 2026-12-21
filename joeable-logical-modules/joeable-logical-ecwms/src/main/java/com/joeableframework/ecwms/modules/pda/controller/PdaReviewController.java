@@ -4,8 +4,8 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ReviewConfirmParam;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutReviewFacade;
-import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaOutbound;
-import com.joeableframework.ecwms.modules.pda.facade.IPdaOutboundFacade;
+import com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaLocout;
+import com.joeableframework.ecwms.modules.pda.facade.IPdaLocoutFacade;
 import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -23,15 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class PdaReviewController {
 
-    private final IPdaOutboundFacade pdaOutboundFacade;
+    private final IPdaLocoutFacade pdaLocoutFacade;
     private final ILocoutReviewFacade locoutReviewFacade;
 
     @GetMapping("/scan")
     @HasPermission("Ecwms:Pda:Review:Scan")
-    public R<PdaOutbound> doScanReview(
+    public R<PdaLocout> doScanReview(
             @RequestParam("warehouseId") @NotBlank @Size(max = 32) String warehouseId,
             @RequestParam("number") @NotBlank @Size(max = 80) String number) {
-        return pdaOutboundFacade.doScanReview(warehouseId, number);
+        return pdaLocoutFacade.doScanReview(warehouseId, number);
     }
 
     @PostMapping("/confirm")

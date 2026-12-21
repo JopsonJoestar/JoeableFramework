@@ -11,7 +11,7 @@ import {
   buildSysResParentOptions,
   filterSysResTree,
   prepareSysResIcons,
-} from '../src/views/rights/sys-res/utils/tree-util';
+} from '../src/views/rights/sys-res/sys-res-tree';
 
 const folder: SysResManageNode = {
   children: [],

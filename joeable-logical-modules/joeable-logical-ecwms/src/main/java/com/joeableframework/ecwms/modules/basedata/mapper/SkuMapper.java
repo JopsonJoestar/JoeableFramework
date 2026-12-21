@@ -13,7 +13,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface SkuMapper extends CrudMapper<Sku> {
 
-    boolean existsInboundReference(@Param("skuId") String skuId);
+    boolean existsLocinOrStockReference(@Param("skuId") String skuId);
 
     Page<BaseOption> selectOptions(Page<BaseOption> page, @Param("query") BaseOptionQuery query);
 

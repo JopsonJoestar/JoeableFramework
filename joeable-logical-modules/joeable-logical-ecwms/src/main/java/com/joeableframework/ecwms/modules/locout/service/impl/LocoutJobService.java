@@ -4,11 +4,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutJobPageQuery;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.mapper.LocoutJobMapper;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobService;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
@@ -26,7 +26,7 @@ public class LocoutJobService extends CrudService<LocoutJobMapper, LocoutJob> im
 
     @Override
     public String getNextNumber(String warehouseCode, String timeZone) {
-        return DocumentNumber.next("OJ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("OJ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
     }
 
     @Override

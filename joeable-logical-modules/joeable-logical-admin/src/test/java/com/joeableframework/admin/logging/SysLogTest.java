@@ -5,7 +5,7 @@ import com.joeableframework.admin.modules.logging.domain.dto.param.SysLogPageQue
 import com.joeableframework.admin.modules.logging.domain.entity.SysLog;
 import com.joeableframework.admin.modules.logging.facade.impl.SysLogFacade;
 import com.joeableframework.admin.modules.logging.filter.TraceIdFilter;
-import com.joeableframework.admin.modules.logging.recorder.SysLogRecordService;
+import com.joeableframework.admin.modules.logging.recorder.AdminSysLogWriter;
 import com.joeableframework.admin.modules.logging.service.ISysLogService;
 import com.joeableframework.admin.modules.rights.domain.dto.result.SysUserDisplay;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
@@ -40,7 +40,7 @@ class SysLogTest {
     private final ISysUserService users = mock(ISysUserService.class);
     private final SysLogConvert convert = Mappers.getMapper(SysLogConvert.class);
     private final SysLogFacade facade = new SysLogFacade(service, users, convert);
-    private final SysLogRecordService recorder = new SysLogRecordService(service, convert);
+    private final AdminSysLogWriter recorder = new AdminSysLogWriter(service, convert);
 
     @Test
     void mapsSnapshotWithoutOverwritingAuditFields() {

@@ -3,10 +3,10 @@ package com.joeableframework.ecwms.modules.locout.facade;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderActionParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderAuditParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutOrderBatchParam;
@@ -41,7 +41,7 @@ public interface ILocoutOrderFacade {
 
     R<List<ExtFieldConfigRow>> doFields(String warehouseId, String entrusterId);
 
-    R<LocinProduct> doProduct(LocinProductQuery query);
+    R<SkuCatalogDetail> doProduct(SkuCatalogQuery query);
 
     R<Void> doBatchAudit(LocoutOrderBatchParam param);
 }

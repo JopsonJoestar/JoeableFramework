@@ -2,12 +2,13 @@ package com.joeableframework.ecwms.modules.basedata;
 
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.VehicleConvert;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.VehicleCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.VehicleUpdateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Vehicle;
 import com.joeableframework.ecwms.modules.basedata.facade.impl.VehicleFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.IVehicleService;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -26,8 +27,9 @@ import static org.mockito.Mockito.when;
 class VehicleFacadeTest {
 
     private final IVehicleService vehicles = mock(IVehicleService.class);
-    private final BaseAccess access = mock(BaseAccess.class);
-    private final VehicleFacade facade = new VehicleFacade(vehicles, Mappers.getMapper(VehicleConvert.class), access);
+    private final DataAccessScope access = mock(DataAccessScope.class);
+    private final StandardDataValidator standardData = mock(StandardDataValidator.class);
+    private final VehicleFacade facade = new VehicleFacade(vehicles, Mappers.getMapper(VehicleConvert.class), access, standardData, mock());
 
     @Test
     void weightZeroRequiresWeightUnitAndPreservesLeadingZeros() {
@@ -38,7 +40,7 @@ class VehicleFacadeTest {
         input.setWeightUnit("001");
         when(vehicles.save(any())).thenReturn(true);
         facade.doCreate(input);
-        verify(access).requireUnit("001", UnitTypeEnum.W);
+        verify(standardData).requireUnit("001", UnitTypeEnum.W);
     }
 
     @Test

@@ -1,7 +1,5 @@
 package com.joeableframework.ecwms.modules.locin.facade.impl;
 
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
-import com.joeableframework.ecwms.modules.stock.service.StockMeasure;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocinStatusEnum;
 import com.joeableframework.ecwms.common.enums.QcStatusEnum;
@@ -14,11 +12,15 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.PutawayParam;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJob;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJobPlanItem;
-import com.joeableframework.ecwms.modules.locin.service.InboundPosting;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobGuard;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobPutProgress;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinJobPutRecommendation;
 import com.joeableframework.ecwms.modules.rule.domain.dto.param.BinOccupancy;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockEvent;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockItem;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
+import com.joeableframework.ecwms.modules.stock.measure.StockMeasure;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -60,17 +62,17 @@ class PutawayTest {
         plan.setPutQty(BigDecimal.ZERO);
         plan.setLocinStatus(LocinStatusEnum.ASSIGNED);
         var amount = StockMeasure.outstanding(plan).take(BigDecimal.valueOf(60));
-        PutProgress.accumulate(plan, amount, false);
+        LocinJobPutProgress.accumulate(plan, amount, false);
         assertEquals(LocinStatusEnum.STORING, plan.getLocinStatus());
         var rest = StockMeasure.outstanding(plan);
         assertEquals(BigDecimal.valueOf(36), rest.getQty());
-        PutProgress.accumulate(plan, rest, false);
+        LocinJobPutProgress.accumulate(plan, rest, false);
         assertEquals(LocinStatusEnum.STORED, plan.getLocinStatus());
-        PutProgress.accumulate(plan, rest, true);
+        LocinJobPutProgress.accumulate(plan, rest, true);
         assertEquals(LocinStatusEnum.STORING, plan.getLocinStatus());
-        PutProgress.accumulate(plan, amount, true);
+        LocinJobPutProgress.accumulate(plan, amount, true);
         assertEquals(LocinStatusEnum.ASSIGNED, plan.getLocinStatus());
-        assertThrows(BusinessException.class, () -> PutProgress.accumulate(plan, amount, true));
+        assertThrows(BusinessException.class, () -> LocinJobPutProgress.accumulate(plan, amount, true));
     }
 
     @Test
@@ -79,7 +81,7 @@ class PutawayTest {
         plan.setPlanQty(BigDecimal.TEN);
         plan.setPutQty(BigDecimal.ONE);
         plan.setLocinStatus(LocinStatusEnum.VOID);
-        PutProgress.accumulate(plan, new StockMeasure(BigDecimal.ONE, null, null, null, null, null), true);
+        LocinJobPutProgress.accumulate(plan, new StockMeasure(BigDecimal.ONE, null, null, null, null, null), true);
         assertEquals(LocinStatusEnum.VOID, plan.getLocinStatus());
         assertEquals(BigDecimal.ZERO, plan.getPutQty());
     }
@@ -134,23 +136,23 @@ class PutawayTest {
         zone.setWareZoneMode(WareZoneModeEnum.GENERAL);
         zone.setWareZoneType(WareZoneTypeEnum.STORAGE);
         var space = new StockCapacity.Space(Map.of("B02", bin), Map.of("Z", zone), Map.of("007", unit), List.of());
-        assertSame(bin, PutRecommendations.target(job, source, "B02", BigDecimal.ONE, space));
-        assertThrows(BusinessException.class, () -> PutRecommendations.target(job, source, "B02", new BigDecimal("0.1"), space));
-        assertThrows(BusinessException.class, () -> PutRecommendations.target(job, source, "A01", BigDecimal.ONE, space));
+        assertSame(bin, LocinJobPutRecommendation.target(job, source, "B02", BigDecimal.ONE, space));
+        assertThrows(BusinessException.class, () -> LocinJobPutRecommendation.target(job, source, "B02", new BigDecimal("0.1"), space));
+        assertThrows(BusinessException.class, () -> LocinJobPutRecommendation.target(job, source, "A01", BigDecimal.ONE, space));
         zone.setWareZoneType(WareZoneTypeEnum.QUARANTINE);
-        assertThrows(BusinessException.class, () -> PutRecommendations.target(job, source, "B02", BigDecimal.ONE, space));
+        assertThrows(BusinessException.class, () -> LocinJobPutRecommendation.target(job, source, "B02", BigDecimal.ONE, space));
         source.setQcStatus(QcStatusEnum.DEFECTIVE);
-        assertSame(bin, PutRecommendations.target(job, source, "B02", BigDecimal.ONE, space));
+        assertSame(bin, LocinJobPutRecommendation.target(job, source, "B02", BigDecimal.ONE, space));
         job.setBonded(true);
-        assertThrows(BusinessException.class, () -> PutRecommendations.target(job, source, "B02", BigDecimal.ONE, space));
+        assertThrows(BusinessException.class, () -> LocinJobPutRecommendation.target(job, source, "B02", BigDecimal.ONE, space));
         zone.setWareZoneMode(WareZoneModeEnum.BONDED);
         zone.setEnabled(false);
-        assertThrows(BusinessException.class, () -> PutRecommendations.target(job, source, "B02", BigDecimal.ONE, space));
+        assertThrows(BusinessException.class, () -> LocinJobPutRecommendation.target(job, source, "B02", BigDecimal.ONE, space));
     }
 
     @Test
     void sameSubmissionAfterVersionChangeReturnsOriginalEventWithoutWriting() {
-        var posting = mock(InboundPosting.class);
+        var posting = mock(LocinJobGuard.class);
         var ledger = mock(StockLedger.class);
         var facade = new LocinJobPutFacade(mock(), posting, ledger, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock());
         var job = new LocinJob();

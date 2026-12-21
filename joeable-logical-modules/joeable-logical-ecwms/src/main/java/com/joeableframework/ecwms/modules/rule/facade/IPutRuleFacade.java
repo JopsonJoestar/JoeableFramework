@@ -1,4 +1,6 @@
 package com.joeableframework.ecwms.modules.rule.facade;
 
-public interface IPutRuleFacade extends IRuleFacade {
+import com.joeableframework.ecwms.modules.rule.contract.RuleOperations;
+
+public interface IPutRuleFacade extends RuleOperations {
 }

@@ -7,7 +7,7 @@ import type {
   SysResNode,
   SysResTree,
 } from '../../../api/rights/sys-res/model';
-import type { SysResTreeFilter, SysResTreeRow } from './utils/tree-util';
+import type { SysResTreeFilter, SysResTreeRow } from './sys-res-tree';
 
 import {
   computed,
@@ -57,9 +57,9 @@ import {
 } from '../../../api/rights/sys-res';
 import { ResourceType } from '../../../api/rights/sys-res/model';
 import { useSysResTrees } from '../../../hooks/use-sys-res-trees';
-import SysResEditor from './components/editor.vue';
-import SysResImportModal from './components/import-modal.vue';
-import { filterSysResTree } from './utils/tree-util';
+import SysResEditor from './components/sys-res-editor.vue';
+import SysResImportModal from './components/sys-res-import-modal.vue';
+import { filterSysResTree } from './sys-res-tree';
 
 defineOptions({ name: 'SysRes' });
 const { businessViews } = useApplication();

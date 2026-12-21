@@ -1,6 +1,7 @@
 package com.joeableframework.ecwms.modules.locin.domain.dto.result;
 
 import com.joeableframework.ecwms.common.enums.QcStatusEnum;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuPackSnapshot;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
@@ -135,7 +136,7 @@ public class LocinOrderItemRow {
     private String weightUnit;
 
     @Schema(description = "任务包装换算快照")
-    private LocinPack packSnapshot;
+    private SkuPackSnapshot packSnapshot;
 
     @JsonSerialize(using = ToStringSerializer.class)
     @Schema(description = "单价")

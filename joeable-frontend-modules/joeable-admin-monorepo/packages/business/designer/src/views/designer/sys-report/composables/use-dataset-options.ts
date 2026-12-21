@@ -5,7 +5,7 @@ import { onBeforeUnmount, ref } from 'vue';
 import { $t } from '@joeable/core/locales';
 
 import { doExternalAuthReferences } from '../../../../api/designer/sys-report';
-import { extractRequestErrorMessage } from '../../../../api/designer/sys-report/error';
+import { extractRequestErrorMessage } from '../../../../api/designer/sys-report/sys-report-error';
 export function useDatasetOptions() {
   let alive = true;
   const authReferences = ref<ReportAuthReference[]>([]);

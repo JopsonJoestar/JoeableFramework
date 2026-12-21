@@ -1,4 +1,4 @@
-import type { StandardImportRow } from '../src/api/basedata/unit/standard';
+import type { StandardImportRow } from '../src/api/basedata/shared/standard-data/model';
 
 import { createApp, h, nextTick } from 'vue';
 
@@ -12,7 +12,7 @@ import {
   disposition,
   importStatuses,
   selectWithBases,
-} from '../src/views/basedata/unit/components/import-selection';
+} from '../src/views/basedata/shared/standard-data/standard-data-import-selection';
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('@joeable/core/hooks/use-sys-rights', () => ({

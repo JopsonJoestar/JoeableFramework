@@ -4,8 +4,8 @@ import ops from './router/routes/static/ops';
 
 export const adminModule = {
   views: import.meta.glob([
-    './views/**/*.vue',
-    '!./views/**/components/**',
+    './views/*/*/index.vue',
+    '!./views/*/shared/**',
     '!./views/rights/sys-res/**',
     '!./views/basedata/sys-dict/**',
   ]),

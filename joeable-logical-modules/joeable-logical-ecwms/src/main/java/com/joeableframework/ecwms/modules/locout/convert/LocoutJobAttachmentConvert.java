@@ -1,6 +1,6 @@
 package com.joeableframework.ecwms.modules.locout.convert;
 
-import com.joeableframework.ecwms.modules.locin.service.LocinFiles;
+import com.joeableframework.ecwms.common.file.AttachmentFileAccess;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutAttachmentParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.result.LocoutAttachmentRow;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobAttachment;
@@ -19,7 +19,7 @@ public interface LocoutJobAttachmentConvert {
     @Mapping(target = "fileName", source = "file.fileName")
     @Mapping(target = "fileSize", source = "file.fileSize")
     @Mapping(target = "contentType", source = "file.contentType")
-    LocoutJobAttachment toEntity(String locoutJobId, LocoutAttachmentParam param, LocinFiles.Metadata file);
+    LocoutJobAttachment toEntity(String locoutJobId, LocoutAttachmentParam param, AttachmentFileAccess.Metadata file);
 
     LocoutAttachmentRow toRow(LocoutJobAttachment attachment);
 }

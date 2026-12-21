@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import TransferPage from '../components/transfer-page.vue';
+import TransferPage from '../shared/transfer/components/locner-transfer-page.vue';
 
 defineOptions({ name: 'LocnerFrozen' });
 </script>

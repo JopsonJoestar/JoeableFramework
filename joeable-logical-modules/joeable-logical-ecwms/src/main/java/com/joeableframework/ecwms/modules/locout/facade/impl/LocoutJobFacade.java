@@ -7,8 +7,9 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
 import com.joeableframework.ecwms.common.enums.LocoutStatusEnum;
 import com.joeableframework.ecwms.common.enums.LocoutTypeEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.PartnerCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.locout.convert.LocoutJobConvert;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutAttachmentSaveParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutJobActionParam;
@@ -23,10 +24,17 @@ import com.joeableframework.ecwms.modules.locout.domain.dto.result.LocoutJobDeta
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutOrder;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutJobFacade;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutExtFields;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobAttachmentBinding;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobTaskAssembler;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutOrderAssignment;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutOrderItemAssembler;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutOrderProgress;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutTotalsCalculator;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobService;
+import com.joeableframework.ecwms.modules.locout.service.ILocoutJobTaskItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutOrderService;
-import com.joeableframework.ecwms.modules.locout.service.LocoutOrderProgress;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.security.util.SecurityUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -47,33 +55,35 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class LocoutJobFacade implements ILocoutJobFacade {
 
-    private final BaseAccess access;
-    private final InboundCatalog catalog;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final PartnerCatalog partnerCatalog;
     private final StockCapacity stockCapacity;
-    private final OutboundAttributes attributes;
-    private final LocoutJobLines lines;
-    private final OutboundFiles files;
+    private final LocoutExtFields locoutExtFields;
+    private final LocoutJobTaskAssembler locoutJobTaskAssembler;
+    private final ILocoutJobTaskItemService locoutJobTaskItemService;
+    private final LocoutJobAttachmentBinding locoutJobAttachmentBinding;
     private final LocoutJobConvert locoutJobConvert;
     private final ILocoutJobService locoutJobService;
-    private final OutboundAssignment assignment;
-    private final LocoutOrderProgress progress;
-    private final LocoutOrderLines orderLines;
+    private final LocoutOrderAssignment locoutOrderAssignment;
+    private final LocoutOrderProgress locoutOrderProgress;
+    private final LocoutOrderItemAssembler locoutOrderItemAssembler;
     private final ILocoutOrderService locoutOrderService;
 
     @Override
     public R<PageResult<LocoutJobDetail>> doPageGrid(LocoutJobPageQuery query) {
         var page = locoutJobService.listPage(query);
-        return R.ok(new PageResult<>(lines.rows(page.getItems(), false, false), page.getTotal()));
+        return R.ok(new PageResult<>(locoutJobTaskAssembler.rows(page.getItems(), false, false), page.getTotal()));
     }
 
     @Override
     public R<LocoutJobDetail> doGetById(String locoutJobId, boolean edit) {
-        if (edit && !access.hasPermission("Ecwms:Locout:Job:UpdateById")) {
+        if (edit && !dataAccessScope.hasPermission("Ecwms:Locout:Job:UpdateById")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
-        var detail = lines.rows(List.of(visible(locoutJobId)), true, edit).getFirst();
-        if (access.hasPermission("Ecwms:Locout:Job:Attachment") || access.hasPermission("Ecwms:Locout:Job:Attachments")) {
-            detail.setAttachments(files.list(locoutJobId));
+        var detail = locoutJobTaskAssembler.rows(List.of(visible(locoutJobId)), true, edit).getFirst();
+        if (dataAccessScope.hasPermission("Ecwms:Locout:Job:Attachment") || dataAccessScope.hasPermission("Ecwms:Locout:Job:Attachments")) {
+            detail.setAttachments(locoutJobAttachmentBinding.list(locoutJobId));
         }
         return R.ok(detail);
     }
@@ -98,18 +108,20 @@ public class LocoutJobFacade implements ILocoutJobFacade {
 
     private R<String> create(LocoutJobCreateParam param) {
         var warehouse = stockCapacity.lockWarehouse(param.getWarehouseId());
-        var order = assignment.lock(param.getLocoutOrderId());
+        var order = locoutOrderAssignment.lock(param.getLocoutOrderId());
         var job = locoutJobConvert.toEntity(param);
         checkJob(job);
         job.setLocoutJobNo(locoutJobService.getNextNumber(warehouse.getWarehouseCode(), warehouse.getTimeZone()));
         job.setSysOrgCode(warehouse.getSysOrgCode());
         job.setLocoutStatus(LocoutStatusEnum.DRAFT);
-        attributes.store(job.getEntrusterId(), null, param.getLocoutExtJson(), job::setLocoutExtJson);
-        var tasks = lines.prepare(job, param.getItems());
-        assignment.check(order, job, tasks);
-        OutboundTotals.fill(job, tasks);
-        OutboundChecks.saved(locoutJobService.save(job));
-        lines.replace(job.getLocoutJobId(), tasks, false);
+        locoutExtFields.store(job.getEntrusterId(), null, param.getLocoutExtJson(), job::setLocoutExtJson);
+        var tasks = locoutJobTaskAssembler.prepare(job, param.getItems());
+        locoutOrderAssignment.check(order, job, tasks);
+        LocoutTotalsCalculator.fill(job, tasks);
+        if (!locoutJobService.save(job)) {
+            throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
+        }
+        locoutJobTaskItemService.saveByJobId(job.getLocoutJobId(), tasks, false);
         return R.ok(job.getLocoutJobId());
     }
 
@@ -128,12 +140,14 @@ public class LocoutJobFacade implements ILocoutJobFacade {
         }
         locoutJobConvert.toEntity(param, job);
         checkJob(job);
-        attributes.store(job.getEntrusterId(), job.getLocoutExtJson(), param.getLocoutExtJson(), job::setLocoutExtJson);
-        var tasks = lines.prepare(job, param.getItems());
-        assignment.check(locked.getOrder(), job, tasks);
-        OutboundTotals.fill(job, tasks);
-        OutboundChecks.updated(locoutJobService.updateById(job));
-        lines.replace(job.getLocoutJobId(), tasks, true);
+        locoutExtFields.store(job.getEntrusterId(), job.getLocoutExtJson(), param.getLocoutExtJson(), job::setLocoutExtJson);
+        var tasks = locoutJobTaskAssembler.prepare(job, param.getItems());
+        locoutOrderAssignment.check(locked.getOrder(), job, tasks);
+        LocoutTotalsCalculator.fill(job, tasks);
+        if (!locoutJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locoutJobTaskItemService.saveByJobId(job.getLocoutJobId(), tasks, true);
         return R.ok(job.getLocoutJobId());
     }
 
@@ -142,7 +156,7 @@ public class LocoutJobFacade implements ILocoutJobFacade {
     public R<Void> doAuditById(LocoutJobAuditParam param) {
         var locked = lock(param.getLocoutJobId(), param.getVersion());
         var job = locked.getJob();
-        var tasks = lines.list(job.getLocoutJobId());
+        var tasks = locoutJobTaskItemService.listByJobIds(List.of(job.getLocoutJobId()));
         if (param.getAudit()) {
             if (job.getLocoutStatus() != LocoutStatusEnum.DRAFT) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
@@ -151,8 +165,8 @@ public class LocoutJobFacade implements ILocoutJobFacade {
             if (tasks.isEmpty()) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "作业缺少商品任务");
             }
-            tasks.forEach(task -> lines.validate(task, true));
-            assignment.check(locked.getOrder(), job, tasks);
+            tasks.forEach(task -> locoutJobTaskAssembler.validate(task, true));
+            locoutOrderAssignment.check(locked.getOrder(), job, tasks);
             job.setLocoutStatus(LocoutStatusEnum.AUDITED);
             job.setAuditId(SecurityUtil.requireLoginUser().getSysUserId());
             job.setAuditTime(LocalDateTime.now());
@@ -165,9 +179,11 @@ public class LocoutJobFacade implements ILocoutJobFacade {
             job.setAuditId(null);
             job.setAuditTime(null);
         }
-        lines.status(tasks, job.getLocoutStatus());
-        OutboundChecks.updated(locoutJobService.updateById(job));
-        progress.refresh(job.getLocoutOrderId());
+        locoutJobTaskItemService.updateStatus(tasks, job.getLocoutStatus());
+        if (!locoutJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locoutOrderProgress.refresh(job.getLocoutOrderId());
         return R.ok();
     }
 
@@ -178,9 +194,11 @@ public class LocoutJobFacade implements ILocoutJobFacade {
         if (job.getLocoutStatus() != LocoutStatusEnum.DRAFT) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
         }
-        lines.status(lines.list(job.getLocoutJobId()), LocoutStatusEnum.VOID);
+        locoutJobTaskItemService.updateStatus(locoutJobTaskItemService.listByJobIds(List.of(job.getLocoutJobId())), LocoutStatusEnum.VOID);
         job.setLocoutStatus(LocoutStatusEnum.VOID);
-        OutboundChecks.updated(locoutJobService.updateById(job));
+        if (!locoutJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -191,11 +209,13 @@ public class LocoutJobFacade implements ILocoutJobFacade {
         if (job.getLocoutStatus() != LocoutStatusEnum.DRAFT) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
         }
-        if (!files.list(job.getLocoutJobId()).isEmpty()) {
+        if (!locoutJobAttachmentBinding.list(job.getLocoutJobId()).isEmpty()) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "请先移除关联的作业附件");
         }
-        lines.remove(job.getLocoutJobId());
-        OutboundChecks.updated(locoutJobService.deleteById(job.getLocoutJobId()));
+        locoutJobTaskItemService.deleteByJobId(job.getLocoutJobId());
+        if (!locoutJobService.deleteById(job.getLocoutJobId())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -206,29 +226,35 @@ public class LocoutJobFacade implements ILocoutJobFacade {
         if (job.getLocoutStatus() == LocoutStatusEnum.VOID) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "作废单据不能修改附件");
         }
-        files.store(job.getLocoutJobId(), param.getAttachments());
-        OutboundChecks.updated(locoutJobService.updateById(job));
+        locoutJobAttachmentBinding.store(job.getLocoutJobId(), param.getAttachments());
+        if (!locoutJobService.updateById(job)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
     @Override
     public void doAttachment(String locoutJobId, String locoutJobAttachmentId, HttpServletResponse response) throws IOException {
         visible(locoutJobId);
-        files.download(locoutJobId, locoutJobAttachmentId, response);
+        locoutJobAttachmentBinding.download(locoutJobId, locoutJobAttachmentId, response);
     }
 
     private LocoutJob visible(String id) {
-        var job = locoutJobService.getOptById(id).orElseThrow(OutboundChecks::missing);
-        access.requireVisible(job.getSysOrgCode(), job.getCreateId());
+        var job = locoutJobService.getOptById(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
         return job;
     }
 
     private LockedJob lock(String id, Long version) {
         var current = visible(id);
         stockCapacity.lockWarehouse(current.getWarehouseId());
-        var order = assignment.lock(current.getLocoutOrderId());
-        var job = locoutJobService.getByIdForUpdate(id).orElseThrow(OutboundChecks::missing);
-        OutboundChecks.version(version, job.getVersion());
+        var order = locoutOrderAssignment.lock(current.getLocoutOrderId());
+        var job = locoutJobService.getByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        if (!Objects.equals(version, job.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return new LockedJob(job, order);
     }
 
@@ -240,14 +266,14 @@ public class LocoutJobFacade implements ILocoutJobFacade {
 
     private void checkJob(LocoutJob job) {
         String entruster = job.getEntrusterId();
-        access.requireService(job.getWarehouseId(), entruster);
-        access.requireCountry(job.getConsigneeCountryCode());
+        dataAccessScope.requireService(job.getWarehouseId(), entruster);
+        standardDataValidator.requireCountry(job.getConsigneeCountryCode());
         if (job.getLocoutType() == LocoutTypeEnum.LOSS) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "盘亏由盘点业务处理");
         }
-        catalog.requirePartner(entruster, job.getCarrierId(), CustomerTypeEnum.CARRIER);
+        partnerCatalog.requirePartner(entruster, job.getCarrierId(), CustomerTypeEnum.CARRIER);
         Stream.of(job.getLoadingTeamId(), job.getForkliftTeamId(), job.getCraneProviderId(), job.getTallyCompanyId())
-                .filter(Objects::nonNull).distinct().forEach(id -> catalog.requirePartner(entruster, id, CustomerTypeEnum.PROVIDER));
+                .filter(Objects::nonNull).distinct().forEach(id -> partnerCatalog.requirePartner(entruster, id, CustomerTypeEnum.PROVIDER));
     }
 
     @Override
@@ -258,16 +284,19 @@ public class LocoutJobFacade implements ILocoutJobFacade {
             if (!selected.add(request.getLocoutOrderId())) {
                 throw new BusinessException(ResultCode.DUPLICATE_ITEM, "不能重复下达同一订单");
             }
-            var header = locoutOrderService.getOptById(request.getLocoutOrderId()).orElseThrow(OutboundChecks::missing);
+            var header = locoutOrderService.getOptById(request.getLocoutOrderId())
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
             stockCapacity.lockWarehouse(header.getWarehouseId());
-            var order = assignment.lock(request.getLocoutOrderId());
-            OutboundChecks.version(request.getVersion(), order.getVersion());
-            var detail = orderLines.rows(List.of(order), true, true).getFirst();
+            var order = locoutOrderAssignment.lock(request.getLocoutOrderId());
+            if (!Objects.equals(request.getVersion(), order.getVersion())) {
+                throw new BusinessException(ResultCode.VERSION_CONFLICT);
+            }
+            var detail = locoutOrderItemAssembler.rows(List.of(order), true, true).getFirst();
             var draft = locoutJobConvert.toDraft(detail);
             var tasks = new ArrayList<LocoutJobTaskItemParam>();
             for (var item : detail.getItems()) {
                 if (item.getAvailableQty().signum() > 0) {
-                    tasks.add(assignment.remaining(item));
+                    tasks.add(locoutOrderAssignment.remaining(item));
                 }
             }
             if (tasks.isEmpty()) {

@@ -13,7 +13,7 @@ import java.util.Optional;
 
 public interface ICustomerService extends ICrudService<Customer> {
 
-    boolean existsInboundReference(String customerId);
+    boolean existsLocinOrStockReference(String customerId);
 
     PageResult<Customer> listPage(CustomerPageQuery query, String sysOrgCode);
 

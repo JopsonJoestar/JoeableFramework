@@ -23,7 +23,7 @@ import static org.mockito.Mockito.when;
 class UnitFacadeTest {
 
     private final IUnitService unitService = mock(IUnitService.class);
-    private final UnitFacade facade = new UnitFacade(unitService, Mappers.getMapper(UnitConvert.class), null, null);
+    private final UnitFacade facade = new UnitFacade(unitService, Mappers.getMapper(UnitConvert.class), null, null, null);
 
     private static Unit weight(String id, String baseId, String rate) {
         var unit = new Unit();

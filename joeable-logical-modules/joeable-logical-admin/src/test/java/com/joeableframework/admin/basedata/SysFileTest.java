@@ -6,7 +6,7 @@ import com.joeableframework.admin.modules.basedata.domain.dto.param.SysFilePageQ
 import com.joeableframework.admin.modules.basedata.domain.entity.SysFile;
 import com.joeableframework.admin.modules.basedata.domain.entity.SysFilePart;
 import com.joeableframework.admin.modules.basedata.facade.impl.SysFileFacade;
-import com.joeableframework.admin.modules.basedata.facade.impl.SysFileRecorder;
+import com.joeableframework.admin.modules.basedata.file.SysFileRecorder;
 import com.joeableframework.admin.modules.basedata.file.SysFileUploadOptions;
 import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
 import com.joeableframework.admin.modules.basedata.service.ISysFilePartService;

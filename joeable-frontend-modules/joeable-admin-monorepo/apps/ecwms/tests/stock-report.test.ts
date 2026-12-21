@@ -1,4 +1,4 @@
-import type { ReportResult } from '../src/api/stock/report/model';
+import type { ReportResult } from '../src/api/stock/shared/report/model';
 
 import { describe, expect, it } from 'vitest';
 
@@ -9,7 +9,7 @@ import {
   drillFilters,
   submitted,
   unit,
-} from '../src/views/stock/report/filters';
+} from '../src/views/stock/shared/report/stock-report-filters';
 
 const result: ReportResult = {
   total: 1,

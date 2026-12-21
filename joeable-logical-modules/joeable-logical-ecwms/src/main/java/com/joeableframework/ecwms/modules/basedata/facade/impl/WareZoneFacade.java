@@ -4,7 +4,9 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.convert.WareZoneConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareZoneCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareZoneDeleteParam;
@@ -15,7 +17,7 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.WareZoneRow;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.basedata.facade.IWareZoneFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
 import lombok.RequiredArgsConstructor;
@@ -32,34 +34,35 @@ public class WareZoneFacade implements IWareZoneFacade {
     private final IWareZoneService wareZoneService;
     private final IWareBinService wareBinService;
     private final WareZoneConvert wareZoneConvert;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final AuditNameResolver auditNameResolver;
 
     @Override
     public R<PageResult<WareZoneRow>> doPageGrid(WareZonePageQuery query) {
-        baseAccess.visibleWarehouse(query.getWarehouseId());
+        dataAccessScope.visibleWarehouse(query.getWarehouseId());
         var page = wareZoneService.listPage(query);
         var rows = page.getItems().stream().map(wareZoneConvert::toRow).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
     @Override
     public R<WareZoneRow> doGetById(String wareZoneId) {
         var row = wareZoneConvert.toRow(requireWareZone(wareZoneId));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
     @Override
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public R<String> doCreate(WareZoneCreateParam param) {
-        var warehouse = baseAccess.requireWarehouse(param.getWarehouseId());
+        var warehouse = dataAccessScope.requireWarehouse(param.getWarehouseId());
         if (wareZoneService.existsByWarehouseIdAndWareZoneCode(param.getWarehouseId(), param.getWareZoneCode())) {
             return R.fail(ResultCode.DUPLICATE_RECORD, "仓库内库区编码已存在");
         }
         var zone = wareZoneConvert.toEntity(param);
         zone.setSysOrgCode(warehouse.getSysOrgCode());
-        return BaseDataWrite.unique(zone, wareZoneService::save) ? R.ok(zone.getWareZoneId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
+        return BaseDataUniqueKey.unique(zone, wareZoneService::save) ? R.ok(zone.getWareZoneId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
@@ -101,8 +104,8 @@ public class WareZoneFacade implements IWareZoneFacade {
     private WareZone requireWareZone(String wareZoneId) {
         WareZone zone = wareZoneService.getOptById(wareZoneId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.requireVisible(zone.getSysOrgCode(), zone.getCreateId());
-        baseAccess.visibleWarehouse(zone.getWarehouseId());
+        dataAccessScope.requireVisible(zone.getSysOrgCode(), zone.getCreateId());
+        dataAccessScope.visibleWarehouse(zone.getWarehouseId());
         return zone;
     }
 

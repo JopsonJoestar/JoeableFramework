@@ -12,7 +12,9 @@ import com.joeableframework.ecwms.modules.cost.domain.dto.result.CalculatePrevie
 import com.joeableframework.ecwms.modules.cost.domain.dto.result.CalculateResult;
 import com.joeableframework.ecwms.modules.cost.engine.CostCalculation;
 import com.joeableframework.ecwms.modules.cost.facade.ICalculateFacade;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostBillAccess;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostBillGenerator;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,16 +28,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CalculateFacade implements ICalculateFacade {
     private final CostCalculation costCalculation;
-    private final BillWriter billWriter;
-    private final BillGeneration billGeneration;
+    private final CostBillAccess costBillAccess;
+    private final CostBillGenerator costBillGenerator;
     private final CostConvert costConvert;
     private final CostItemConvert costItemConvert;
     private final CostItemRateConvert costItemRateConvert;
-    private final CountGuard countGuard;
+    private final LocnerCountGuard locnerCountGuard;
 
     @Override
     public List<CalculatePreview> doPreview(CalculatePreviewParam param) {
-        countGuard.checkRead(param.getWarehouseId());
+        locnerCountGuard.checkRead(param.getWarehouseId());
         List<CalculatePreview> results = new ArrayList<>();
         for (var id : param.getCostContractIds().stream().distinct().toList()) {
             try {
@@ -52,7 +54,7 @@ public class CalculateFacade implements ICalculateFacade {
                 row.setClosed(quote.closed());
                 row.setFingerprint(quote.fingerprint());
                 row.setRentDays(quote.rentDays().stream().map(day -> day.getRentDate()).distinct().count());
-                var existing = billWriter.normal(id, quote.period());
+                var existing = costBillAccess.normal(id, quote.period());
                 if (existing != null) {
                     row.setCostNo(existing.getCostNo());
                     row.setCostStatus(existing.getCostStatus());
@@ -84,7 +86,7 @@ public class CalculateFacade implements ICalculateFacade {
         for (var request : param.getContracts()) {
             // 在独立事务代理返回后处理单个失败，绝不在事务中吞掉异常。
             try {
-                results.add(billGeneration.generate(param.getWarehouseId(), request));
+                results.add(costBillGenerator.generate(param.getWarehouseId(), request));
             } catch (RuntimeException ex) {
                 var row = new CalculateResult();
                 row.setCostContractId(request.getCostContractId());

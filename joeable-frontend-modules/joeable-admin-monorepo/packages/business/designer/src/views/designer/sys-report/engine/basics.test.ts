@@ -9,7 +9,7 @@ import { autoFitSizes, paginate } from './layout';
 import { newReport, newSheet } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 const context = {
   measureText: (s: string) => ({ width: s.length * 7 }),

@@ -1,17 +1,17 @@
 import type { FunctionalComponent } from 'vue';
 
-import type { getBaseOptions } from '#/api/basedata/options';
+import type { getBaseOptions } from '#/api/basedata/shared/options';
 import type {
   BaseOption,
   OptionFilters,
   OptionSource,
-} from '#/api/basedata/options/model';
+} from '#/api/basedata/shared/options/model';
 
 import { h, reactive } from 'vue';
 
 import RemoteSelect from './remote-select.vue';
 
-export type { BaseOption } from '#/api/basedata/options/model';
+export type { BaseOption } from '#/api/basedata/shared/options/model';
 
 interface SelectProps extends OptionFilters {
   loadOptions?: typeof getBaseOptions;

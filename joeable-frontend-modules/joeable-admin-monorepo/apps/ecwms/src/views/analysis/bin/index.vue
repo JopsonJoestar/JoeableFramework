@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import AnalysisPage from '../components/analysis-page.vue';
+import AnalysisPage from '../shared/report/components/analysis-page.vue';
 
 defineOptions({ name: 'AnalysisBin' });
 </script>

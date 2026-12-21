@@ -11,7 +11,7 @@ import { fromGrid, selectedCell, toGrid } from './grid';
 import { newSheet } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 describe('字体与内置显示格式', () => {
   it('位数变化保留格式类别，常规与复杂格式不伪报固定小数位', () => {
     for (const pattern of ['0.00', '#,##0.00', '0.00%', "'¥'#,##0.00"]) {

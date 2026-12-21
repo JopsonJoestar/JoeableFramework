@@ -2,7 +2,17 @@ import type { LocoutAttachmentRow, LocoutJobDetail } from './model';
 
 import { requestClient } from '@joeable/core/api/request';
 
-export const jobPath = '/locout/job';
+import { documentApi } from '#/api/shared/document';
+
+const jobPath = '/locout/job';
+export const locoutJobApi = documentApi<LocoutJobDetail>(
+  jobPath,
+  'locoutJobId',
+  (data) =>
+    'locoutOrderId' in data && data.locoutOrderId
+      ? 'create-from-order'
+      : 'create',
+);
 
 export function saveAttachments(
   job: LocoutJobDetail,
@@ -19,4 +29,16 @@ export function attachment(locoutJobId: string, locoutJobAttachmentId: string) {
     params: { locoutJobId, locoutJobAttachmentId },
     timeout: 0,
   });
+}
+
+export function batchAuditJobs(
+  items: { locoutJobId: string; version: number }[],
+) {
+  return requestClient.post<null>(`${jobPath}/batch-audit`, { items });
+}
+
+export function batchCreateJobs(
+  items: { locoutOrderId: string; version: number }[],
+) {
+  return requestClient.post<null>(`${jobPath}/batch-create`, { items });
 }

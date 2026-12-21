@@ -7,7 +7,7 @@ import { newReport } from '../engine/model';
 import { requiredValue } from '../engine/required-value';
 import { useObjectCreation } from './use-object-creation';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 vi.mock('antdv-next', () => ({ message: { error: vi.fn() } }));
 

@@ -21,7 +21,18 @@
 }
 ```
 
-这是一个菜单节点的字段示例。完整导入文件还要包含 `treeCode` 和根节点数组 `children`。组件路径在应用和公共包中共用。用户管理对应 `packages/business/admin/src/views/rights/sys-user/index.vue`。弹窗和抽屉放在所属页面的 `components/` 目录。
+这是一个菜单节点的字段示例。完整导入文件还要包含 `treeCode` 和根节点数组 `children`。组件路径在应用和公共包中共用。用户管理对应 `packages/business/admin/src/views/rights/sys-user/index.vue`。弹窗和抽屉放在所属对象的 `components/` 目录。
+
+ECWMS 和 Admin 按 `views/<模块>/<对象>/index.vue` 发现业务入口。对象内部组件和 `shared/` 下的共用组件不参与注册。工作台、超管运维以及独立报表预览继续由各自的本地路由加载。
+
+迁移页面时保留已导入的组件路径。出库波次和复核在应用组装时使用以下对应关系。配置菜单时沿用表中的组件路径，每个页面只注册一次。
+
+| 路由地址 | 菜单组件路径 | ECWMS 源文件 |
+| --- | --- | --- |
+| `/locout/wave` | `/locout/wave/index` | `views/locout/job-wave/index.vue` |
+| `/locout/review` | `/locout/review/index` | `views/locout/job-review/index.vue` |
+
+升级前核对自定义网页菜单。若菜单引用旧的内部组件，应先确认组件依赖的父页面状态，指定可独立打开的页面入口。
 
 - 目录缺少名称或路径时，前端用资源 ID 生成路由标识和路径。页面组件以 `/` 开头，相对应用的 `src/views`，省略 `.vue`。
 - ECWMS 只加载已注册的业务视图。展示配置只取 `icon`、`hideInMenu` 和 `keepAlive`，标题取资源名称。未部署对应组件的菜单不注册。

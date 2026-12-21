@@ -17,7 +17,7 @@ import {
 import { diagnosePrint } from './print-diagnostics';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 function sample() {
   const d = newReport();

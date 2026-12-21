@@ -5,16 +5,16 @@ import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.logging.SysLog;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderActionParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderAuditParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderCreateParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderUpdateParam;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinOrderDetail;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
 import com.joeableframework.ecwms.modules.locin.facade.ILocinOrderFacade;
 import com.joeableframework.security.annotation.HasPermission;
 import jakarta.validation.Valid;
@@ -115,7 +115,7 @@ public class LocinOrderController {
 
     @GetMapping("/product")
     @HasPermission("Ecwms:Locin:Order:Product")
-    public R<LocinProduct> doProduct(@Valid @ModelAttribute LocinProductQuery query) {
+    public R<SkuCatalogDetail> doProduct(@Valid @ModelAttribute SkuCatalogQuery query) {
         return locinOrderFacade.doProduct(query);
     }
 }

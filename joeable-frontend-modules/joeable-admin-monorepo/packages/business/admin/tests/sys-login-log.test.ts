@@ -16,11 +16,11 @@ import {
 
 import { getSysLoginLogPage } from '../src/api/logging/sys-login-log';
 import logging from '../src/resources/logging.json';
-import SysLoginLogDetailDrawer from '../src/views/logging/sys-login-log/components/detail-drawer.vue';
+import SysLoginLogDetailDrawer from '../src/views/logging/sys-login-log/components/sys-login-log-detail-drawer.vue';
 import {
   buildLoginLogQuery,
   eventColors,
-} from '../src/views/logging/sys-login-log/utils/log-util';
+} from '../src/views/logging/sys-login-log/sys-login-log-query';
 
 const { get, copy, success, error } = vi.hoisted(() => ({
   get: vi.fn(),

@@ -6,7 +6,7 @@ import { defaultStyle, newReport } from './model';
 import { validatePrintSettings } from './paper';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 describe('报表错误定位', () => {
   it('无关修改不能清除失效绑定，解除后重新检查通过', () => {

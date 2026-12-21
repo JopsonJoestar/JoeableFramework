@@ -18,8 +18,8 @@ import {
   doRunResult,
   doRuntimeDefinition,
 } from '../../../api/designer/sys-report';
+import Preview from './components/sys-report-preview.vue';
 import { newReport } from './engine/model';
-import Preview from './preview.vue';
 
 const access = useAccessStore();
 const route = useRoute();

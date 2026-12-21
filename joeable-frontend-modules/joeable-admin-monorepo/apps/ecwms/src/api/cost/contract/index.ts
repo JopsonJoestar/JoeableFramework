@@ -12,8 +12,8 @@ import type {
   BaseOption,
   OptionQuery,
   OptionSource,
-} from '#/api/basedata/options/model';
-import type { TermAction, TermsPage } from '#/api/cost/rate/model';
+} from '#/api/basedata/shared/options/model';
+import type { TermAction, TermsPage } from '#/api/cost/shared/terms/model';
 
 import { requestClient } from '@joeable/core/api/request';
 

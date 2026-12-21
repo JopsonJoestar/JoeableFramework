@@ -1,4 +1,4 @@
-import type { Amount } from '#/api/locin/operation/model';
+import type { Amount } from '#/api/shared/amount';
 
 export interface CountScope {
   warehouseId: string;

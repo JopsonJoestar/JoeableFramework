@@ -3,10 +3,10 @@ package com.joeableframework.ecwms.modules.locout.facade.impl;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.locout.convert.LocoutJobTaskItemConvert;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.LocoutJobTaskPageQuery;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.PickReallocateParam;
@@ -19,6 +19,9 @@ import com.joeableframework.ecwms.modules.locout.domain.dto.result.TaskPlanResul
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobTaskItem;
 import com.joeableframework.ecwms.modules.locout.facade.ILocoutTaskFacade;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobGuard;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutPickPlanner;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutTaskAllocator;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobPickItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobTaskItemService;
@@ -31,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -42,16 +46,16 @@ public class LocoutTaskFacade implements ILocoutTaskFacade {
     private final ILocoutJobPickItemService pickService;
     private final ILocoutJobService jobService;
     private final ICustomerService customerService;
-    private final LocoutJobTaskItemConvert convert;
-    private final OutboundExecution execution;
-    private final PickPlanning planning;
-    private final TaskAllocation allocation;
-    private final BaseAccess access;
-    private final CountGuard countGuard;
+    private final LocoutJobTaskItemConvert locoutJobTaskItemConvert;
+    private final LocoutJobGuard locoutJobGuard;
+    private final LocoutPickPlanner locoutPickPlanner;
+    private final LocoutTaskAllocator locoutTaskAllocator;
+    private final DataAccessScope dataAccessScope;
+    private final LocnerCountGuard locnerCountGuard;
 
     @Override
     public PageResult<LocoutJobTaskItemRow> doPageGrid(LocoutJobTaskPageQuery query) {
-        countGuard.checkRead(query.getWarehouseId());
+        locnerCountGuard.checkRead(query.getWarehouseId());
         var page = taskService.listPage(query);
         var tasks = page.getItems();
         if (tasks.isEmpty()) {
@@ -64,10 +68,10 @@ public class LocoutTaskFacade implements ILocoutTaskFacade {
         var rows = tasks.stream().map(task -> {
             var job = jobs.get(task.getLocoutJobId());
             if (job == null) {
-                throw OutboundChecks.missing();
+                throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在");
             }
-            access.requireVisible(job.getSysOrgCode(), job.getCreateId());
-            var row = convert.toRow(task);
+            dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
+            var row = locoutJobTaskItemConvert.toRow(task);
             row.setLocoutJobNo(job.getLocoutJobNo());
             row.setLocoutJobWaveId(job.getLocoutJobWaveId());
             row.setWarehouseId(job.getWarehouseId());
@@ -100,44 +104,46 @@ public class LocoutTaskFacade implements ILocoutTaskFacade {
         var tasks = taskService.listByIds(ids).stream()
                 .collect(Collectors.toMap(LocoutJobTaskItem::getLocoutJobTaskItemId, Function.identity()));
         if (tasks.size() != selected.size()) {
-            throw OutboundChecks.missing();
+            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在");
         }
         var jobIds = tasks.values().stream().map(LocoutJobTaskItem::getLocoutJobId).distinct().toList();
         var jobs = jobService.listByIds(jobIds).stream().collect(Collectors.toMap(LocoutJob::getLocoutJobId, Function.identity()));
         if (jobs.size() != jobIds.size()) {
-            throw OutboundChecks.missing();
+            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在");
         }
         String warehouseId = jobs.values().iterator().next().getWarehouseId();
-        var warehouse = execution.readable(warehouseId);
+        var warehouse = locoutJobGuard.readable(warehouseId);
         for (var job : jobs.values()) {
-            access.requireVisible(job.getSysOrgCode(), job.getCreateId());
+            dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
             if (!warehouseId.equals(job.getWarehouseId())) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请勾选同一仓库的任务明细");
             }
-            access.requireService(warehouseId, job.getEntrusterId());
+            dataAccessScope.requireService(warehouseId, job.getEntrusterId());
         }
 
         var businessDate = LocalDate.now(ZoneId.of(warehouse.getTimeZone()));
-        var earlier = new HashMap<String, PickPlanning.Projection>();
+        var earlier = new HashMap<String, LocoutPickPlanner.Projection>();
         var results = new ArrayList<TaskPlanResult>();
         for (var line : selected) {
             var task = tasks.get(line.getLocoutJobTaskItemId());
             var job = jobs.get(task.getLocoutJobId());
             try {
                 if (eventKey == null) {
-                    OutboundChecks.version(line.getVersion(), task.getVersion());
-                    TaskAllocation.requireUnplanned(job, task);
-                    var result = planning.compute(job, task, task.getTaskQty(), businessDate, earlier, line.getStocks(), false).getResult();
+                    if (!Objects.equals(line.getVersion(), task.getVersion())) {
+                        throw new BusinessException(ResultCode.VERSION_CONFLICT);
+                    }
+                    LocoutTaskAllocator.requireUnplanned(job, task);
+                    var result = locoutPickPlanner.compute(job, task, task.getTaskQty(), businessDate, earlier, line.getStocks(), false).getResult();
                     if (result.getSuccess()) {
                         result.getSources().forEach(source -> earlier.merge(source.getStockItemId(),
-                                new PickPlanning.Projection(source.getQty(), 1), PickPlanning.Projection::plus));
+                                new LocoutPickPlanner.Projection(source.getQty(), 1), LocoutPickPlanner.Projection::plus));
                     }
                     results.add(result);
                 } else {
-                    results.add(allocation.apply(warehouseId, line, eventKey, cancel));
+                    results.add(locoutTaskAllocator.apply(warehouseId, line, eventKey, cancel));
                 }
             } catch (BusinessException exception) {
-                var result = PickPlanning.describe(job, task);
+                var result = LocoutPickPlanner.describe(job, task);
                 result.setSuccess(false);
                 result.setMessage(exception.getMessage());
                 results.add(result);
@@ -148,23 +154,26 @@ public class LocoutTaskFacade implements ILocoutTaskFacade {
 
     @Override
     public List<PlanSourceRow> doSources(String taskId) {
-        var task = taskService.getOptById(taskId).orElseThrow(OutboundChecks::missing);
+        var task = taskService.getOptById(taskId)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
         var job = visibleJob(task.getLocoutJobId());
-        var warehouse = execution.readable(job.getWarehouseId());
-        access.requireService(job.getWarehouseId(), job.getEntrusterId());
-        return planning.compute(job, task, task.getTaskQty(), LocalDate.now(ZoneId.of(warehouse.getTimeZone())),
+        var warehouse = locoutJobGuard.readable(job.getWarehouseId());
+        dataAccessScope.requireService(job.getWarehouseId(), job.getEntrusterId());
+        return locoutPickPlanner.compute(job, task, task.getTaskQty(), LocalDate.now(ZoneId.of(warehouse.getTimeZone())),
                 Map.of(), null, true).getResult().getSources();
     }
 
     @Override
     public void doReallocate(PickReallocateParam param) {
-        var pick = pickService.getOptById(param.getLocoutJobPickItemId()).orElseThrow(OutboundChecks::missing);
-        allocation.reallocate(visibleJob(pick.getLocoutJobId()).getWarehouseId(), param);
+        var pick = pickService.getOptById(param.getLocoutJobPickItemId())
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        locoutTaskAllocator.reallocate(visibleJob(pick.getLocoutJobId()).getWarehouseId(), param);
     }
 
     private LocoutJob visibleJob(String jobId) {
-        var job = jobService.getOptById(jobId).orElseThrow(OutboundChecks::missing);
-        access.requireVisible(job.getSysOrgCode(), job.getCreateId());
+        var job = jobService.getOptById(jobId)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "出库单据不存在"));
+        dataAccessScope.requireVisible(job.getSysOrgCode(), job.getCreateId());
         return job;
     }
 }

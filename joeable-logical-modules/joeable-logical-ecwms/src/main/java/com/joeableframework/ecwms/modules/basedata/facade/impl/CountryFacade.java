@@ -5,6 +5,7 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.modules.basedata.convert.CountryConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CountryCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CountryEnabledParam;
@@ -17,7 +18,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.StandardImp
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.StandardImportResult;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Country;
 import com.joeableframework.ecwms.modules.basedata.facade.ICountryFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.StandardDataImporter;
 import com.joeableframework.ecwms.modules.basedata.service.ICountryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,14 +33,14 @@ public class CountryFacade implements ICountryFacade {
 
     private final ICountryService countryService;
     private final CountryConvert countryConvert;
-    private final BaseAccess baseAccess;
-    private final StandardCatalog standardCatalog;
+    private final AuditNameResolver auditNameResolver;
+    private final StandardDataImporter standardDataImporter;
 
     @Override
     public R<PageResult<CountryRow>> doPageGrid(CountryPageQuery query) {
         var page = countryService.listPage(query);
         var rows = page.getItems().stream().map(countryConvert::toRow).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
 
@@ -46,7 +48,7 @@ public class CountryFacade implements ICountryFacade {
     public R<CountryRow> doGetById(String countryId) {
         var row = countryConvert.toRow(countryService.getOptById(countryId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND)));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -54,7 +56,7 @@ public class CountryFacade implements ICountryFacade {
     @Transactional
     public R<String> doCreate(CountryCreateParam param) {
         var country = countryConvert.toEntity(param);
-        if (!BaseDataWrite.unique(country, countryService::save)) {
+        if (!BaseDataUniqueKey.unique(country, countryService::save)) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT);
         }
         return R.ok(country.getCountryId());
@@ -110,8 +112,8 @@ public class CountryFacade implements ICountryFacade {
                 countryService, countryConvert::toEntity, countryConvert::toEntity));
     }
 
-    private StandardCatalog.Plan<Country, CountryCreateParam> compareCatalog(boolean lock) {
-        return standardCatalog.compare("country", CountryCreateParam.class, countryService.listForImport(lock),
+    private StandardDataImporter.Plan<Country, CountryCreateParam> compareCatalog(boolean lock) {
+        return standardDataImporter.compare("country", CountryCreateParam.class, countryService.listForImport(lock),
                 Country::getCountryCode, Country::getCountryId);
     }
 }

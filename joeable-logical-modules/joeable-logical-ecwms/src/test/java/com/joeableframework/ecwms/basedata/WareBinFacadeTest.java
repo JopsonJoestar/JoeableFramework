@@ -5,6 +5,7 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
 import com.joeableframework.ecwms.common.enums.WareBinTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.controller.WareBinController;
 import com.joeableframework.ecwms.modules.basedata.convert.WareBinConvert;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.WareBinBatchCreateParam;
@@ -18,7 +19,6 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
 import com.joeableframework.ecwms.modules.basedata.facade.IWareBinFacade;
 import com.joeableframework.ecwms.modules.basedata.facade.impl.WareBinFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.IUnitService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
@@ -48,8 +48,8 @@ class WareBinFacadeTest {
     private final IWareBinService bins = mock(IWareBinService.class);
     private final IWareZoneService zones = mock(IWareZoneService.class);
     private final IUnitService units = mock(IUnitService.class);
-    private final BaseAccess access = mock(BaseAccess.class);
-    private final WareBinFacade facade = new WareBinFacade(bins, zones, units, Mappers.getMapper(WareBinConvert.class), access);
+    private final DataAccessScope access = mock(DataAccessScope.class);
+    private final WareBinFacade facade = new WareBinFacade(bins, zones, units, Mappers.getMapper(WareBinConvert.class), access, mock(), mock());
 
     @Test
     void rejectsMissingRowsExcessRowsAndIncompleteReferencesAtHttpBoundary() throws Exception {

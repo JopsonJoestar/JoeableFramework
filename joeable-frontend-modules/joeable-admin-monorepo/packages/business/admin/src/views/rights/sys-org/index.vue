@@ -34,7 +34,7 @@ import {
   setSysOrgEnabled,
 } from '../../../api/rights/sys-org';
 import { OrgType } from '../../../api/rights/sys-org/model';
-import SysOrgEditor from './components/editor.vue';
+import SysOrgEditor from './components/sys-org-editor.vue';
 
 defineOptions({ name: 'SysOrg' });
 const { currentRights, isAdmin, hasPermission } = useSysRights();

@@ -6,7 +6,10 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.ExtScopeEnum;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.SkuConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuBarcodeParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuBarcodeQuery;
@@ -24,8 +27,10 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.ExtFieldConfig;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Pack;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Sku;
+import com.joeableframework.ecwms.modules.basedata.extfield.ExtFieldRules;
 import com.joeableframework.ecwms.modules.basedata.facade.ISkuFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.SkuPackagingEditor;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
 import com.joeableframework.ecwms.modules.basedata.service.IExtFieldConfigService;
 import com.joeableframework.ecwms.modules.basedata.service.IPackService;
@@ -51,16 +56,18 @@ public class SkuFacade implements ISkuFacade {
     private final ICustomerService customerService;
     private final IExtFieldConfigService extFieldConfigService;
     private final SkuConvert skuConvert;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
     private final ExtFieldRules extFieldRules;
-    private final SkuPackaging skuPackaging;
+    private final SkuPackagingEditor skuPackagingEditor;
 
     @Override
     @Transactional(readOnly = true)
     public R<PageResult<SkuRow>> doPageGrid(SkuPageQuery query) {
         List<ExtFieldConfig> configs = List.of();
         if (StringUtils.hasText(query.getEntrusterId())) {
-            baseAccess.requireEntruster(query.getEntrusterId());
+            dataAccessScope.requireEntruster(query.getEntrusterId());
             configs = extFieldConfigService.listEnabled(query.getEntrusterId(), ExtScopeEnum.PRODUCT);
         }
         var attributes = extFieldRules.filters(query.getSkuExtJson(), configs);
@@ -89,7 +96,7 @@ public class SkuFacade implements ISkuFacade {
                 row.setEntrusterName(clients.get(row.getEntrusterId()));
                 row.setPackName(packs.get(row.getPackId()));
             });
-            baseAccess.fillAudit(rows);
+            auditNameResolver.fillAudit(rows);
         }
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
@@ -100,12 +107,12 @@ public class SkuFacade implements ISkuFacade {
         Sku sku = requireCurrent(skuId, null);
         var detail = skuConvert.toDetail(sku);
         var configs = extFieldConfigService.listEnabled(sku.getEntrusterId(), ExtScopeEnum.PRODUCT);
-        boolean canEdit = baseAccess.hasPermission("Ecwms:BaseData:Sku:UpdateById");
+        boolean canEdit = dataAccessScope.hasPermission("Ecwms:BaseData:Sku:UpdateById");
         detail.setSkuExtJson(extFieldRules.visible(sku.getSkuExtJson(), configs,
                 field -> field.getDetailVisible() || canEdit && field.getFormVisible()));
         customerService.getOptById(sku.getEntrusterId()).ifPresent(c -> detail.setEntrusterName(c.getCustomerName()));
-        skuPackaging.fillDetail(detail);
-        baseAccess.fillAudit(List.of(detail));
+        skuPackagingEditor.fillDetail(detail);
+        auditNameResolver.fillAudit(List.of(detail));
         return R.ok(detail);
     }
 
@@ -114,7 +121,7 @@ public class SkuFacade implements ISkuFacade {
     public R<String> doCreate(SkuCreateParam param) {
         var client = customerService.getByIdForUpdate(param.getEntrusterId())
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE));
-        baseAccess.requireEntruster(client);
+        dataAccessScope.requireEntruster(client);
         Sku sku = skuConvert.toEntity(param);
         sku.setSysOrgCode(client.getSysOrgCode());
         return save(sku, param.getPacks(), param.getBarcodes(), param.getSkuExtJson(), true);
@@ -127,8 +134,8 @@ public class SkuFacade implements ISkuFacade {
         if (!sku.getEntrusterId().equals(param.getEntrusterId()) || !sku.getSkuCode().equals(param.getSkuCode())) {
             return R.fail(ResultCode.IMMUTABLE_FIELD, "商品建档后不可变更委托人和商品编码");
         }
-        baseAccess.requireEntruster(sku.getEntrusterId());
-        if (!sku.getQtyUnit().equals(param.getQtyUnit()) && skuService.existsInboundReference(sku.getSkuId())) {
+        dataAccessScope.requireEntruster(sku.getEntrusterId());
+        if (!sku.getQtyUnit().equals(param.getQtyUnit()) && skuService.existsLocinOrStockReference(sku.getSkuId())) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "已有入库或库存记录，不能更换商品主单位");
         }
         skuConvert.toEntity(param, sku);
@@ -138,16 +145,16 @@ public class SkuFacade implements ISkuFacade {
     private R<String> save(Sku sku, List<SkuPackParam> packs, List<SkuBarcodeParam> barcodes,
                            Map<String, Object> attributes, boolean creating) {
         checkQuantities(sku);
-        baseAccess.requireCountry(sku.getCountryCode());
-        baseAccess.requireUnit(sku.getQtyUnit(), null);
-        baseAccess.requireUnit(sku.getSizeUnit(), UnitTypeEnum.L);
-        baseAccess.requireUnit(sku.getAreaUnit(), UnitTypeEnum.A);
-        baseAccess.requireUnit(sku.getVolumeUnit(), UnitTypeEnum.V);
-        baseAccess.requireUnit(sku.getWeightUnit(), UnitTypeEnum.W);
-        skuPackaging.validate(sku, packs, barcodes);
+        standardDataValidator.requireCountry(sku.getCountryCode());
+        standardDataValidator.requireUnit(sku.getQtyUnit(), null);
+        standardDataValidator.requireUnit(sku.getSizeUnit(), UnitTypeEnum.L);
+        standardDataValidator.requireUnit(sku.getAreaUnit(), UnitTypeEnum.A);
+        standardDataValidator.requireUnit(sku.getVolumeUnit(), UnitTypeEnum.V);
+        standardDataValidator.requireUnit(sku.getWeightUnit(), UnitTypeEnum.W);
+        skuPackagingEditor.validate(sku, packs, barcodes);
         var configs = extFieldConfigService.listEnabled(sku.getEntrusterId(), ExtScopeEnum.PRODUCT);
         var firstUses = extFieldRules.merge(sku, attributes, configs);
-        if (creating ? !BaseDataWrite.unique(sku, skuService::save) : !skuService.updateById(sku)) {
+        if (creating ? !BaseDataUniqueKey.unique(sku, skuService::save) : !skuService.updateById(sku)) {
             return R.fail(creating ? ResultCode.DATA_WRITE_FAILED : ResultCode.VERSION_CONFLICT);
         }
         for (var config : firstUses) {
@@ -155,7 +162,7 @@ public class SkuFacade implements ISkuFacade {
                 throw new BusinessException(ResultCode.VERSION_CONFLICT, "扩展字段配置已变化，请刷新后重试");
             }
         }
-        skuPackaging.save(sku, packs, barcodes, creating);
+        skuPackagingEditor.save(sku, packs, barcodes, creating);
         return R.ok(sku.getSkuId());
     }
 
@@ -185,7 +192,7 @@ public class SkuFacade implements ISkuFacade {
     public R<Boolean> doEnabledById(SkuEnabledParam param) {
         Sku sku = requireCurrent(param.getSkuId(), param.getVersion());
         if (param.getEnabled()) {
-            baseAccess.requireEntruster(sku.getEntrusterId());
+            dataAccessScope.requireEntruster(sku.getEntrusterId());
         }
         return skuService.updateEnabledById(sku, param.getEnabled())
                 ? R.ok(param.getEnabled()) : R.fail(ResultCode.VERSION_CONFLICT);
@@ -195,13 +202,13 @@ public class SkuFacade implements ISkuFacade {
     @Transactional
     public R<Void> doDeleteById(SkuDeleteParam param) {
         Sku sku = requireCurrent(param.getSkuId(), param.getVersion());
-        if (skuService.existsInboundReference(sku.getSkuId())) {
+        if (skuService.existsLocinOrStockReference(sku.getSkuId())) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "商品已被入库或库存引用");
         }
         if (!skuService.deleteByIdAndVersion(sku)) {
             return R.fail(ResultCode.VERSION_CONFLICT);
         }
-        skuPackaging.delete(sku.getSkuId());
+        skuPackagingEditor.delete(sku.getSkuId());
         return R.ok();
     }
 
@@ -209,9 +216,9 @@ public class SkuFacade implements ISkuFacade {
     @Transactional(readOnly = true)
     public R<SkuScanResult> doGetByBarcode(SkuBarcodeQuery query) {
         if (query.getWarehouseId() == null) {
-            baseAccess.requireEntruster(query.getEntrusterId());
+            dataAccessScope.requireEntruster(query.getEntrusterId());
         } else {
-            baseAccess.requireService(query.getWarehouseId(), query.getEntrusterId());
+            dataAccessScope.requireService(query.getWarehouseId(), query.getEntrusterId());
         }
         var barcode = skuBarcodeService.getEnabledByBarcode(query.getEntrusterId(), query.getBarcode())
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "未找到有效商品条码"));
@@ -219,15 +226,15 @@ public class SkuFacade implements ISkuFacade {
                 .filter(s -> query.getEntrusterId().equals(s.getEntrusterId()) && Boolean.TRUE.equals(s.getEnabled()))
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE, "条码对应商品不可用"));
         if (query.getWarehouseId() == null) {
-            baseAccess.requireVisible(sku.getSysOrgCode(), sku.getCreateId());
+            dataAccessScope.requireVisible(sku.getSysOrgCode(), sku.getCreateId());
         }
-        return R.ok(skuPackaging.scan(sku, barcode));
+        return R.ok(skuPackagingEditor.scan(sku, barcode));
     }
 
     private Sku requireCurrent(String skuId, Long version) {
         Sku sku = skuService.getOptById(skuId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.requireVisible(sku.getSysOrgCode(), sku.getCreateId());
+        dataAccessScope.requireVisible(sku.getSysOrgCode(), sku.getCreateId());
         if (version != null && !version.equals(sku.getVersion())) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }
@@ -240,7 +247,7 @@ public class SkuFacade implements ISkuFacade {
             if (query.getEntrusterId() == null) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请先选择服务委托人");
             }
-            baseAccess.requireService(query.getWarehouseId(), query.getEntrusterId());
+            dataAccessScope.requireService(query.getWarehouseId(), query.getEntrusterId());
             return R.ok(skuService.listServedOptions(query));
         }
         return R.ok(skuService.listOptions(query));

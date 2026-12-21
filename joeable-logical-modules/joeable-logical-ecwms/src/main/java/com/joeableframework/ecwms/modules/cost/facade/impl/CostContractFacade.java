@@ -8,11 +8,15 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CostDirectionEnum;
 import com.joeableframework.ecwms.common.enums.CostNodeEnum;
 import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.PartnerCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
+import com.joeableframework.ecwms.modules.basedata.service.IWarehouseService;
 import com.joeableframework.ecwms.modules.cost.convert.CostContractConvert;
 import com.joeableframework.ecwms.modules.cost.convert.CostContractRateConvert;
 import com.joeableframework.ecwms.modules.cost.domain.dto.param.CostContractActionParam;
@@ -31,12 +35,12 @@ import com.joeableframework.ecwms.modules.cost.domain.entity.CostRate;
 import com.joeableframework.ecwms.modules.cost.engine.CostPeriod;
 import com.joeableframework.ecwms.modules.cost.engine.CostTariff;
 import com.joeableframework.ecwms.modules.cost.facade.ICostContractFacade;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostUniqueKey;
 import com.joeableframework.ecwms.modules.cost.service.ICostContractRateService;
 import com.joeableframework.ecwms.modules.cost.service.ICostContractService;
 import com.joeableframework.ecwms.modules.cost.service.ICostRateService;
 import com.joeableframework.ecwms.modules.cost.service.ICostService;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -47,8 +51,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Objects;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -57,10 +61,12 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class CostContractFacade implements ICostContractFacade {
 
-    private final BaseAccess access;
-    private final InboundCatalog partners;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
+    private final PartnerCatalog partnerCatalog;
     private final StockCapacity stockCapacity;
-    private final CostTerms terms;
+    private final IWarehouseService warehouseService;
     private final ICustomerService customerService;
     private final ICostContractService costContractService;
     private final ICostContractRateService costContractRateService;
@@ -76,7 +82,7 @@ public class CostContractFacade implements ICostContractFacade {
     }
 
     private List<CostContractDetail> rows(List<CostContract> contracts) {
-        var warehouseNames = terms.warehouseNames(contracts.stream().map(CostContract::getWarehouseId).distinct().toList());
+        var warehouseNames = warehouseService.listNamesByIds(contracts.stream().map(CostContract::getWarehouseId).distinct().toList());
         var customerIds = contracts.stream().flatMap(row ->
                 Stream.of(row.getEntrusterId(), row.getShipperId(), row.getCostCustomerId()))
                 .filter(Objects::nonNull).distinct().toList();
@@ -90,7 +96,7 @@ public class CostContractFacade implements ICostContractFacade {
             row.setCostCustomerName(customers.get(contract.getCostCustomerId()));
             return row;
         }).toList();
-        access.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return rows;
     }
 
@@ -117,19 +123,19 @@ public class CostContractFacade implements ICostContractFacade {
 
     @Override
     public R<List<CostContractOption>> doOptions(String warehouseId) {
-        access.requireWarehouse(warehouseId);
+        dataAccessScope.requireWarehouse(warehouseId);
         return R.ok(costContractService.listOptions(warehouseId).stream().map(costContractConvert::toOption).toList());
     }
 
     @Override
     public R<PageResult<BaseOption>> doPartners(BaseOptionQuery query) {
-        return R.ok(partners.partners(query));
+        return R.ok(partnerCatalog.partners(query));
     }
 
     @Override
     public R<CostContractPeriod> doPeriods(String costContractId, LocalDate date) {
         var contract = visible(costContractId);
-        var warehouse = access.visibleWarehouse(contract.getWarehouseId());
+        var warehouse = dataAccessScope.visibleWarehouse(contract.getWarehouseId());
         var period = CostPeriod.of(contract, date);
         var result = new CostContractPeriod();
         result.setStart(period.start());
@@ -150,7 +156,7 @@ public class CostContractFacade implements ICostContractFacade {
         contract.setRevisionNo(1);
         var links = param.getRates().stream().map(costContractRateConvert::toEntity).toList();
         check(contract, links);
-        CostTerms.saveUnique("uk_cost_contract_revision", () -> costContractService.save(contract));
+        CostUniqueKey.saveUnique("uk_cost_contract_revision", () -> costContractService.save(contract));
         saveLinks(contract, links);
         return R.ok(contract.getCostContractId());
     }
@@ -186,7 +192,7 @@ public class CostContractFacade implements ICostContractFacade {
         }
         var contract = costContractConvert.toRevision(source);
         contract.setRevisionNo(costContractService.getLastRevision(source.getContractNo()) + 1);
-        CostTerms.saveUnique("uk_cost_contract_revision", () -> costContractService.save(contract));
+        CostUniqueKey.saveUnique("uk_cost_contract_revision", () -> costContractService.save(contract));
         saveLinks(contract, links(source.getCostContractId()).stream().map(costContractRateConvert::toRevision).toList());
         return R.ok(contract.getCostContractId());
     }
@@ -233,7 +239,7 @@ public class CostContractFacade implements ICostContractFacade {
             return;
         }
         var prior = costContractService.getPreviousForUpdate(contract.getContractNo(), contract.getRevisionNo());
-        access.requireVisible(prior.getSysOrgCode(), prior.getCreateId());
+        dataAccessScope.requireVisible(prior.getSysOrgCode(), prior.getCreateId());
         var start = contract.getEffectiveStartTime();
         if (!start.isAfter(prior.getEffectiveStartTime())) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "新版生效日须晚于前版生效日");
@@ -265,15 +271,17 @@ public class CostContractFacade implements ICostContractFacade {
     }
 
     private void check(CostContract contract, List<CostContractRate> links) {
-        CostTerms.checkDates(contract.getEffectiveStartTime(), contract.getEffectiveEndTime());
-        access.requireService(contract.getWarehouseId(), contract.getEntrusterId());
-        access.requireCurrency(contract.getCurrencyCode());
-        partners.requirePartner(contract.getEntrusterId(), contract.getShipperId(), CustomerTypeEnum.SHIPPER);
+        if (contract.getEffectiveEndTime() != null && !contract.getEffectiveEndTime().isAfter(contract.getEffectiveStartTime())) {
+            throw new BusinessException(ResultCode.INVALID_ARGUMENT, "截止日必须晚于生效日，且不包含截止日");
+        }
+        dataAccessScope.requireService(contract.getWarehouseId(), contract.getEntrusterId());
+        standardDataValidator.requireCurrency(contract.getCurrencyCode());
+        partnerCatalog.requirePartner(contract.getEntrusterId(), contract.getShipperId(), CustomerTypeEnum.SHIPPER);
         if (contract.getIeTag() == CostDirectionEnum.EXPENSE) {
             if (contract.getServiceRole() == null) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "支出合同须指定服务角色");
             }
-            partners.requirePartner(contract.getEntrusterId(), contract.getCostCustomerId(),
+            partnerCatalog.requirePartner(contract.getEntrusterId(), contract.getCostCustomerId(),
                     "CARRIER".equals(contract.getServiceRole()) ? CustomerTypeEnum.CARRIER : CustomerTypeEnum.PROVIDER);
         } else {
             if (contract.getServiceRole() != null) {
@@ -284,7 +292,7 @@ public class CostContractFacade implements ICostContractFacade {
                 var customer = customerService.getOptById(contract.getCostCustomerId())
                         .filter(row -> Boolean.TRUE.equals(row.getEnabled()))
                         .orElseThrow(() -> new BusinessException(ResultCode.INVALID_ARGUMENT, "结算客户不可用"));
-                access.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
+                dataAccessScope.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
             }
         }
         var rates = rateMap(links);
@@ -293,7 +301,7 @@ public class CostContractFacade implements ICostContractFacade {
         }
         for (var link : links) {
             var rate = rates.get(link.getCostRateId());
-            access.requireVisible(rate.getSysOrgCode(), rate.getCreateId());
+            dataAccessScope.requireVisible(rate.getSysOrgCode(), rate.getCreateId());
             checkRate(contract, link, rate);
         }
     }
@@ -323,7 +331,7 @@ public class CostContractFacade implements ICostContractFacade {
 
     private CostContract visible(String id) {
         var contract = costContractService.getOptById(id).orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        access.requireVisible(contract.getSysOrgCode(), contract.getCreateId());
+        dataAccessScope.requireVisible(contract.getSysOrgCode(), contract.getCreateId());
         return contract;
     }
 

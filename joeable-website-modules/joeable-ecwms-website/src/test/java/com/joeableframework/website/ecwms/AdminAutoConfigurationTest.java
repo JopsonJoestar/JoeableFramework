@@ -12,8 +12,9 @@ import com.joeableframework.admin.modules.basedata.convert.SysFileConvert;
 import com.joeableframework.admin.modules.basedata.facade.ISysDictFacade;
 import com.joeableframework.admin.modules.basedata.facade.ISysDictItemFacade;
 import com.joeableframework.admin.modules.basedata.facade.ISysFileFacade;
-import com.joeableframework.admin.modules.basedata.facade.impl.SysDictEnumRegistry;
-import com.joeableframework.admin.modules.basedata.facade.impl.SysFileRecorder;
+import com.joeableframework.admin.modules.basedata.facade.support.SysDictEnumRegistry;
+import com.joeableframework.admin.modules.basedata.file.SysFileRecorder;
+import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictItemMapper;
 import com.joeableframework.admin.modules.basedata.mapper.SysDictMapper;
 import com.joeableframework.admin.modules.basedata.mapper.SysFileMapper;
@@ -29,7 +30,7 @@ import com.joeableframework.admin.modules.logging.facade.ISysLogFacade;
 import com.joeableframework.admin.modules.logging.filter.TraceIdFilter;
 import com.joeableframework.admin.modules.logging.mapper.SysLogMapper;
 import com.joeableframework.admin.modules.logging.mapper.SysLoginLogMapper;
-import com.joeableframework.admin.modules.logging.recorder.SysLogRecordService;
+import com.joeableframework.admin.modules.logging.recorder.AdminSysLogWriter;
 import com.joeableframework.admin.modules.logging.recorder.SysLoginLogRecorder;
 import com.joeableframework.admin.modules.logging.service.ISysLogService;
 import com.joeableframework.admin.modules.rights.controller.SysOrgController;
@@ -69,21 +70,23 @@ import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.rights.validation.SysResValidator;
 import com.joeableframework.admin.modules.system.audit.LoginAuditAdvice;
 import com.joeableframework.admin.modules.system.audit.LoginAuditRecorder;
-import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
 import com.joeableframework.admin.modules.system.controller.LoginController;
 import com.joeableframework.admin.modules.system.controller.ProfileController;
 import com.joeableframework.admin.modules.system.convert.LoginAuditConvert;
 import com.joeableframework.admin.modules.system.convert.ProfileConvert;
 import com.joeableframework.admin.modules.system.facade.ILoginFacade;
 import com.joeableframework.admin.modules.system.facade.IProfileFacade;
+import com.joeableframework.admin.modules.system.security.AdminUserDetailsLoader;
 import com.joeableframework.admin.modules.system.security.BearerTokenAuthenticationProvider;
-import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
 import com.joeableframework.admin.modules.system.session.LoginCredentialStore;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import com.joeableframework.core.logging.ISysLogRecordService;
 import com.joeableframework.core.logging.SysLogAspect;
 import com.joeableframework.core.logging.SysLogRecorder;
+import com.joeableframework.website.ecwms.config.AdminFileAccessAdapter;
+import com.joeableframework.website.ecwms.config.EcwmsDirectory;
 import jakarta.validation.Validator;
+import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.dromara.x.file.storage.core.FileStorageService;
 import org.dromara.x.file.storage.core.recorder.FileRecorder;
@@ -92,8 +95,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.joeableframework.website.ecwms.config.EcwmsDirectory;
-import com.joeableframework.website.ecwms.config.EcwmsFiles;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.ApplicationContext;
@@ -106,7 +107,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.web.SpringJUnitWebConfig;
 
-import javax.sql.DataSource;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -118,7 +118,7 @@ import static org.mockito.Mockito.mock;
 @MockitoBean(types = LettuceConnectionFactory.class)
 class AdminAutoConfigurationTest {
 
-    @Import({EcwmsDirectory.class, EcwmsFiles.class})
+    @Import({EcwmsDirectory.class, AdminFileAccessAdapter.class})
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {DruidDataSourceAutoConfigure.class, DataSourceAutoConfiguration.class})
     static class TestConfiguration {
@@ -135,7 +135,7 @@ class AdminAutoConfigurationTest {
                 .isSameAs(context.getBean(SysFileRecorder.class));
         assertThat(context.getBean(AccountCredentialRevoker.class)).isSameAs(context.getBean(LoginCredentialStore.class));
         assertThat(context.getBean(LoginAuditRecorder.class)).isSameAs(context.getBean(SysLoginLogRecorder.class));
-        assertThat(context.getBean(ISysLogRecordService.class)).isSameAs(context.getBean(SysLogRecordService.class));
+        assertThat(context.getBean(ISysLogRecordService.class)).isSameAs(context.getBean(AdminSysLogWriter.class));
         for (Class<?> type : List.of(SysDictController.class, SysDictItemController.class, SysDictEnumRegistry.class,
                 FileStorageService.class, FileRecorder.class,
                 SysFileController.class, ISysFileFacade.class, ISysFileService.class, ISysFilePartService.class,
@@ -145,7 +145,7 @@ class AdminAutoConfigurationTest {
                 AdminLoginProperties.class, LoginController.class, ILoginFacade.class, LoginAuditAdvice.class,
                 AccountCredentialRevoker.class, LoginAuditRecorder.class,
                 ProfileController.class, IProfileFacade.class,
-                LoginUserDetailsService.class, LoginCredentialStore.class, GlobalExceptionHandler.class,
+                AdminUserDetailsLoader.class, LoginCredentialStore.class, GlobalExceptionHandler.class,
                 RightsExceptionHandler.class, ISysRightsExtraService.class,
                 SysUserController.class, ISysUserFacade.class, ISysUserService.class,
                 SysOrgController.class, ISysOrgFacade.class, ISysOrgService.class,

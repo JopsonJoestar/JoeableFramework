@@ -1,19 +1,17 @@
 package com.joeableframework.admin.modules.designer.service.impl;
 
 import cn.hutool.core.util.StrUtil;
-import com.joeableframework.core.domain.page.PageResult;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.joeableframework.admin.modules.basedata.service.SysFileReference;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.joeableframework.admin.modules.basedata.file.SysFileReference;
 import com.joeableframework.admin.modules.designer.domain.dto.param.SysReportPageQuery;
 import com.joeableframework.admin.modules.designer.domain.entity.SysReport;
 import com.joeableframework.admin.modules.designer.mapper.SysReportMapper;
 import com.joeableframework.admin.modules.designer.service.ISysReportService;
+import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.mybatisplus.service.CrudService;
-import com.joeableframework.security.util.SecurityUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.LocalDateTime;
+
 import java.util.List;
 
 @Service

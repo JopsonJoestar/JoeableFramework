@@ -7,8 +7,8 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocnerCountMethodEnum;
 import com.joeableframework.ecwms.common.enums.LocnerCountStatusEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.locner.convert.LocnerCountConvert;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.CountActionParam;
 import com.joeableframework.ecwms.modules.locner.domain.dto.param.CountRecordParam;
@@ -22,9 +22,15 @@ import com.joeableframework.ecwms.modules.locner.domain.dto.result.LocnerCountDe
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerCount;
 import com.joeableframework.ecwms.modules.locner.domain.entity.LocnerCountItem;
 import com.joeableframework.ecwms.modules.locner.facade.ILocnerCountFacade;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerCountCatalog;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerCountPosting;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerCountRoundTracker;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerCountScope;
+import com.joeableframework.ecwms.modules.locner.facade.support.LocnerCountViewAssembler;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.locner.service.ILocnerCountService;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
@@ -34,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -41,32 +48,32 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LocnerCountFacade implements ILocnerCountFacade {
 
-    private final BaseAccess access;
-    private final StockCapacity capacity;
-    private final StockLedger ledger;
+    private final DataAccessScope dataAccessScope;
+    private final StockCapacity stockCapacity;
+    private final StockLedger stockLedger;
     private final ILocnerCountService countService;
-    private final LocnerCountConvert convert;
-    private final CountScope scope;
-    private final CountRounds rounds;
-    private final CountViews views;
-    private final CountGuard guard;
-    private final CountCatalog catalog;
-    private final CountPosting posting;
+    private final LocnerCountConvert locnerCountConvert;
+    private final LocnerCountScope locnerCountScope;
+    private final LocnerCountRoundTracker locnerCountRoundTracker;
+    private final LocnerCountViewAssembler locnerCountViewAssembler;
+    private final LocnerCountGuard locnerCountGuard;
+    private final LocnerCountCatalog locnerCountCatalog;
+    private final LocnerCountPosting locnerCountPosting;
 
     @Override
     public R<PageResult<LocnerCountDetail>> doPageGrid(LocnerCountPageQuery query) {
         var page = countService.listPage(query);
-        return R.ok(new PageResult<>(views.summaries(page.getItems()), page.getTotal()));
+        return R.ok(new PageResult<>(locnerCountViewAssembler.summaries(page.getItems()), page.getTotal()));
     }
 
     @Override
     public R<LocnerCountDetail> doGetById(String locnerCountId, String barcode) {
-        return R.ok(views.detail(visible(locnerCountId), barcode, true));
+        return R.ok(locnerCountViewAssembler.detail(visible(locnerCountId), barcode, true));
     }
 
     @Override
     public R<List<LocnerCountDetail>> doTasks(String warehouseId) {
-        access.requireWarehouse(warehouseId);
+        dataAccessScope.requireWarehouse(warehouseId);
         var user = SecurityUtil.requireLoginUser();
         var tasks = countService.list(Wrappers.<LocnerCount>lambdaQuery()
                 .eq(LocnerCount::getWarehouseId, warehouseId)
@@ -74,15 +81,15 @@ public class LocnerCountFacade implements ILocnerCountFacade {
                 .eq(LocnerCount::getLocnerCountStatus, LocnerCountStatusEnum.PLANNED)
                 .and(q -> q.isNull(LocnerCount::getCounterId).or().eq(LocnerCount::getCounterId, user.getSysUserId()))
                 .orderByAsc(LocnerCount::getPlannedTime));
-        return R.ok(views.summaries(tasks.stream().filter(task ->
-                BaseAccess.visible(user, task.getSysOrgCode(), task.getCreateId())).toList()));
+        return R.ok(locnerCountViewAssembler.summaries(tasks.stream().filter(task ->
+                DataAccessScope.visible(user, task.getSysOrgCode(), task.getCreateId())).toList()));
     }
 
     @Override
     public R<LocnerCountDetail> doDetail(String locnerCountId, String barcode) {
         var count = visible(locnerCountId);
         requireCounter(count);
-        return R.ok(views.detail(count, barcode, false));
+        return R.ok(locnerCountViewAssembler.detail(count, barcode, false));
     }
 
     @Override
@@ -90,15 +97,15 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         var count = visible(locnerCountId);
         requireCounter(count);
         requireStatus(count, LocnerCountStatusEnum.PLANNED);
-        return R.ok(catalog.options(count, barcode));
+        return R.ok(locnerCountCatalog.options(count, barcode));
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doCreate(LocnerCountCreateParam param) {
-        var warehouse = capacity.lockWarehouse(param.getWarehouseId());
-        var count = convert.toEntity(param);
-        scope.validate(count);
+        var warehouse = stockCapacity.lockWarehouse(param.getWarehouseId());
+        var count = locnerCountConvert.toEntity(param);
+        locnerCountScope.validate(count);
         count.setLocnerCountNo(countService.getNextNumber(warehouse));
         count.setSysOrgCode(warehouse.getSysOrgCode());
         if (!countService.save(count)) {
@@ -112,13 +119,17 @@ public class LocnerCountFacade implements ILocnerCountFacade {
     public R<String> doUpdateById(LocnerCountUpdateParam param) {
         var count = lock(param.getLocnerCountId()).getCount();
         requireStatus(count, LocnerCountStatusEnum.DRAFT);
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         if (!count.getWarehouseId().equals(param.getWarehouseId())) {
             throw new BusinessException(ResultCode.IMMUTABLE_FIELD, "盘点仓库不可更改");
         }
-        convert.toEntity(param, count);
-        scope.validate(count);
-        MoveFrozenStocks.updated(countService.updateById(count));
+        locnerCountConvert.toEntity(param, count);
+        locnerCountScope.validate(count);
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok(count.getLocnerCountId());
     }
 
@@ -128,13 +139,17 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         var work = lock(param.getLocnerCountId());
         var count = work.getCount();
         requireStatus(count, LocnerCountStatusEnum.DRAFT);
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
-        guard.checkRead(count.getWarehouseId());
-        var lines = scope.snapshot(count, work.getWarehouse(), null);
-        rounds.saveLines(lines);
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locnerCountGuard.checkRead(count.getWarehouseId());
+        var lines = locnerCountScope.snapshot(count, work.getWarehouse(), null);
+        locnerCountRoundTracker.saveLines(lines);
         count.setLocnerCountStatus(LocnerCountStatusEnum.PLANNED);
         count.setPlannedTime(LocalDateTime.now());
-        MoveFrozenStocks.updated(countService.updateById(count));
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -145,15 +160,19 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         requireStatus(count, LocnerCountStatusEnum.PLANNED);
         if (count.getCounterId() == null) {
             if (count.getLocnerCountMethod() != LocnerCountMethodEnum.BLIND) {
-                guard.checkRead(count.getWarehouseId());
+                locnerCountGuard.checkRead(count.getWarehouseId());
             }
-            MoveFrozenStocks.version(param.getVersion(), count.getVersion());
+            if (!Objects.equals(param.getVersion(), count.getVersion())) {
+                throw new BusinessException(ResultCode.VERSION_CONFLICT);
+            }
             count.setCounterId(SecurityUtil.requireLoginUser().getSysUserId());
-            MoveFrozenStocks.updated(countService.updateById(count));
+            if (!countService.updateById(count)) {
+                throw new BusinessException(ResultCode.VERSION_CONFLICT);
+            }
         } else {
             requireCounter(count);
         }
-        return R.ok(views.detail(count, null, false));
+        return R.ok(locnerCountViewAssembler.detail(count, null, false));
     }
 
     @Override
@@ -162,15 +181,19 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         var work = lock(param.getLocnerCountId());
         var count = work.getCount();
         requireCounter(count);
-        var hash = ledger.hash(param);
-        if (rounds.recorded(count, param.getRequestKey(), hash)) {
-            return R.ok(views.detail(count, null, false));
+        var hash = stockLedger.hash(param);
+        if (locnerCountRoundTracker.recorded(count, param.getRequestKey(), hash)) {
+            return R.ok(locnerCountViewAssembler.detail(count, null, false));
         }
         requireStatus(count, LocnerCountStatusEnum.PLANNED);
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
-        rounds.record(count, work.getWarehouse(), param, hash);
-        MoveFrozenStocks.updated(countService.updateById(count));
-        return R.ok(views.detail(count, null, false));
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locnerCountRoundTracker.record(count, work.getWarehouse(), param, hash);
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        return R.ok(locnerCountViewAssembler.detail(count, null, false));
     }
 
     @Override
@@ -179,15 +202,19 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         var work = lock(param.getLocnerCountId());
         var count = work.getCount();
         requireStatus(count, LocnerCountStatusEnum.COUNTED);
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
-        guard.checkRead(count.getWarehouseId());
-        var rows = rounds.items(count.getLocnerCountId());
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locnerCountGuard.checkRead(count.getWarehouseId());
+        var rows = locnerCountRoundTracker.items(count.getLocnerCountId());
         var ids = param.getCountGroupIds() == null || param.getCountGroupIds().isEmpty()
                 ? rows.stream().map(LocnerCountItem::getCountGroupId).collect(Collectors.toSet())
                 : Set.copyOf(param.getCountGroupIds());
-        rounds.refresh(count, work.getWarehouse(), rows, ids);
-        MoveFrozenStocks.updated(countService.updateById(count));
-        return R.ok(views.detail(count, null, true));
+        locnerCountRoundTracker.refresh(count, work.getWarehouse(), rows, ids);
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        return R.ok(locnerCountViewAssembler.detail(count, null, true));
     }
 
     @Override
@@ -195,28 +222,32 @@ public class LocnerCountFacade implements ILocnerCountFacade {
     public R<LocnerCountDetail> doSettle(CountSettleParam param) {
         var work = lock(param.getLocnerCountId());
         var count = work.getCount();
-        guard.checkRead(count.getWarehouseId());
-        var hash = ledger.hash(param);
+        locnerCountGuard.checkRead(count.getWarehouseId());
+        var hash = stockLedger.hash(param);
         if (param.getRequestKey().equals(count.getSettleKey())) {
             if (!hash.equals(count.getSettleHash())) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "该审核执行键已用于不同内容");
             }
-            return R.ok(views.detail(count, null, true));
+            return R.ok(locnerCountViewAssembler.detail(count, null, true));
         }
         requireStatus(count, LocnerCountStatusEnum.COUNTED);
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
-        var rows = rounds.items(count.getLocnerCountId());
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        var rows = locnerCountRoundTracker.items(count.getLocnerCountId());
         // 漂移组必须提交新的复盘任务。此次请求正常返回待盘状态，不执行差异过账。
-        if (!rounds.refresh(count, work.getWarehouse(), rows, Set.of())) {
-            posting.settle(count, work.getWarehouse(), rows, param);
+        if (!locnerCountRoundTracker.refresh(count, work.getWarehouse(), rows, Set.of())) {
+            locnerCountPosting.settle(count, work.getWarehouse(), rows, param);
             count.setLocnerCountStatus(LocnerCountStatusEnum.COMPLETED);
             count.setAuditId(SecurityUtil.requireLoginUser().getSysUserId());
             count.setAuditTime(LocalDateTime.now());
             count.setSettleKey(param.getRequestKey());
             count.setSettleHash(hash);
         }
-        MoveFrozenStocks.updated(countService.updateById(count));
-        return R.ok(views.detail(count, null, true));
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        return R.ok(locnerCountViewAssembler.detail(count, null, true));
     }
 
     @Override
@@ -228,13 +259,17 @@ public class LocnerCountFacade implements ILocnerCountFacade {
                 || count.getLocnerCountStatus() == LocnerCountStatusEnum.VOID) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "已结束的盘点单不可作废");
         }
-        MoveFrozenStocks.version(param.getVersion(), count.getVersion());
+        if (!Objects.equals(param.getVersion(), count.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         // 作废仅释放本单冻结，不返回账面数据。已领取盲盘且有作废权限的人员也可以终止任务。
         if (Boolean.TRUE.equals(count.getFreezeScope())) {
-            posting.release(count, work.getWarehouse(), rounds.items(count.getLocnerCountId()));
+            locnerCountPosting.release(count, work.getWarehouse(), locnerCountRoundTracker.items(count.getLocnerCountId()));
         }
         count.setLocnerCountStatus(LocnerCountStatusEnum.VOID);
-        MoveFrozenStocks.updated(countService.updateById(count));
+        if (!countService.updateById(count)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -242,8 +277,8 @@ public class LocnerCountFacade implements ILocnerCountFacade {
         var count = countService.getOptById(id)
                 .filter(row -> row.getParentCountId() == null)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "未找到盘点单"));
-        access.requireVisible(count.getSysOrgCode(), count.getCreateId());
-        access.requireWarehouse(count.getWarehouseId());
+        dataAccessScope.requireVisible(count.getSysOrgCode(), count.getCreateId());
+        dataAccessScope.requireWarehouse(count.getWarehouseId());
         return count;
     }
 
@@ -254,10 +289,8 @@ public class LocnerCountFacade implements ILocnerCountFacade {
     }
 
     private Work lock(String id) {
-        var warehouse = capacity.lockWarehouse(visible(id).getWarehouseId());
-        var count = countService.getOneOpt(Wrappers.<LocnerCount>lambdaQuery()
-                        .eq(LocnerCount::getLocnerCountId, id).eq(LocnerCount::getWarehouseId, warehouse.getWarehouseId())
-                        .isNull(LocnerCount::getParentCountId).last("FOR UPDATE"))
+        var warehouse = stockCapacity.lockWarehouse(visible(id).getWarehouseId());
+        var count = countService.getRootForUpdate(warehouse.getWarehouseId(), id)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "未找到盘点单"));
         return new Work(warehouse, count);
     }

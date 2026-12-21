@@ -1,8 +1,8 @@
-import type { LocinOrderDetail } from '../src/api/locin/job/model';
+import type { LocinOrderDetail } from '../src/api/locin/order/model';
 
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { useOrderPrint } from '../src/views/locin/components/use-order-print';
+import { useLocinOrderPrint } from '../src/views/locin/order/use-locin-order-print';
 
 const { post, permissions, resolve, warning } = vi.hoisted(() => ({
   post: vi.fn(),
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it('入库订单交给公共预览，进行中的点击只运行一次', async () => {
-  const { printOrder, printing } = useOrderPrint();
+  const { printOrder, printing } = useLocinOrderPrint();
   post.mockResolvedValueOnce({ runId: 'result' });
   const first = printOrder(order);
   expect(printing.value).toBe(true);
@@ -69,7 +69,7 @@ it('入库订单交给公共预览，进行中的点击只运行一次', async (
 it.each(['Print', 'GetById'])(
   '缺少 %s 或未审核时不打开窗口',
   async (action) => {
-    const { printOrder } = useOrderPrint();
+    const { printOrder } = useLocinOrderPrint();
     await printOrder({ ...order, locinStatus: 0 });
     permissions.delete(`Ecwms:Locin:Order:${action}`);
     await printOrder(order);
@@ -78,7 +78,7 @@ it.each(['Print', 'GetById'])(
   },
 );
 it('被浏览器拦截时不运行报表，服务端拒绝时关闭空窗口', async () => {
-  const { printOrder, printing } = useOrderPrint();
+  const { printOrder, printing } = useLocinOrderPrint();
   vi.mocked(window.open).mockReturnValueOnce(null);
   await printOrder(order);
   expect(warning).toHaveBeenCalledWith('designer.allowPopup');

@@ -57,7 +57,7 @@
 ### 存储与事务回滚
 
 1. 将标准化的 PNG 交给 [Admin 通用上传器](../basedata/sys-file.md#服务端接入)。XFile 在 `avatars/` 保存 256 × 256 头像和 72 × 72 PNG 缩略图。
-2. [SysFileRecorder](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/facade/impl/SysFileRecorder.java)登记文件，Facade 在同一事务内更新用户的头像 ID。
+2. [SysFileRecorder](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/file/SysFileRecorder.java)登记文件，Facade 在同一事务内更新用户的头像 ID。
 3. 头像引用写入冲突会使同一事务中的登记回滚，通用上传器按[上传事务规则](../basedata/sys-file.md#服务端接入)清理刚写入的头像及缩略图。
 
 ### 读取和解除关联

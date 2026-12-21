@@ -8,7 +8,7 @@ import {
   selectDefault,
   tabs,
   validateDetails,
-} from '../src/views/basedata/customer/components/details';
+} from '../src/views/basedata/customer/customer-details';
 
 function bank(currencyCode: string, customerBankId: string): CustomerBank {
   return {

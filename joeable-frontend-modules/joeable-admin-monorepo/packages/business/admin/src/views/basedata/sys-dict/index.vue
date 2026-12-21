@@ -68,8 +68,8 @@ import {
   listSysDictItems,
   setSysDictItemEnabled,
 } from '../../../api/basedata/sys-dict-item';
-import SysDictBadges from './components/badges.vue';
-import SysDictEditor from './components/editor.vue';
+import SysDictBadges from './components/sys-dict-badges.vue';
+import SysDictEditor from './components/sys-dict-editor.vue';
 
 defineOptions({ name: 'SysDict' });
 

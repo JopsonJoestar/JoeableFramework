@@ -3,7 +3,7 @@ import type { VxeTableGridOptions } from '@joeable/core/adapter/vxe-table';
 import type { JoeTableActionItem } from '@joeable/ui';
 
 import type { SysFileRow } from '../../../api/basedata/sys-file/model';
-import type { FileFilters } from './utils/file-util';
+import type { FileFilters } from './sys-file-presentation';
 
 import { computed, ref, shallowRef, watch } from 'vue';
 
@@ -36,10 +36,14 @@ import {
   downloadSysFile,
   getSysFilePage,
 } from '../../../api/basedata/sys-file';
-import FileThumbnail from './components/file-thumbnail.vue';
-import SysFilePreviewModal from './components/preview-modal.vue';
-import SysFileUploadModal from './components/upload-modal.vue';
-import { buildFileQuery, formatFileSize, previewType } from './utils/file-util';
+import SysFilePreviewModal from './components/sys-file-preview-modal.vue';
+import FileThumbnail from './components/sys-file-thumbnail.vue';
+import SysFileUploadModal from './components/sys-file-upload-modal.vue';
+import {
+  buildFileQuery,
+  formatFileSize,
+  previewType,
+} from './sys-file-presentation';
 
 defineOptions({ name: 'SysFile' });
 

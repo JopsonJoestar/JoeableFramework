@@ -4,10 +4,10 @@ import cn.hutool.core.io.IORuntimeException;
 import com.joeableframework.admin.common.constant.AdminConstant;
 import com.joeableframework.admin.modules.basedata.convert.SysFileConvert;
 import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
-import com.joeableframework.admin.modules.rights.facade.ISysUserAvatarFacade;
 import com.joeableframework.admin.modules.rights.credential.AccountCredentialRevoker;
 import com.joeableframework.admin.modules.rights.domain.entity.SysUser;
 import com.joeableframework.admin.modules.rights.event.SysUserDisplayChanged;
+import com.joeableframework.admin.modules.rights.facade.ISysUserAvatarFacade;
 import com.joeableframework.admin.modules.rights.handler.RightsExceptionHandler;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
 import com.joeableframework.admin.modules.system.controller.ProfileController;
@@ -16,10 +16,12 @@ import com.joeableframework.admin.modules.system.domain.dto.param.ProfileChangeP
 import com.joeableframework.admin.modules.system.facade.ILoginFacade;
 import com.joeableframework.admin.modules.system.facade.IProfileFacade;
 import com.joeableframework.admin.modules.system.facade.impl.ProfileFacade;
-import com.joeableframework.admin.modules.system.security.LoginUserDetailsService;
+import com.joeableframework.admin.modules.system.security.AdminUserDetailsLoader;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import com.joeableframework.security.principal.LoginUserDetails;
+import javax.imageio.ImageIO;
+import javax.sql.DataSource;
 import org.dromara.x.file.storage.core.FileInfo;
 import org.dromara.x.file.storage.core.FileStorageService;
 import org.dromara.x.file.storage.core.exception.FileStorageRuntimeException;
@@ -43,8 +45,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
-import javax.imageio.ImageIO;
-import javax.sql.DataSource;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -103,7 +103,7 @@ class ProfileTest {
         account.setSysUserPwd(encoder.encode("short"));
         when(users.getOptById("me")).thenReturn(Optional.of(account));
         when(users.getBySysUserCode("staff")).thenReturn(Optional.of(account));
-        var provider = new DaoAuthenticationProvider(new LoginUserDetailsService(users));
+        var provider = new DaoAuthenticationProvider(new AdminUserDetailsLoader(users));
         provider.setPasswordEncoder(encoder);
         facade = new ProfileFacade(users, Mappers.getMapper(ProfileConvert.class), mock(ISysUserAvatarFacade.class),
                 new SysFileUploader(storage, Mappers.getMapper(SysFileConvert.class)), loginFacade, new ProviderManager(provider), encoder, credentials, events);

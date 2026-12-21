@@ -6,26 +6,28 @@ import com.joeableframework.ecwms.common.enums.StockStageEnum;
 import com.joeableframework.ecwms.common.enums.WareZoneModeEnum;
 import com.joeableframework.ecwms.common.enums.WareZoneTypeEnum;
 import com.joeableframework.ecwms.common.enums.WaveStatusEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Unit;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareBin;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Warehouse;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import com.joeableframework.ecwms.modules.locout.convert.ExecutionConvert;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.ExecutionLineParam;
 import com.joeableframework.ecwms.modules.locout.domain.dto.param.PickConfirmParam;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobPickItem;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobWave;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobGuard;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutJobProgress;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutStockSource;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobPickItemService;
 import com.joeableframework.ecwms.modules.locout.service.ILocoutJobWaveService;
-import com.joeableframework.ecwms.modules.locout.service.LocoutJobProgress;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockEvent;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockItem;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockOrigin;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockUsed;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
@@ -47,14 +49,15 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class LocoutPickingTest {
-    private final OutboundExecution execution = mock(OutboundExecution.class);
+    private final LocoutJobGuard jobGuard = mock(LocoutJobGuard.class);
+    private final LocoutStockSource stockSource = mock(LocoutStockSource.class);
     private final ILocoutJobPickItemService picks = mock(ILocoutJobPickItemService.class);
     private final ILocoutJobWaveService waves = mock(ILocoutJobWaveService.class);
     private final StockLedger ledger = mock(StockLedger.class);
     private final StockCapacity capacity = mock(StockCapacity.class);
     private final LocoutJobProgress progress = mock(LocoutJobProgress.class);
-    private final LocoutPickFacade facade = new LocoutPickFacade(execution, Mappers.getMapper(ExecutionConvert.class),
-            mock(BaseAccess.class), picks, waves, ledger, capacity, progress);
+    private final LocoutPickFacade facade = new LocoutPickFacade(jobGuard, stockSource, Mappers.getMapper(ExecutionConvert.class),
+            mock(DataAccessScope.class), picks, waves, ledger, capacity, progress);
 
     @Test
     void retryDoesNotRepeatTransferOrAdvanceProgress() {
@@ -108,7 +111,7 @@ class LocoutPickingTest {
         var warehouse = new Warehouse();
         warehouse.setWarehouseId("W");
         warehouse.setTimeZone("Asia/Shanghai");
-        when(execution.lock("W")).thenReturn(warehouse);
+        when(jobGuard.lock("W")).thenReturn(warehouse);
         var wave = new LocoutJobWave();
         wave.setLocoutJobWaveId("wave");
         wave.setLocoutJobWaveNo("WV");
@@ -143,7 +146,7 @@ class LocoutPickingTest {
         bin.setWareBinId(id);
         bin.setWareZoneId(id);
         bin.setWareBinCode(id);
-        when(execution.scanBin("W", id)).thenReturn(bin);
+        when(jobGuard.scanBin("W", id)).thenReturn(bin);
         var zone = new WareZone();
         zone.setEnabled(true);
         zone.setWareZoneMode(WareZoneModeEnum.GENERAL);
@@ -159,7 +162,7 @@ class LocoutPickingTest {
         job.setLocoutJobWaveId("wave");
         job.setLocoutJobId("j" + number);
         job.setBonded(false);
-        when(execution.job("W", job.getLocoutJobId())).thenReturn(job);
+        when(jobGuard.job("W", job.getLocoutJobId())).thenReturn(job);
         var pick = new LocoutJobPickItem();
         pick.setVersion(0L);
         pick.setLocoutJobPickItemId("p" + number);
@@ -174,11 +177,11 @@ class LocoutPickingTest {
         stock.setStockQty(pick.getPlanQty());
         stock.setQtyUnit("011");
         stock.setWareBinId("A");
-        when(execution.held(job, "t" + number, "s" + number, "u" + number, StockStageEnum.STORED,
+        when(stockSource.held(job, "t" + number, "s" + number, "u" + number, StockStageEnum.STORED,
                 pick.getPlanQty())).thenReturn(stock);
         var origin = new StockOrigin();
         origin.setBonded(false);
-        when(execution.origin(stock)).thenReturn(origin);
+        when(stockSource.origin(stock)).thenReturn(origin);
         return pick;
     }
 }

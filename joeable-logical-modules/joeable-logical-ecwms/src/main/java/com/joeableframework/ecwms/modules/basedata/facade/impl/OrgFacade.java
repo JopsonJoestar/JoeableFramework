@@ -2,10 +2,10 @@ package com.joeableframework.ecwms.modules.basedata.facade.impl;
 
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.facade.IOrgFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -13,11 +13,11 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class OrgFacade implements IOrgFacade {
 
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
 
     @Override
     public R<PageResult<BaseOption>> doOptions(BaseOptionQuery query) {
-        var matches = baseAccess.listOrganizations().stream()
+        var matches = dataAccessScope.listOrganizations().stream()
                 .filter(org -> query.getValue() == null ? Boolean.TRUE.equals(org.getEnabled())
                         : org.getSysOrgId().equals(query.getValue()))
                 .filter(org -> query.getKeyword() == null || org.getSysOrgName().contains(query.getKeyword())

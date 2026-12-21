@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '@joeable/core/adapter/vxe-table';
 
 import type { SysLogRow } from '../../../api/logging/sys-log/model';
-import type { LogFilters } from './utils/log-util';
+import type { LogFilters } from './sys-log-query';
 
 import { computed, ref, watch } from 'vue';
 
@@ -21,9 +21,9 @@ import { JoeTableAction } from '@joeable/ui';
 import { Button, Tag } from 'antdv-next';
 
 import { getSysLogPage } from '../../../api/logging/sys-log';
-import { formatLogTime, recentLogDates } from '../utils/log-util';
-import SysLogDetailDrawer from './components/detail-drawer.vue';
-import { buildLogQuery, formatDuration, logResult } from './utils/log-util';
+import { formatLogTime, recentLogDates } from '../shared/detail/log-time';
+import SysLogDetailDrawer from './components/sys-log-detail-drawer.vue';
+import { buildLogQuery, formatDuration, logResult } from './sys-log-query';
 
 defineOptions({ name: 'SysLog' });
 

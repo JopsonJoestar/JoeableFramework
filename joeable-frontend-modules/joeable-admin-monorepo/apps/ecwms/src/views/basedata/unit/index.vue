@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { unitApi } from '#/api/basedata/unit';
 
-import StandardList from './components/standard-list.vue';
+import StandardList from '../shared/standard-data/components/standard-data-list.vue';
 
 defineOptions({ name: 'Unit' });
 </script>

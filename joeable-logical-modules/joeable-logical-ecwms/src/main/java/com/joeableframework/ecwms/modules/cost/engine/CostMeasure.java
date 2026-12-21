@@ -3,13 +3,13 @@ package com.joeableframework.ecwms.modules.cost.engine;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
+import com.joeableframework.ecwms.modules.basedata.catalog.SkuCatalog;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuPackSnapshot;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Unit;
 import com.joeableframework.ecwms.modules.basedata.service.IUnitService;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinPack;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
 import com.joeableframework.ecwms.modules.rule.engine.put.PutRuleEngine;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,12 +17,12 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@Service
+@Component
 @RequiredArgsConstructor
 public class CostMeasure {
 
     private final IUnitService unitService;
-    private final InboundCatalog catalog;
+    private final SkuCatalog skuCatalog;
 
     public BigDecimal convert(BigDecimal value, String source, String target, String packSnapshot) {
         if (value == null || source == null || target == null) {
@@ -32,7 +32,7 @@ public class CostMeasure {
             return value;
         }
         if (packSnapshot != null) {
-            var pack = catalog.readPack(packSnapshot);
+            var pack = skuCatalog.readPack(packSnapshot);
             var from = factor(pack, source);
             var to = factor(pack, target);
             if (from != null && to != null && from.signum() > 0 && to.signum() > 0) {
@@ -48,7 +48,7 @@ public class CostMeasure {
         return result;
     }
 
-    private BigDecimal factor(LocinPack pack, String code) {
+    private BigDecimal factor(SkuPackSnapshot pack, String code) {
         if (pack == null) {
             return null;
         }

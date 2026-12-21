@@ -8,7 +8,7 @@ import {
   buildGrantIndex,
   filterGrantTree,
   grantTargets,
-} from '../src/views/rights/sys-role-auth/utils/tree-util';
+} from '../src/views/rights/sys-role-auth/sys-role-auth-grant-tree';
 
 describe('授权变更视图', () => {
   const base = {

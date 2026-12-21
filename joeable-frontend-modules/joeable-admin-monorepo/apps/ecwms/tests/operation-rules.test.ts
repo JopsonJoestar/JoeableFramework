@@ -7,8 +7,8 @@ import {
   reorder,
   schedule,
   stepOf,
-} from '../src/views/rule/config';
-import { sample } from '../src/views/rule/samples';
+} from '../src/views/rule/shared/configuration/rule-config';
+import { sample } from '../src/views/rule/shared/configuration/rule-samples';
 
 describe('仓储作业规则', () => {
   it('步骤换序保留顺序号范围且不修改原草稿', () => {

@@ -42,7 +42,7 @@
 
 `SysUserService.getBySysUserCode` 使用 `getOneOpt` 查询。未找到账号时按凭证无效处理。验密前匹配多条未删除记录时，`getOneOpt` 抛出 `TooManyResultsException`，由 `GlobalExceptionHandler` 记录异常并返回通用错误。此时不更新失败计数，不签发令牌或登录票据。
 
-`LoginFacade` 向 `loginAuthenticationManager` 提交 `UsernamePasswordAuthenticationToken`。`DaoAuthenticationProvider` 通过 `LoginUserDetailsService` 加载账号并使用项目的 `PasswordEncoder` 验密。`ProviderManager` 在成功后清除密码散列。
+`LoginFacade` 向 `loginAuthenticationManager` 提交 `UsernamePasswordAuthenticationToken`。`DaoAuthenticationProvider` 通过 `AdminUserDetailsLoader` 加载账号并使用项目的 `PasswordEncoder` 验密。`ProviderManager` 在成功后清除密码散列。
 
 验密失败时记录失败计数，验密成功时清零。两种写入都按验密前的版本匹配。冲突时重新读取账号并验密，最多尝试 5 次。同一事务中的账号读取可复用 MyBatis 一级缓存。`version` 为空时条件更新无法命中，密码登录耗尽重试返回 `4103`，票据确认在消费后返回 `4001`。
 

@@ -30,9 +30,12 @@ import { contractOptions, contractPeriods } from '#/api/cost/contract';
 import { calculateRent, rentDetail, rentPage } from '#/api/cost/rent';
 import { CustomerSelect } from '#/components/basedata';
 
-import { contractChoices, warehouse } from '../bill/fields';
-import RentDetail from './detail.vue';
-import { column, label, permission, status } from './summary';
+import {
+  contractChoices,
+  warehouse,
+} from '../shared/billing/cost-billing-fields';
+import RentDetail from './components/cost-rent-detail-drawer.vue';
+import { column, label, permission, status } from './cost-rent-summary';
 
 defineOptions({ name: 'CostRent' });
 

@@ -28,6 +28,7 @@ import { generateCosts, previewCosts } from '#/api/cost/calculate';
 import { contractOptions } from '#/api/cost/contract';
 import { CustomerSelect } from '#/components/basedata';
 
+import Trace from '../bill/components/cost-bill-trace-drawer.vue';
 import {
   billAuth,
   calculateAuth,
@@ -37,10 +38,9 @@ import {
   dict,
   label,
   warehouse,
-} from '../bill/fields';
-import Trace from '../bill/trace.vue';
-import { readyContracts } from './preview';
-import Sources from './sources.vue';
+} from '../shared/billing/cost-billing-fields';
+import Sources from './components/cost-calculate-source-grid.vue';
+import { readyContracts } from './cost-calculate-preview';
 
 defineOptions({ name: 'CostCalculate' });
 const { hasPermission } = useSysRights();

@@ -2,9 +2,8 @@
 import type { VbenFormSchema } from '@joeable/core/adapter/form';
 import type { VxeTableGridOptions } from '@joeable/core/adapter/vxe-table';
 
-import type { ProductQuery } from './components/properties';
-
 import type { SkuRow } from '#/api/basedata/sku/model';
+import type { ProductQuery } from '#/components/basedata/sku-properties';
 import type { CatalogList } from '#/components/basedata/use-catalog-editor';
 
 import { computed, markRaw, ref } from 'vue';
@@ -23,15 +22,15 @@ import {
 } from '#/api/basedata/sku';
 import { CountrySelect, CustomerSelect } from '#/components/basedata';
 import CatalogGrid from '#/components/basedata/catalog-grid.vue';
-import { useCatalogRecord } from '#/components/basedata/use-catalog-editor';
-
-import SkuEditor from './components/editor.vue';
 import {
   productFilters,
   propertyLabel,
   queryField,
   useProductFields,
-} from './components/properties';
+} from '#/components/basedata/sku-properties';
+import { useCatalogRecord } from '#/components/basedata/use-catalog-editor';
+
+import SkuEditor from './components/sku-editor.vue';
 
 defineOptions({ name: 'Sku' });
 const list = ref<CatalogList>();

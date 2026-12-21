@@ -59,4 +59,10 @@ public class VehicleService extends CrudService<VehicleMapper, Vehicle> implemen
         var page = getBaseMapper().selectOptions(Page.of(query.getPage(), query.getPageSize()), query);
         return new PageResult<>(page.getRecords(), page.getTotal());
     }
+
+    @Override
+    public Optional<Vehicle> getEnabledByNoForUpdate(String vehicleNo) {
+        return getOneOpt(Wrappers.<Vehicle>lambdaQuery()
+                .eq(Vehicle::getVehicleNo, vehicleNo).eq(Vehicle::getEnabled, true).last("FOR UPDATE"));
+    }
 }

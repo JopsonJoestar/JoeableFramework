@@ -20,8 +20,8 @@ import java.util.List;
 public class PackService extends CrudService<PackMapper, Pack> implements IPackService {
 
     @Override
-    public boolean existsInboundReference(String packId) {
-        return getBaseMapper().existsInboundReference(packId);
+    public boolean existsLocinOrStockReference(String packId) {
+        return getBaseMapper().existsLocinOrStockReference(packId);
     }
 
     @Override

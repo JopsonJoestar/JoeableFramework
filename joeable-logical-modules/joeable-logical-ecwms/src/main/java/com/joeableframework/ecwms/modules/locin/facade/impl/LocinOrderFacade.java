@@ -7,23 +7,29 @@ import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
 import com.joeableframework.ecwms.common.enums.LocinStatusEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.PartnerCatalog;
+import com.joeableframework.ecwms.modules.basedata.catalog.SkuCatalog;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.param.SkuCatalogQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuCatalogDetail;
 import com.joeableframework.ecwms.modules.locin.convert.LocinOrderConvert;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderActionParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderAuditParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderCreateParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinOrderUpdateParam;
-import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinProductQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinOrderDetail;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinProduct;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJob;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinOrder;
 import com.joeableframework.ecwms.modules.locin.facade.ILocinOrderFacade;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinCatalog;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinExtFields;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinOrderItemAssembler;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobService;
+import com.joeableframework.ecwms.modules.locin.service.ILocinOrderItemService;
 import com.joeableframework.ecwms.modules.locin.service.ILocinOrderService;
 import com.joeableframework.security.util.SecurityUtil;
 import lombok.RequiredArgsConstructor;
@@ -33,15 +39,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class LocinOrderFacade implements ILocinOrderFacade {
 
-    private final BaseAccess access;
-    private final InboundCatalog catalog;
-    private final InboundAttributes attributes;
-    private final LocinOrderLines lines;
+    private final DataAccessScope dataAccessScope;
+    private final LocinCatalog locinCatalog;
+    private final PartnerCatalog partnerCatalog;
+    private final SkuCatalog skuCatalog;
+    private final LocinExtFields locinExtFields;
+    private final LocinOrderItemAssembler locinOrderItemAssembler;
+    private final ILocinOrderItemService locinOrderItemService;
     private final LocinOrderConvert locinOrderConvert;
     private final ILocinOrderService locinOrderService;
     private final ILocinJobService locinJobService;
@@ -49,31 +59,33 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     @Override
     public R<PageResult<LocinOrderDetail>> doPageGrid(LocinOrderPageQuery query) {
         var page = locinOrderService.listPage(query);
-        return R.ok(new PageResult<>(lines.rows(page.getItems(), false, false), page.getTotal()));
+        return R.ok(new PageResult<>(locinOrderItemAssembler.rows(page.getItems(), false, false), page.getTotal()));
     }
 
     @Override
     public R<LocinOrderDetail> doGetById(String locinOrderId, boolean edit) {
-        if (edit && !access.hasPermission("Ecwms:Locin:Order:UpdateById")
-                && !access.hasPermission("Ecwms:Locin:Order:Create")) {
+        if (edit && !dataAccessScope.hasPermission("Ecwms:Locin:Order:UpdateById")
+                && !dataAccessScope.hasPermission("Ecwms:Locin:Order:Create")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
-        return R.ok(lines.rows(List.of(visible(locinOrderId)), true, edit).getFirst());
+        return R.ok(locinOrderItemAssembler.rows(List.of(visible(locinOrderId)), true, edit).getFirst());
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doCreate(LocinOrderCreateParam param) {
-        var warehouse = catalog.lockWarehouse(param.getWarehouseId());
+        var warehouse = locinCatalog.lockWarehouse(param.getWarehouseId());
         var order = locinOrderConvert.toEntity(param);
         check(order);
         order.setLocinOrderNo(locinOrderService.getNextNumber(warehouse.getWarehouseCode(), warehouse.getTimeZone()));
         order.setSysOrgCode(warehouse.getSysOrgCode());
         order.setLocinStatus(LocinStatusEnum.DRAFT);
-        attributes.store(order.getEntrusterId(), null, param.getLocinExtJson(), order::setLocinExtJson);
-        var items = lines.prepare(order, param.getItems());
-        InboundChecks.saved(locinOrderService.save(order));
-        lines.replace(order.getLocinOrderId(), items, false);
+        locinExtFields.store(order.getEntrusterId(), null, param.getLocinExtJson(), order::setLocinExtJson);
+        var items = locinOrderItemAssembler.prepare(order, param.getItems());
+        if (!locinOrderService.save(order)) {
+            throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
+        }
+        locinOrderItemService.saveByOrderId(order.getLocinOrderId(), items, false);
         return R.ok(order.getLocinOrderId());
     }
 
@@ -81,7 +93,9 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doUpdateById(LocinOrderUpdateParam param) {
         var order = lock(param.getLocinOrderId(), param.getVersion());
-        InboundChecks.draft(order.getLocinStatus());
+        if (order.getLocinStatus() != LocinStatusEnum.DRAFT) {
+            throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+        }
         requireUnreferenced(order.getLocinOrderId());
         if (!order.getWarehouseId().equals(param.getWarehouseId())
                 || !order.getEntrusterId().equals(param.getEntrusterId())) {
@@ -89,10 +103,12 @@ public class LocinOrderFacade implements ILocinOrderFacade {
         }
         locinOrderConvert.toEntity(param, order);
         check(order);
-        attributes.store(order.getEntrusterId(), order.getLocinExtJson(), param.getLocinExtJson(), order::setLocinExtJson);
-        var items = lines.prepare(order, param.getItems());
-        InboundChecks.updated(locinOrderService.updateById(order));
-        lines.replace(order.getLocinOrderId(), items, true);
+        locinExtFields.store(order.getEntrusterId(), order.getLocinExtJson(), param.getLocinExtJson(), order::setLocinExtJson);
+        var items = locinOrderItemAssembler.prepare(order, param.getItems());
+        if (!locinOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
+        locinOrderItemService.saveByOrderId(order.getLocinOrderId(), items, true);
         return R.ok(order.getLocinOrderId());
     }
 
@@ -101,13 +117,15 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     public R<Void> doAuditById(LocinOrderAuditParam param) {
         var order = lock(param.getLocinOrderId(), param.getVersion());
         if (param.getAudit()) {
-            InboundChecks.draft(order.getLocinStatus());
+            if (order.getLocinStatus() != LocinStatusEnum.DRAFT) {
+                throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+            }
             check(order);
-            var items = lines.list(order.getLocinOrderId());
+            var items = locinOrderItemService.listByOrderIds(List.of(order.getLocinOrderId()));
             if (items.isEmpty()) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "订单缺少商品明细");
             }
-            items.forEach(item -> lines.validate(item, true));
+            items.forEach(item -> locinOrderItemAssembler.validate(item, true));
             order.setLocinStatus(LocinStatusEnum.AUDITED);
             order.setAuditId(SecurityUtil.requireLoginUser().getSysUserId());
             order.setAuditTime(LocalDateTime.now());
@@ -121,7 +139,9 @@ public class LocinOrderFacade implements ILocinOrderFacade {
             order.setAuditId(null);
             order.setAuditTime(null);
         }
-        InboundChecks.updated(locinOrderService.updateById(order));
+        if (!locinOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -134,7 +154,9 @@ public class LocinOrderFacade implements ILocinOrderFacade {
         }
         requireUnreferenced(order.getLocinOrderId());
         order.setLocinStatus(LocinStatusEnum.VOID);
-        InboundChecks.updated(locinOrderService.updateById(order));
+        if (!locinOrderService.updateById(order)) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -142,10 +164,14 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doDeleteById(LocinOrderActionParam param) {
         var order = lock(param.getLocinOrderId(), param.getVersion());
-        InboundChecks.draft(order.getLocinStatus());
+        if (order.getLocinStatus() != LocinStatusEnum.DRAFT) {
+            throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "仅暂存单据允许此操作");
+        }
         requireUnreferenced(order.getLocinOrderId());
-        lines.remove(order.getLocinOrderId());
-        InboundChecks.updated(locinOrderService.deleteById(order.getLocinOrderId()));
+        locinOrderItemService.deleteByOrderId(order.getLocinOrderId());
+        if (!locinOrderService.deleteById(order.getLocinOrderId())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return R.ok();
     }
 
@@ -155,8 +181,8 @@ public class LocinOrderFacade implements ILocinOrderFacade {
         if (order.getLocinStatus() != LocinStatusEnum.AUDITED && order.getLocinStatus() != LocinStatusEnum.ASSIGNING) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "订单未审核或已无可下达数量");
         }
-        access.requireService(order.getWarehouseId(), order.getEntrusterId());
-        var row = lines.rows(List.of(order), true, true).getFirst();
+        dataAccessScope.requireService(order.getWarehouseId(), order.getEntrusterId());
+        var row = locinOrderItemAssembler.rows(List.of(order), true, true).getFirst();
         row.setItems(row.getItems().stream().filter(item -> item.getAvailableQty().signum() > 0).toList());
         return R.ok(row);
     }
@@ -177,23 +203,23 @@ public class LocinOrderFacade implements ILocinOrderFacade {
 
     @Override
     public R<PageResult<BaseOption>> doPartners(BaseOptionQuery query) {
-        return R.ok(catalog.partners(query));
+        return R.ok(partnerCatalog.partners(query));
     }
 
     @Override
     public R<List<ExtFieldConfigRow>> doFields(String warehouseId, String entrusterId) {
-        access.requireService(warehouseId, entrusterId);
-        return R.ok(attributes.fields(entrusterId));
+        dataAccessScope.requireService(warehouseId, entrusterId);
+        return R.ok(locinExtFields.fields(entrusterId));
     }
 
     @Override
-    public R<LocinProduct> doProduct(LocinProductQuery query) {
-        return R.ok(catalog.product(query));
+    public R<SkuCatalogDetail> doProduct(SkuCatalogQuery query) {
+        return R.ok(skuCatalog.product(query));
     }
 
     private void check(LocinOrder order) {
-        access.requireService(order.getWarehouseId(), order.getEntrusterId());
-        catalog.requirePartner(order.getEntrusterId(), order.getSupplierId(), CustomerTypeEnum.SUPPLIER);
+        dataAccessScope.requireService(order.getWarehouseId(), order.getEntrusterId());
+        partnerCatalog.requirePartner(order.getEntrusterId(), order.getSupplierId(), CustomerTypeEnum.SUPPLIER);
     }
 
     @Override
@@ -204,11 +230,11 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     @Override
     @Transactional(readOnly = true)
     public LocinOrderDetail doPrint(String locinOrderId) {
-        return lines.rows(List.of(printable(locinOrderId)), true, false).getFirst();
+        return locinOrderItemAssembler.rows(List.of(printable(locinOrderId)), true, false).getFirst();
     }
 
     private LocinOrder printable(String locinOrderId) {
-        if (!access.hasPermission("Ecwms:Locin:Order:GetById") || !access.hasPermission("Ecwms:Locin:Order:Print")) {
+        if (!dataAccessScope.hasPermission("Ecwms:Locin:Order:GetById") || !dataAccessScope.hasPermission("Ecwms:Locin:Order:Print")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         var order = visible(locinOrderId);
@@ -219,15 +245,19 @@ public class LocinOrderFacade implements ILocinOrderFacade {
     }
 
     private LocinOrder visible(String id) {
-        var order = locinOrderService.getOptById(id).orElseThrow(InboundChecks::missing);
-        access.requireVisible(order.getSysOrgCode(), order.getCreateId());
+        var order = locinOrderService.getOptById(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "入库单据不存在"));
+        dataAccessScope.requireVisible(order.getSysOrgCode(), order.getCreateId());
         return order;
     }
 
     private LocinOrder lock(String id, Long version) {
-        catalog.lockWarehouse(visible(id).getWarehouseId());
-        var order = locinOrderService.getByIdForUpdate(id).orElseThrow(InboundChecks::missing);
-        InboundChecks.version(version, order.getVersion());
+        locinCatalog.lockWarehouse(visible(id).getWarehouseId());
+        var order = locinOrderService.getByIdForUpdate(id)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "入库单据不存在"));
+        if (!Objects.equals(version, order.getVersion())) {
+            throw new BusinessException(ResultCode.VERSION_CONFLICT);
+        }
         return order;
     }
 

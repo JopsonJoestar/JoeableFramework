@@ -7,10 +7,13 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CustomerTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerBankConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerContactConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerConvert;
 import com.joeableframework.ecwms.modules.basedata.convert.CustomerRelationConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CustomerBankParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.CustomerBankSaveParam;
@@ -32,7 +35,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerContact
 import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerRelation;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.CustomerRole;
 import com.joeableframework.ecwms.modules.basedata.facade.ICustomerFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.SensitiveFieldMasking;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerBankService;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerContactService;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerRelationService;
@@ -75,7 +79,9 @@ public class CustomerFacade implements ICustomerFacade {
     private final IWarehouseEntrusterService warehouseEntrusterService;
     private final ISkuService skuService;
     private final IExtFieldConfigService extFieldConfigService;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
     private final CustomerConvert customerConvert;
     private final CustomerContactConvert customerContactConvert;
     private final CustomerBankConvert customerBankConvert;
@@ -83,7 +89,7 @@ public class CustomerFacade implements ICustomerFacade {
 
     @Override
     public PageResult<CustomerRow> doPageGrid(CustomerPageQuery query) {
-        String org = query.getSysOrgId() == null ? null : baseAccess.requireOrgCode(query.getSysOrgId());
+        String org = query.getSysOrgId() == null ? null : dataAccessScope.requireOrgCode(query.getSysOrgId());
         var page = customerService.listPage(query, org);
         var ids = page.getItems().stream().map(Customer::getCustomerId).toList();
         var roles = customerRoleService.listByCustomerIds(ids).stream().collect(Collectors.groupingBy(
@@ -93,7 +99,7 @@ public class CustomerFacade implements ICustomerFacade {
             row.setCustomerTypes(roles.getOrDefault(row.getCustomerId(), List.of()));
             return row;
         }).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return new PageResult<>(rows, page.getTotal());
     }
 
@@ -102,41 +108,41 @@ public class CustomerFacade implements ICustomerFacade {
     public CustomerDetail doGetById(String customerId) {
         var customer = visibleCustomer(customerId);
         CustomerDetail detail = customerConvert.toDetail(customer);
-        detail.setSysOrgId(baseAccess.getOrgId(customer.getSysOrgCode()));
+        detail.setSysOrgId(dataAccessScope.getOrgId(customer.getSysOrgCode()));
         detail.setCustomerTypes(customerRoleService.listByCustomerIds(List.of(customerId))
                 .stream().map(CustomerRole::getCustomerType).toList());
-        if (baseAccess.hasPermission(CONTACT)) {
+        if (dataAccessScope.hasPermission(CONTACT)) {
             detail.setContacts(customerContactService.listByCustomerId(customerId)
                     .stream().map(customerContactConvert::toRow).toList());
         }
-        if (baseAccess.hasPermission(BANK)) {
+        if (dataAccessScope.hasPermission(BANK)) {
             detail.setBanks(customerBankService.listByCustomerId(customerId).stream().map(account -> {
                 var row = customerBankConvert.toRow(account);
-                row.setAccountNo(PartnerSecrets.mask(account.getAccountNo()));
+                row.setAccountNo(SensitiveFieldMasking.mask(account.getAccountNo()));
                 return row;
             }).toList());
         }
-        if (baseAccess.hasPermission(RELATION)) {
+        if (dataAccessScope.hasPermission(RELATION)) {
             detail.setRelations(customerRelationService.listByEntrusterId(customerId).stream().map(relation -> {
                 var row = customerRelationConvert.toRow(relation);
                 row.setOwn(customer.getCustomerId().equals(relation.getCustomerId()));
                 return row;
             }).toList());
         }
-        baseAccess.fillAudit(List.of(detail));
+        auditNameResolver.fillAudit(List.of(detail));
         return detail;
     }
 
     private Customer visibleCustomer(String id) {
         var customer = customerService.getOptById(id)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
+        dataAccessScope.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
         return customer;
     }
 
     @Override
     public String doAccount(String customerBankId) {
-        if (!baseAccess.hasPermission(BANK) || !baseAccess.hasPermission("Ecwms:BaseData:Customer:GetById")) {
+        if (!dataAccessScope.hasPermission(BANK) || !dataAccessScope.hasPermission("Ecwms:BaseData:Customer:GetById")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         var bank = customerBankService.getOptById(customerBankId)
@@ -149,13 +155,13 @@ public class CustomerFacade implements ICustomerFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<String> doCreate(CustomerCreateParam param) {
         Customer customer = customerConvert.toEntity(param);
-        customer.setSysOrgCode(baseAccess.requireOrgCode(param.getSysOrgId()));
-        baseAccess.requireCountry(customer.getCountryCode());
+        customer.setSysOrgCode(dataAccessScope.requireOrgCode(param.getSysOrgId()));
+        standardDataValidator.requireCountry(customer.getCountryCode());
         validateParent(customer);
         if (customerService.existsByCustomerCode(customer.getCustomerCode())) {
             throw new BusinessException(ResultCode.DUPLICATE_RECORD, "客户编码已存在");
         }
-        if (!BaseDataWrite.unique(customer, customerService::save)) {
+        if (!BaseDataUniqueKey.unique(customer, customerService::save)) {
             throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
         }
         String id = customer.getCustomerId();
@@ -171,7 +177,7 @@ public class CustomerFacade implements ICustomerFacade {
     public R<String> doUpdateById(CustomerUpdateParam param) {
         Customer customer = requireCustomer(param.getCustomerId(), param.getVersion());
         String id = customer.getCustomerId();
-        String org = baseAccess.requireOrgCode(param.getSysOrgId());
+        String org = dataAccessScope.requireOrgCode(param.getSysOrgId());
         if (!customer.getCustomerCode().equals(param.getCustomerCode())) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "客户编码不可修改");
         }
@@ -187,7 +193,7 @@ public class CustomerFacade implements ICustomerFacade {
             validateParent(customer);
         }
         if (!Objects.equals(previousCountry, customer.getCountryCode())) {
-            baseAccess.requireCountry(customer.getCountryCode());
+            standardDataValidator.requireCountry(customer.getCountryCode());
         }
         if (!customerService.updateById(customer)) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
@@ -210,7 +216,7 @@ public class CustomerFacade implements ICustomerFacade {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "客户不能与自身形成循环隶属关系");
             }
             if (parentId.equals(customer.getParentCustomerId())) {
-                baseAccess.requireVisible(parent.getSysOrgCode(), parent.getCreateId());
+                dataAccessScope.requireVisible(parent.getSysOrgCode(), parent.getCreateId());
                 if (!Boolean.TRUE.equals(parent.getEnabled())) {
                     throw new BusinessException(ResultCode.RESOURCE_DISABLED, "上级客户已停用");
                 }
@@ -238,7 +244,7 @@ public class CustomerFacade implements ICustomerFacade {
             CustomerRole role = new CustomerRole();
             role.setCustomerId(customerId);
             role.setCustomerType(type);
-            if (!BaseDataWrite.unique(role, customerRoleService::save)) {
+            if (!BaseDataUniqueKey.unique(role, customerRoleService::save)) {
                 throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
             }
         }
@@ -258,7 +264,7 @@ public class CustomerFacade implements ICustomerFacade {
     private Customer requireCustomer(String id, Long version) {
         var customer = customerService.getByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
+        dataAccessScope.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
         if (!Objects.equals(version, customer.getVersion())) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }
@@ -279,7 +285,7 @@ public class CustomerFacade implements ICustomerFacade {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public R<Void> doDeleteById(CustomerDeleteParam param) {
         String id = requireCustomer(param.getCustomerId(), param.getVersion()).getCustomerId();
-        if (customerService.existsInboundReference(id)) {
+        if (customerService.existsLocinOrStockReference(id)) {
             throw new BusinessException(ResultCode.RELATED_DATA_EXISTS, "客户已被入库或库存引用");
         }
         if (customerService.existsByParentCustomerId(id)) {
@@ -289,8 +295,8 @@ public class CustomerFacade implements ICustomerFacade {
         roles.forEach(role -> requireUnusedRole(id, role.getCustomerType()));
         var contacts = customerContactService.listByCustomerId(id);
         var banks = customerBankService.listByCustomerId(id);
-        if (!contacts.isEmpty() && !baseAccess.hasPermission(CONTACT)
-                || !banks.isEmpty() && !baseAccess.hasPermission(BANK)) {
+        if (!contacts.isEmpty() && !dataAccessScope.hasPermission(CONTACT)
+                || !banks.isEmpty() && !dataAccessScope.hasPermission(BANK)) {
             throw new BusinessException(ResultCode.FORBIDDEN, "删除客户需要其关联子资料的维护权限");
         }
         deleteRows(customerContactService, contacts.stream().map(CustomerContact::getCustomerContactId).toList());
@@ -339,7 +345,7 @@ public class CustomerFacade implements ICustomerFacade {
         if (CollUtil.isEmpty(contacts) && CollUtil.isEmpty(deleted)) {
             return;
         }
-        if (!baseAccess.hasPermission(CONTACT)) {
+        if (!dataAccessScope.hasPermission(CONTACT)) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         var existing = removeDeleted(customerContactService, customerContactService.listByCustomerId(id),
@@ -361,7 +367,7 @@ public class CustomerFacade implements ICustomerFacade {
         if (CollUtil.isEmpty(banks) && CollUtil.isEmpty(deleted)) {
             return;
         }
-        if (!baseAccess.hasPermission(BANK)) {
+        if (!dataAccessScope.hasPermission(BANK)) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         var existing = removeDeleted(customerBankService, customerBankService.listByCustomerId(id),
@@ -374,15 +380,15 @@ public class CustomerFacade implements ICustomerFacade {
             if (param.getCustomerBankId() == null) {
                 bank = customerBankConvert.toEntity(param);
                 bank.setCustomerId(id);
-                baseAccess.requireCurrency(bank.getCurrencyCode());
+                standardDataValidator.requireCurrency(bank.getCurrencyCode());
             } else {
                 bank = takeRow(existing, param.getCustomerBankId(), param.getVersion());
                 if (!Objects.equals(bank.getCurrencyCode(), param.getCurrencyCode())) {
-                    baseAccess.requireCurrency(param.getCurrencyCode());
+                    standardDataValidator.requireCurrency(param.getCurrencyCode());
                 }
                 customerBankConvert.toEntity(param, bank);
-                bank.setAccountNo(PartnerSecrets.merge(bank.getAccountNo(), param.getAccountNo(),
-                        baseAccess.hasPermission(ACCOUNT)));
+                bank.setAccountNo(SensitiveFieldMasking.merge(bank.getAccountNo(), param.getAccountNo(),
+                        dataAccessScope.hasPermission(ACCOUNT)));
             }
             if (StrUtil.isBlank(bank.getAccountNo()) || bank.getAccountNo().contains("*")) {
                 throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请录入完整银行账号");
@@ -416,7 +422,7 @@ public class CustomerFacade implements ICustomerFacade {
         if (CollUtil.isEmpty(relations) && CollUtil.isEmpty(deleted)) {
             return;
         }
-        if (!baseAccess.hasPermission(RELATION)) {
+        if (!dataAccessScope.hasPermission(RELATION)) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         if (!customerRoleService.existsByCustomerIdAndCustomerType(id, CustomerTypeEnum.ENTRUSTER)) {
@@ -448,7 +454,7 @@ public class CustomerFacade implements ICustomerFacade {
             } else {
                 var partner = customerService.getByIdForUpdate(target)
                         .orElseThrow(() -> new BusinessException(ResultCode.INVALID_ARGUMENT, "合作方不存在"));
-                baseAccess.requireVisible(partner.getSysOrgCode(), partner.getCreateId());
+                dataAccessScope.requireVisible(partner.getSysOrgCode(), partner.getCreateId());
                 if (relation.getEnabled() && !Boolean.TRUE.equals(partner.getEnabled())) {
                     throw new BusinessException(ResultCode.RESOURCE_DISABLED, "合作方已停用");
                 }
@@ -474,10 +480,10 @@ public class CustomerFacade implements ICustomerFacade {
 
     private static <T extends CrudEntity> void persistDetail(ICrudService<T> service, T row, String id) {
         if (id == null) {
-            if (!BaseDataWrite.unique(row, service::save)) {
+            if (!BaseDataUniqueKey.unique(row, service::save)) {
                 throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
             }
-        } else if (!BaseDataWrite.unique(row, service::updateById)) {
+        } else if (!BaseDataUniqueKey.unique(row, service::updateById)) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }
     }
@@ -517,13 +523,13 @@ public class CustomerFacade implements ICustomerFacade {
     @Override
     public R<PageResult<BaseOption>> doOptions(BaseOptionQuery query) {
         if (query.getWarehouseId() != null) {
-            baseAccess.requireWarehouse(query.getWarehouseId());
+            dataAccessScope.requireWarehouse(query.getWarehouseId());
             return R.ok(customerService.listServedOptions(query));
         }
         if (query.getEntrusterId() != null) {
-            baseAccess.requireEntruster(query.getEntrusterId());
+            dataAccessScope.requireEntruster(query.getEntrusterId());
         }
-        String code = query.getSysOrgId() == null ? null : baseAccess.requireOrgCode(query.getSysOrgId());
+        String code = query.getSysOrgId() == null ? null : dataAccessScope.requireOrgCode(query.getSysOrgId());
         return R.ok(customerService.listOptions(query, code));
     }
 }

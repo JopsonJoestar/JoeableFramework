@@ -56,7 +56,7 @@
 | `GET /basedata/{对象}/import-preview` | 对象取 `unit`、`country`、`currency`，需要 `ImportPreview`。返回版本、核对日期、`previewVersion` 和 `items`。每行包含代码、常用标记、标准值、当前值、差异字段和引用限制 |
 | `POST /basedata/{对象}/import` | 需要 `Import`，提交 `codes`、`previewVersion`、`overwrite`。覆盖另查 `UpdateById`。返回 `created`、`updated`、`skipped`、`restricted` 四组代码 |
 
-`StandardCatalog` 使用 Core 的 [ImportStatusEnum](../../framework/backend/core/json.md#业务枚举) 逐条判定，按 `CREATE`、`UPDATE`、`SKIP`、`RESTRICTED` 分别汇入上述四组。页面按 `IMPORT_STATUS` 字典展示结果。预览时区分「已存在」和「数据差异」，前者表示值相同，后者表示有差异且未选择覆盖，两者均计入跳过。
+`StandardDataImporter` 使用 Core 的 [ImportStatusEnum](../../framework/backend/core/json.md#业务枚举) 逐条判定，按 `CREATE`、`UPDATE`、`SKIP`、`RESTRICTED` 分别汇入上述四组。页面按 `IMPORT_STATUS` 字典展示结果。预览时区分「已存在」和「数据差异」，前者表示值相同，后者表示有差异且未选择覆盖，两者均计入跳过。
 
 同类导入在一个事务中完成。重新锁定比对数据并计算版本，过期返回 `4103`。按代码解析基准单位，先写缺失的基准，随后写从属单位。单位的名称、类型、符号或换算关系发生变化且已有引用时，导入将该行列为受限。内置资料未提供的单位符号和 ISO 字段保持原值。基准单位必须启用，名称和类型与目录一致，且无上级基准、换算系数为 1。对不兼容的基准，先单独核准，再重新预览从属单位。可执行项中任一写入失败则回滚。记录操作日志。相同资料不重复写入，常用标记只影响前端默认选择。
 
@@ -78,9 +78,23 @@
 
 ## 前端业务目录
 
-[权限页面](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights)与[权限接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/rights)按业务对象分目录。对象目录下的组件和工具按职责命名，例如 `components/editor.vue`、`components/import-modal.vue` 和 `utils/tree-util.ts`。组织、资源、角色、用户的菜单入口保留为各自的 `index.vue`。用户管理打开[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-rights/components/drawer.vue)，角色管理打开[角色授权抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-role-auth/components/drawer.vue)。这两个抽屉没有独立的菜单入口。
+以应用或公共业务包的 `src/` 为根，根据接口路径的模块和对象查找业务文件。目录和文件名使用小写短横线。保留 `locin`、`locout`、`locner` 等业务缩写。入库订单与出库订单分别使用 `locin-order` 和 `locout-order` 区分，商品和系统用户沿用 `sku` 和 `sys-user`。
 
-权限管理和基础资料的接口方法使用动词和业务对象命名，例如 `getSysUserPage`、`saveSysRoleAuth` 和 `listSysDictItems`。资源树筛选和授权范围计算分别由[资源树工具](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-res/utils/tree-util.ts)和[角色授权工具](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-role-auth/utils/tree-util.ts)处理。组织和角色共用 [`buildTreeNodes()`](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/utils/tree-util.ts) 构建树节点。
+| 职责 | 位置 | 示例 |
+| --- | --- | --- |
+| 请求与契约 | `api/<模块>/<对象>/index.ts` 定义请求，`model.ts` 定义参数和结果 | `/locout/job-pick/reallocate` 归 `api/locout/job-pick/` |
+| 页面入口 | `views/<模块>/<对象>/index.vue` 组织查询、权限和交互 | 出库作业页 `views/locout/job/index.vue` 组合任务和拣货 |
+| 内部组件 | 所属对象的 `components/<业务名>[-用途]-<角色>.vue` | `locout-job-pick-reallocate-modal.vue`、`sku-editor.vue` |
+| 页面逻辑 | `<业务名>-<职责>.ts` 或 `use-<业务名>-<职责>.ts` | `cost-rate-fields.ts`、`use-locin-order-print.ts` |
+| 配套测试 | 同名文件加 `.test.ts`，跨页测试放在包的 `tests/` | `locout-load-selection.test.ts` |
+
+一个页面可以组合多个对象。拣货表格放在 `views/locout/job-pick/components/`，随作业页打开。订单与作业共用的编辑器放在该模块的 `shared/document/components/`。跨模块共用的商品属性表单放在应用的 `src/components/basedata/`。应用内通用组合式函数和纯计算分别放在 `src/hooks/` 和 `src/utils/`。
+
+多个对象使用相同请求契约时，可以在 `api/<模块>/shared/<主题>/` 复用请求实现，例如国家、币种与单位共用 `basedata/shared/standard-data/`。只有对象自己的接口才由该对象维护。跨包调用遵守[公共业务包接入](../../framework/frontend/architecture/integration.md)的公开导出约定。
+
+[权限页面](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights)与[权限接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/rights)按业务对象分目录。对象目录下的组件和工具按职责命名，例如 `components/sys-res-editor.vue`、`components/sys-res-import-modal.vue` 和 `sys-res-tree.ts`。组织、资源、角色、用户的菜单入口保留为各自的 `index.vue`。用户管理打开[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-rights/components/sys-rights-drawer.vue)，角色管理打开[角色授权抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-role-auth/components/sys-role-auth-drawer.vue)。这两个抽屉没有独立的菜单入口。
+
+权限管理和基础资料的接口方法使用动词和业务对象命名，例如 `getSysUserPage`、`saveSysRoleAuth` 和 `listSysDictItems`。资源树筛选和授权范围计算分别由[资源树工具](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-res/sys-res-tree.ts)和[角色授权工具](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-role-auth/sys-role-auth-grant-tree.ts)处理。组织和角色共用 [`buildTreeNodes()`](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/utils/tree-util.ts) 构建树节点。
 
 ## 接入业务页面
 
@@ -138,14 +152,14 @@ VXE 在 `ajax.query` 执行期间会忽略普通翻页和重新查询。网络�
 
 字典编辑器保存后返回所属字典 ID、编码和操作类型。明细变更调用 `source.refresh(dictCode)` 刷新选项，仅在所属字典仍选中时重读明细。新增或修改字典刷新主表分页，修改后同一张卡片保留已加载的明细。
 
-两类日志抽屉通过 `views/logging/use-log-detail.ts` 的 `useLogDetail` 加载详情、重试读取和复制链路 ID。展示字段和事件含义由各抽屉维护。
+两类日志抽屉通过 `views/logging/shared/detail/use-log-detail.ts` 的 `useLogDetail` 加载详情、重试读取和复制链路 ID。展示字段和事件含义由各抽屉维护。
 
 ## 上传文件
 
-从应用文件接口导入上传函数。每次选择一个文件，得到文件 ID 后随业务表单提交。
+从 Admin 文件接口导入上传函数。每次选择一个文件，得到文件 ID 后随业务表单提交。
 
 ```ts
-import { uploadSysFile } from '#/api/basedata/sys-file';
+import { uploadSysFile } from '@joeable/admin/files';
 
 const result = await uploadSysFile(file);
 form.fileId = result.sysFileId;

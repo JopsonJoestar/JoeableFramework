@@ -19,7 +19,7 @@ import {
   buildFileQuery,
   formatFileSize,
   previewType,
-} from '../src/views/basedata/sys-file/utils/file-util';
+} from '../src/views/basedata/sys-file/sys-file-presentation';
 
 const { expire, initialize, error } = vi.hoisted(() => ({
   expire: vi.fn(),

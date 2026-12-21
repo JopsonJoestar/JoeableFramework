@@ -24,11 +24,21 @@ Vite 默认将 `/api` 转发到本机 Website，移除该前缀。部署后，We
 | Website | 选择运行配置，装配数据范围提供者、用户展示缓存和静态资源访问策略 |
 | ECWMS 前端 | 获取[登录上下文](../../admin/system/sys-login.md#登录上下文)，生成菜单，处理授权变化与会话失效 |
 
+## 业务入口与表级读写
+
+ECWMS 按可独立执行的业务提供 Facade。以入库为例，`LocinOrderFacade` 负责入库订单，`LocinJobFacade` 负责作业单，`LocinJobActFacade` 负责收货，`LocinJobPlanFacade` 负责上架计划，`LocinJobPutFacade` 负责实际上架。计划只预留容量，实际上架才变更库存。每个入口自行校验权限范围、状态和版本，组织完整事务。
+
+- 业务协作类归本业务的 `facade.support`。入库作业在 `LocinCatalog` 检查供应商、承运人和班组。入库、出库、盘点及计费从基础资料的 `PartnerCatalog` 和 `SkuCatalog` 获取合作关系、商品和包装快照。
+- 每张业务表对应自己的 Mapper、Service 接口及实现。单据明细由所属表的 Service 按主键范围查询和写入，仓库行锁由 `WarehouseService.getByIdForUpdate` 获取。出库分配由 `LocoutTaskAllocator` 逐条提交，计费由 `CostBillGenerator` 按合同提交。
+- 库存来源、库存事件、库存事件明细、计费费率快照和日租明细沿用 `BaseService`。五个表级接口通过 `AppendOnlyOperations` 只开放新增、查询及各表专有的只读操作。上架、拣货、波次规则通过 `RuleHeaderOperations` 和 `RuleItemOperations` 复用主表与明细操作，分别由六个表级 Service 实现。
+
 ## 入库与库存
 
 [Android 手持端](../mobile/index.md)与 Web 连接同一 Website。Web 维护订单和作业，手持端提供扫码输入。两类入口分别校验权限，复用 `modules.locin` 的任务、计量、收货和上架服务。计划调用作业规则推荐，实际位置由服务端校验现场扫描结果。
 
-`modules.stock` 在同一数据库事务内写入来源、余额和变动记录，提供只读查询。Website 通过 `EcwmsFiles` 衔接 Admin 附件权限。接口和冲销约束见[入库与库存](../development/inbound.md)。
+`modules.stock` 在同一数据库事务内写入来源、余额和变动记录，提供只读查询。接口和冲销约束见[入库与库存](../development/inbound.md)。
+
+入库、出库分别通过 `LocinJobAttachmentBinding` 和 `LocoutJobAttachmentBinding` 管理作业归属、附件分类与文件快照。两者使用同一个 `AttachmentFileAccess`，由 Website 的 `AdminFileAccessAdapter` 校验上传人、锁定文件和下载。下载前先验证附件属于当前作业。Website 的 `LocinJobAttachmentReference` 只检查入库作业对文件的引用。
 
 ## 库内作业与综合查询
 

@@ -3,7 +3,7 @@ import type {
   BaseOption,
   OptionFilters,
   OptionSource,
-} from '#/api/basedata/options/model';
+} from '#/api/basedata/shared/options/model';
 
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 
@@ -11,7 +11,7 @@ import { useSysRights } from '@joeable/core/hooks/use-sys-rights';
 import { $t } from '@joeable/core/locales';
 import { Select } from 'antdv-next';
 
-import { getBaseOptions } from '#/api/basedata/options';
+import { getBaseOptions } from '#/api/basedata/shared/options';
 
 const props = withDefaults(
   defineProps<

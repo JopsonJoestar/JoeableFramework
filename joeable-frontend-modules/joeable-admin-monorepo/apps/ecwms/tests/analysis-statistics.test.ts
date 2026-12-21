@@ -1,13 +1,13 @@
-import type { AnalysisResult } from '../src/api/analysis/model';
+import type { AnalysisResult } from '../src/api/analysis/shared/query/model';
 
 import { createApp } from 'vue';
 
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { queryAnalysis } from '../src/api/analysis';
-import { useStatistics } from '../src/views/analysis/statistics';
+import { queryAnalysis } from '../src/api/analysis/shared/query';
+import { useAnalysisStatistics } from '../src/hooks/use-analysis-statistics';
 
-vi.mock('#/api/analysis', () => ({ queryAnalysis: vi.fn() }));
+vi.mock('#/api/analysis/shared/query', () => ({ queryAnalysis: vi.fn() }));
 vi.mock('#/services/warehouse-revision', () => ({
   warehouseRevision: { value: 1 },
 }));
@@ -48,10 +48,10 @@ function mount(ids: string[]) {
         });
       }),
   );
-  let stats!: ReturnType<typeof useStatistics>;
+  let stats!: ReturnType<typeof useAnalysisStatistics>;
   app = createApp({
     setup() {
-      stats = useStatistics('stock', () => ({
+      stats = useAnalysisStatistics('stock', () => ({
         ids: [...ids],
         panels: [{ view: 'turnover' }],
         filters: {},

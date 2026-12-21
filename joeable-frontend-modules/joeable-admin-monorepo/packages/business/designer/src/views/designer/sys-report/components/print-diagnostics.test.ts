@@ -8,7 +8,7 @@ import { diagnosePrint } from '../engine/print-diagnostics';
 import { requiredValue } from '../engine/required-value';
 import PrintDiagnostics from './print-diagnostics.vue';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 vi.mock('antdv-next', () => ({
   Button: { template: '<button><slot /></button>' },

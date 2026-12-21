@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
-import { useLogDetail } from '../src/views/logging/use-log-detail';
+import { useLogDetail } from '../src/views/logging/shared/detail/use-log-detail';
 
 const clipboard = vi.hoisted(() => ({
   copy: vi.fn(),

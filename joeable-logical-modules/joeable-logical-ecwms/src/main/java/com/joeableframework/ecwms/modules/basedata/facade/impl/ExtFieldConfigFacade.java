@@ -5,7 +5,9 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.ExtScopeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.basedata.convert.ExtFieldConfigConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.ExtFieldConfigCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.ExtFieldConfigDeleteParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.ExtFieldConfigEnabledParam;
@@ -14,8 +16,9 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.param.ExtFieldConf
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.ExtFieldConfigRow;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Customer;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.ExtFieldConfig;
+import com.joeableframework.ecwms.modules.basedata.extfield.ExtFieldRules;
 import com.joeableframework.ecwms.modules.basedata.facade.IExtFieldConfigFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
 import com.joeableframework.ecwms.modules.basedata.service.ICustomerService;
 import com.joeableframework.ecwms.modules.basedata.service.IExtFieldConfigService;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +36,8 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
     private final ICustomerService customerService;
     private final ExtFieldConfigConvert extFieldConfigConvert;
     private final ExtFieldRules extFieldRules;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final AuditNameResolver auditNameResolver;
 
     @Override
     public R<PageResult<ExtFieldConfigRow>> doPageGrid(ExtFieldConfigPageQuery query) {
@@ -43,7 +47,7 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
             var names = customerService.listIdentitiesByIds(rows.stream().map(ExtFieldConfigRow::getEntrusterId).distinct().toList())
                     .stream().collect(Collectors.toMap(Customer::getCustomerId, Customer::getCustomerName));
             rows.forEach(row -> row.setEntrusterName(names.get(row.getEntrusterId())));
-            baseAccess.fillAudit(rows);
+            auditNameResolver.fillAudit(rows);
         }
         return R.ok(new PageResult<>(rows, page.getTotal()));
     }
@@ -51,7 +55,7 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
     @Override
     public R<ExtFieldConfigRow> doGetById(String extFieldConfigId) {
         var row = toRow(requireConfig(extFieldConfigId, null));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return R.ok(row);
     }
 
@@ -60,10 +64,10 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
     public R<String> doCreate(ExtFieldConfigCreateParam param) {
         var customer = customerService.getByIdForUpdate(param.getEntrusterId())
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE));
-        baseAccess.requireEntruster(customer);
+        dataAccessScope.requireEntruster(customer);
         ExtFieldConfig config = extFieldConfigConvert.toEntity(param);
         extFieldRules.checkDefinition(config, param.getOptions());
-        return BaseDataWrite.unique(config, extFieldConfigService::save) ? R.ok(config.getExtFieldConfigId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
+        return BaseDataUniqueKey.unique(config, extFieldConfigService::save) ? R.ok(config.getExtFieldConfigId()) : R.fail(ResultCode.DATA_WRITE_FAILED);
     }
 
     @Override
@@ -79,7 +83,7 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
         }
         extFieldConfigConvert.toEntity(param, config);
         extFieldRules.checkDefinition(config, param.getOptions());
-        return BaseDataWrite.unique(config, extFieldConfigService::updateById) ? R.ok(config.getExtFieldConfigId())
+        return BaseDataUniqueKey.unique(config, extFieldConfigService::updateById) ? R.ok(config.getExtFieldConfigId())
                 : R.fail(ResultCode.VERSION_CONFLICT);
     }
 
@@ -103,8 +107,8 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
 
     @Override
     public R<List<ExtFieldConfigRow>> doList(String entrusterId, ExtScopeEnum extScope) {
-        baseAccess.requireEntruster(entrusterId);
-        if (extScope != ExtScopeEnum.PRODUCT && !baseAccess.hasPermission("Ecwms:BaseData:ExtFieldConfig:List")) {
+        dataAccessScope.requireEntruster(entrusterId);
+        if (extScope != ExtScopeEnum.PRODUCT && !dataAccessScope.hasPermission("Ecwms:BaseData:ExtFieldConfig:List")) {
             return R.fail(ResultCode.FORBIDDEN);
         }
         return R.ok(extFieldConfigService.listEnabled(entrusterId, extScope).stream().map(this::toRow).toList());
@@ -121,7 +125,7 @@ public class ExtFieldConfigFacade implements IExtFieldConfigFacade {
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
         var customer = customerService.getOptById(config.getEntrusterId())
                 .orElseThrow(() -> new BusinessException(ResultCode.INVALID_REFERENCE));
-        baseAccess.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
+        dataAccessScope.requireVisible(customer.getSysOrgCode(), customer.getCreateId());
         if (version != null && !version.equals(config.getVersion())) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }

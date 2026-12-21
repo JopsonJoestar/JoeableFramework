@@ -12,7 +12,7 @@ import {
   vi,
 } from 'vitest';
 
-import Identities from '../src/views/rights/sys-rights/components/drawer.vue';
+import Identities from '../src/views/rights/sys-rights/components/sys-rights-drawer.vue';
 import Users from '../src/views/rights/sys-user/index.vue';
 
 type Values = Record<string, unknown>;

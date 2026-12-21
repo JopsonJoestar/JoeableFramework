@@ -88,7 +88,7 @@ const orgTypes = useJoeDict(SysDictCode.SYS_ORG_TYPE);
 
 ### 基本使用
 
-下面把[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-rights/components/drawer.vue)中一条可管理身份的操作提取为示例。修改、删除放入 `actions`，启停固定放入 `dropdownActions`。父组件负责打开编辑表单和确认对话框。
+下面把[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-rights/components/sys-rights-drawer.vue)中一条可管理身份的操作提取为示例。修改、删除放入 `actions`，启停固定放入 `dropdownActions`。父组件负责打开编辑表单和确认对话框。
 
 ```vue
 <script setup lang="ts">

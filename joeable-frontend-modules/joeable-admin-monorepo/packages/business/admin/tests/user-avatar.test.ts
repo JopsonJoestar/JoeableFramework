@@ -4,7 +4,7 @@ import { getSysUserAvatar } from '../src/api/rights/sys-user';
 import {
   avatarColor,
   loadUserAvatar,
-} from '../src/views/rights/sys-user/utils/avatar-util';
+} from '../src/views/rights/sys-user/sys-user-avatar';
 
 vi.mock('../src/api/rights/sys-user', () => ({ getSysUserAvatar: vi.fn() }));
 

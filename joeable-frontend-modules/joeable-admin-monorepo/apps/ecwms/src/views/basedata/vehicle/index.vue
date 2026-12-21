@@ -24,7 +24,7 @@ import {
 } from '#/api/basedata/vehicle';
 import CatalogGrid from '#/components/basedata/catalog-grid.vue';
 
-import VehicleEditor from './components/editor.vue';
+import VehicleEditor from './components/vehicle-editor.vue';
 
 defineOptions({ name: 'Vehicle' });
 const list = ref<CatalogList>();

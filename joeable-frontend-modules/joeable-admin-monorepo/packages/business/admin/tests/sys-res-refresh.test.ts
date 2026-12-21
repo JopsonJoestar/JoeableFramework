@@ -66,10 +66,13 @@ vi.mock('antdv-next', () => ({
   Modal: {},
   Tag: 'span',
 }));
-vi.mock('../src/views/rights/sys-res/components/import-modal.vue', () => ({
-  default: 'div',
-}));
-vi.mock('../src/views/rights/sys-res/components/editor.vue', () => ({
+vi.mock(
+  '../src/views/rights/sys-res/components/sys-res-import-modal.vue',
+  () => ({
+    default: 'div',
+  }),
+);
+vi.mock('../src/views/rights/sys-res/components/sys-res-editor.vue', () => ({
   default: {
     emits: ['closed', 'saved'],
     setup(_: unknown, { emit }: SetupContext) {

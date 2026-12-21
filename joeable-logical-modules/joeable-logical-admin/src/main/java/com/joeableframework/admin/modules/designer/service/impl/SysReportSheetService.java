@@ -1,20 +1,17 @@
 package com.joeableframework.admin.modules.designer.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.joeableframework.admin.modules.basedata.service.SysFileReference;
+import com.joeableframework.admin.modules.basedata.file.SysFileReference;
 import com.joeableframework.admin.modules.designer.domain.entity.SysReportSheet;
 import com.joeableframework.admin.modules.designer.mapper.SysReportSheetMapper;
 import com.joeableframework.admin.modules.designer.service.ISysReportSheetService;
+import com.joeableframework.admin.modules.designer.service.support.SysReportDetailSynchronizer;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true, rollbackFor = Exception.class)
@@ -34,7 +31,7 @@ public class SysReportSheetService extends CrudService<SysReportSheetMapper, Sys
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveSnapshot(Collection<String> ownerIds, List<SysReportSheet> records) {
-        ReportChildRows.save(this, ownerIds, listByOwners(ownerIds), records,
+        SysReportDetailSynchronizer.synchronize(this, ownerIds, listByOwners(ownerIds), records,
                 SysReportSheet::getSysReportSheetId, SysReportSheet::getSysReportId);
     }
 }

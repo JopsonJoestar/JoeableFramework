@@ -4,10 +4,11 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
-import com.joeableframework.ecwms.modules.stock.domain.StockReport;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
 import com.joeableframework.ecwms.modules.stock.domain.StockReport.View;
+import com.joeableframework.ecwms.modules.stock.domain.StockReport;
 import com.joeableframework.ecwms.modules.stock.domain.StockReportScope;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockReportQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportResult;
@@ -31,8 +32,9 @@ import java.util.List;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class StockReportFacade implements IStockReportFacade {
-    private final BaseAccess baseAccess;
-    private final CountGuard countGuard;
+    private final DataAccessScope dataAccessScope;
+    private final AuditNameResolver auditNameResolver;
+    private final LocnerCountGuard locnerCountGuard;
     private final IStockEventService stockEventService;
     private final IStockEventItemService stockEventItemService;
     private final IStockItemService stockItemService;
@@ -59,8 +61,8 @@ public class StockReportFacade implements IStockReportFacade {
 
     private R<StockReportResult> read(StockReport report, View view, StockReportQuery query) {
         var now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-        var warehouse = baseAccess.visibleWarehouse(query.getWarehouseId());
-        countGuard.checkRead(warehouse.getWarehouseId());
+        var warehouse = dataAccessScope.visibleWarehouse(query.getWarehouseId());
+        locnerCountGuard.checkRead(warehouse.getWarehouseId());
         var cutoff = query.getCutoff() == null ? now : Instant.ofEpochMilli(query.getCutoff());
         if (cutoff.isAfter(now)) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "查询截止时间不能晚于当前时间");
@@ -72,7 +74,7 @@ public class StockReportFacade implements IStockReportFacade {
                 .gt(StockEvent::getEventTime, scope.getCutoff()));
         var result = live ? stockItemService.listReport(query, scope) : stockEventItemService.listReport(query, scope);
         if (view == View.DETAILS) {
-            baseAccess.fillAudit(result.getItems());
+            auditNameResolver.fillAudit(result.getItems());
         }
         return R.ok(new StockReportResult(result.getItems(), result.getTotal(), cutoff.toEpochMilli(),
                 scope.getTimeZone(), scope.getStartDate(), scope.getEndDate(), scope.getToday()));

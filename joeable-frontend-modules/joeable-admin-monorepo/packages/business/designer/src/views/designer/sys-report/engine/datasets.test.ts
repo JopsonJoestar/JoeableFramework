@@ -12,7 +12,7 @@ import {
 import { clone, defaultStyle, newId, newReport, ReportHistory } from './model';
 import { requiredValue } from './required-value';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 function fixture() {
   const definition = newReport();
   const dataset = newDataset(definition);

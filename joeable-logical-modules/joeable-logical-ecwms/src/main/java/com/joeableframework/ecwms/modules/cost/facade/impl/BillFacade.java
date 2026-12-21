@@ -7,7 +7,7 @@ import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.CostGenerationEnum;
 import com.joeableframework.ecwms.common.enums.CostStatusEnum;
 import com.joeableframework.ecwms.common.enums.CostTypeEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.cost.convert.CostConvert;
 import com.joeableframework.ecwms.modules.cost.convert.CostItemConvert;
 import com.joeableframework.ecwms.modules.cost.convert.CostItemRateConvert;
@@ -23,11 +23,14 @@ import com.joeableframework.ecwms.modules.cost.engine.CostCatalog;
 import com.joeableframework.ecwms.modules.cost.engine.CostPeriod;
 import com.joeableframework.ecwms.modules.cost.engine.CostProgress;
 import com.joeableframework.ecwms.modules.cost.facade.IBillFacade;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostBillAccess;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostBillWriter;
+import com.joeableframework.ecwms.modules.cost.facade.support.CostManualBillLineBuilder;
 import com.joeableframework.ecwms.modules.cost.service.ICostItemService;
 import com.joeableframework.ecwms.modules.cost.service.ICostService;
-import com.joeableframework.ecwms.modules.locner.facade.impl.CountGuard;
-import com.joeableframework.ecwms.modules.stock.service.StockCapacity;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
+import com.joeableframework.ecwms.modules.locner.guard.LocnerCountGuard;
+import com.joeableframework.ecwms.modules.stock.capacity.StockCapacity;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,33 +50,34 @@ public class BillFacade implements IBillFacade {
     private final CostItemConvert costItemConvert;
     private final CostItemRateConvert costItemRateConvert;
     private final CostConvert costConvert;
-    private final BillWriter writer;
-    private final BillManual billManual;
-    private final BaseAccess access;
-    private final CountGuard countGuard;
+    private final CostBillWriter costBillWriter;
+    private final CostBillAccess costBillAccess;
+    private final CostManualBillLineBuilder costManualBillLineBuilder;
+    private final AuditNameResolver auditNameResolver;
+    private final LocnerCountGuard locnerCountGuard;
     private final StockCapacity stockCapacity;
     private final StockLedger stockLedger;
 
     @Override
     public PageResult<BillRow> doPageGrid(BillPageQuery param) {
         var page = costService.listPage(param);
-        access.fillAudit(page.getItems());
+        auditNameResolver.fillAudit(page.getItems());
         return page;
     }
 
     @Override
     @Transactional(readOnly = true)
     public BillDetail doGetById(String costId) {
-        var bill = writer.visible(costId);
-        countGuard.checkRead(bill.getWarehouseId());
+        var bill = costBillAccess.visible(costId);
+        locnerCountGuard.checkRead(bill.getWarehouseId());
         var detail = new BillDetail();
         var row = costService.getBillById(costId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        access.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         detail.setBill(row);
         detail.setItems(costItemService.listBillItems(costId, true).stream().map(costItemConvert::toRow).toList());
         detail.setAdjustments(costService.listAdjustments(bill.getOriginalCostId() == null ? costId : bill.getOriginalCostId()));
-        detail.setRecords(writer.records(bill));
+        detail.setRecords(costBillWriter.records(bill));
         return detail;
     }
 
@@ -81,26 +85,26 @@ public class BillFacade implements IBillFacade {
     public BillTrace doTrace(String costItemId) {
         var item = costItemService.getOptById(costItemId)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        var bill = writer.visible(item.getCostId());
-        countGuard.checkRead(bill.getWarehouseId());
-        return costItemRateConvert.toTrace(writer.snapshot(costItemId), item.getSourceJson());
+        var bill = costBillAccess.visible(item.getCostId());
+        locnerCountGuard.checkRead(bill.getWarehouseId());
+        return costItemRateConvert.toTrace(costBillWriter.snapshot(costItemId), item.getSourceJson());
     }
 
     @Override
     public List<BillManualOption> doManualOptions(String costContractId, LocalDate date) {
         var context = costCatalog.require(costContractId);
         CostPeriod.of(context.contract(), date);
-        return billManual.options(context, date);
+        return costManualBillLineBuilder.options(context, date);
     }
 
     @Override
     @Transactional
     public String doManual(BillManualParam param) {
         String contractId = param.getCostContractId();
-        var warehouse = writer.lock(param.getWarehouseId(), contractId);
+        var warehouse = costBillAccess.lock(param.getWarehouseId(), contractId);
         var key = "MANUAL/" + contractId + "/" + param.getEventKey();
         var hash = stockLedger.hash(param);
-        var replay = writer.replay(contractId, key, hash);
+        var replay = costBillWriter.replay(contractId, key, hash);
         if (replay != null) {
             return replay.getCostId();
         }
@@ -109,12 +113,12 @@ public class BillFacade implements IBillFacade {
         if (period.end().isAfter(LocalDate.now(ZoneId.of(warehouse.getTimeZone())))) {
             throw new BusinessException(ResultCode.BUSINESS_RULE_VIOLATION, "账期未结束，不能补录费用单");
         }
-        var bill = writer.normal(contractId, period);
+        var bill = costBillAccess.normal(contractId, period);
         if (bill == null) {
             if (param.getCostId() != null || param.getVersion() != null) {
                 throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "未找到本合同账期对应的费用单");
             }
-            bill = writer.newBill(context, period);
+            bill = costBillWriter.newBill(context, period);
         } else if (bill.getCostStatus() != CostStatusEnum.DRAFT) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "该账期费用单已锁定，请创建差额调整单");
         } else if (param.getCostId() == null) {
@@ -122,8 +126,8 @@ public class BillFacade implements IBillFacade {
         } else if (!bill.getCostId().equals(param.getCostId()) || !bill.getVersion().equals(param.getVersion())) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }
-        var line = billManual.line(context, bill, param, key);
-        writer.save(warehouse, bill, key, hash, List.of(line));
+        var line = costManualBillLineBuilder.line(context, bill, param, key);
+        costBillWriter.save(warehouse, bill, key, hash, List.of(line));
         return bill.getCostId();
     }
 
@@ -131,13 +135,13 @@ public class BillFacade implements IBillFacade {
     @Transactional
     public String doAdjust(BillAdjustParam param) {
         var warehouse = stockCapacity.lockWarehouse(param.getWarehouseId());
-        var original = writer.visible(param.getCostId());
+        var original = costBillAccess.visible(param.getCostId());
         if (!param.getWarehouseId().equals(original.getWarehouseId())) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "原费用单不属于当前仓库");
         }
         var key = "ADJUST/" + original.getCostContractId() + "/" + param.getEventKey();
         var hash = stockLedger.hash(param);
-        var replay = writer.replay(original.getCostContractId(), key, hash);
+        var replay = costBillWriter.replay(original.getCostContractId(), key, hash);
         if (replay != null) {
             return replay.getCostId();
         }
@@ -157,11 +161,11 @@ public class BillFacade implements IBillFacade {
         }
         var adjustment = costConvert.toAdjustment(original);
         adjustment.setAdjustReason(param.getAdjustReason());
-        var line = writer.adjustment(source, null, delta, source.getAmount(), param.getAdjustReason());
+        var line = costBillWriter.adjustment(source, null, delta, source.getAmount(), param.getAdjustReason());
         if (source.getGenerationType() == CostGenerationEnum.MANUAL) {
             line.item().setGenerationType(CostGenerationEnum.MANUAL);
         }
-        writer.save(warehouse, adjustment, key, hash, List.of(line));
+        costBillWriter.save(warehouse, adjustment, key, hash, List.of(line));
         return adjustment.getCostId();
     }
 
@@ -169,24 +173,24 @@ public class BillFacade implements IBillFacade {
     @Transactional
     public void doAuditById(BillActionParam param) {
         stockCapacity.lockWarehouse(param.getWarehouseId());
-        var bill = writer.current(param.getWarehouseId(), param.getCostId(), param.getVersion());
+        var bill = costBillAccess.current(param.getWarehouseId(), param.getCostId(), param.getVersion());
         var active = costItemService.listBillItems(bill.getCostId(), false);
         if (active.isEmpty()) {
             throw new BusinessException(ResultCode.RESOURCE_CONFLICT, "没有有效费用明细");
         }
         CostProgress.total(bill, active);
-        writer.transition(bill, CostStatusEnum.AUDITED, param);
+        costBillWriter.transition(bill, CostStatusEnum.AUDITED, param);
     }
 
     @Override
     @Transactional
     public void doReconcile(BillActionParam param) {
         stockCapacity.lockWarehouse(param.getWarehouseId());
-        var bill = writer.current(param.getWarehouseId(), param.getCostId(), param.getVersion());
+        var bill = costBillAccess.current(param.getWarehouseId(), param.getCostId(), param.getVersion());
         if (bill.getCostStatus() == CostStatusEnum.DISPUTED && StrUtil.isBlank(param.getRemark())) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请登记本次异议处理结果");
         }
-        writer.transition(bill, CostStatusEnum.PENDING, param);
+        costBillWriter.transition(bill, CostStatusEnum.PENDING, param);
     }
 
     @Override
@@ -196,7 +200,7 @@ public class BillFacade implements IBillFacade {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请登记客户异议");
         }
         stockCapacity.lockWarehouse(param.getWarehouseId());
-        writer.transition(writer.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
+        costBillWriter.transition(costBillAccess.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
                 CostStatusEnum.DISPUTED, param);
     }
 
@@ -208,7 +212,7 @@ public class BillFacade implements IBillFacade {
                 || param.getConfirmDate().isAfter(LocalDate.now(ZoneId.of(warehouse.getTimeZone())))) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请登记客户联系人及有效的确认日期");
         }
-        writer.transition(writer.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
+        costBillWriter.transition(costBillAccess.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
                 CostStatusEnum.CONFIRMED, param);
     }
 
@@ -219,7 +223,7 @@ public class BillFacade implements IBillFacade {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "请登记不超过 255 字的作废原因");
         }
         stockCapacity.lockWarehouse(param.getWarehouseId());
-        writer.transition(writer.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
+        costBillWriter.transition(costBillAccess.current(param.getWarehouseId(), param.getCostId(), param.getVersion()),
                 CostStatusEnum.VOID, param);
     }
 }

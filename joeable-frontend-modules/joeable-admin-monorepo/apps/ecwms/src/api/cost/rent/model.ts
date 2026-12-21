@@ -1,6 +1,6 @@
 import type { PageQuery } from '@vben/types';
 
-import type { Amount } from '#/api/cost/rate/model';
+import type { Amount } from '#/api/shared/amount';
 
 export interface RentScope {
   costContractId: string;

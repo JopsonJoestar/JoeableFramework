@@ -4,7 +4,7 @@ import { selectedCell } from './grid';
 import { GwSheet } from './gwsheet';
 import { newSheet } from './model';
 
-import '../test-locale';
+import '../sys-report-test-locale';
 
 describe('选区显示样式', () => {
   it('合并主格输入、撤销为无内容时保留合并跨度且不重载工作表', () => {

@@ -4,12 +4,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.datascope.annotation.DataScope;
+import com.joeableframework.ecwms.common.number.DocumentNumberGenerator;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinJobPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinWorkPageQuery;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJob;
 import com.joeableframework.ecwms.modules.locin.mapper.LocinJobMapper;
 import com.joeableframework.ecwms.modules.locin.service.ILocinJobService;
-import com.joeableframework.ecwms.modules.stock.service.DocumentNumber;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
@@ -34,7 +34,7 @@ public class LocinJobService extends CrudService<LocinJobMapper, LocinJob> imple
 
     @Override
     public String getNextNumber(String warehouseCode, String timeZone) {
-        return DocumentNumber.next("IJ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
+        return DocumentNumberGenerator.next("IJ", warehouseCode, timeZone, getBaseMapper()::selectLastNumber);
     }
 
     @Override

@@ -1,9 +1,9 @@
 package com.joeableframework.ecwms.modules.locin.convert;
 
+import com.joeableframework.ecwms.common.file.AttachmentFileAccess;
 import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinAttachmentParam;
 import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinAttachmentRow;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJobAttachment;
-import com.joeableframework.ecwms.modules.locin.service.LocinFiles;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -19,7 +19,7 @@ public interface LocinJobAttachmentConvert {
     @Mapping(target = "fileName", source = "file.fileName")
     @Mapping(target = "fileSize", source = "file.fileSize")
     @Mapping(target = "contentType", source = "file.contentType")
-    LocinJobAttachment toEntity(String locinJobId, LocinAttachmentParam param, LocinFiles.Metadata file);
+    LocinJobAttachment toEntity(String locinJobId, LocinAttachmentParam param, AttachmentFileAccess.Metadata file);
 
     LocinAttachmentRow toRow(LocinJobAttachment attachment);
 }

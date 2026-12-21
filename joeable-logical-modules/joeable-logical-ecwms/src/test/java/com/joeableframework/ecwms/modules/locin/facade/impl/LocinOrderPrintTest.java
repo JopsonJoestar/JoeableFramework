@@ -3,8 +3,9 @@ package com.joeableframework.ecwms.modules.locin.facade.impl;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.LocinStatusEnum;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
 import com.joeableframework.ecwms.modules.locin.domain.entity.LocinOrder;
+import com.joeableframework.ecwms.modules.locin.facade.support.LocinOrderItemAssembler;
 import com.joeableframework.ecwms.modules.locin.service.ILocinOrderService;
 import org.junit.jupiter.api.Test;
 
@@ -16,10 +17,10 @@ import static org.mockito.Mockito.*;
 class LocinOrderPrintTest {
     private static final String VIEW = "Ecwms:Locin:Order:GetById";
     private static final String PRINT = "Ecwms:Locin:Order:Print";
-    private final BaseAccess access = mock(BaseAccess.class);
+    private final DataAccessScope access = mock(DataAccessScope.class);
     private final ILocinOrderService orders = mock(ILocinOrderService.class);
-    private final LocinOrderLines lines = mock(LocinOrderLines.class);
-    private final LocinOrderFacade facade = new LocinOrderFacade(access, null, null, lines, null, orders, null);
+    private final LocinOrderItemAssembler lines = mock(LocinOrderItemAssembler.class);
+    private final LocinOrderFacade facade = new LocinOrderFacade(access, null, null, null, null, lines, null, null, orders, null);
 
     @Test
     void needsBothDocumentPermissionsBeforeAccessingAnOrder() {

@@ -72,6 +72,10 @@ it('所有网页菜单都能在资源选择器中找到，超管入口和预览�
   expect(
     menus.filter((path) => !application.businessViews.includes(path)),
   ).toEqual([]);
+  // 保留历史分析入口，工作台和独立预览只通过本地路由加载。
+  expect(new Set(application.businessViews)).toEqual(
+    new Set([...menus, '/dashboard/analytics/index']),
+  );
   expect(application.businessViews).not.toContain(
     '/designer/sys-report/runtime',
   );

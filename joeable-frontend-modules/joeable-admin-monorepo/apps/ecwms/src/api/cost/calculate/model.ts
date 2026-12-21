@@ -4,7 +4,8 @@ import type {
   BillTrace,
   BillType,
 } from '#/api/cost/bill/model';
-import type { Amount, CostDirection } from '#/api/cost/rate/model';
+import type { CostDirection } from '#/api/cost/shared/terms/model';
+import type { Amount } from '#/api/shared/amount';
 
 export interface PreviewRequest {
   warehouseId: string;

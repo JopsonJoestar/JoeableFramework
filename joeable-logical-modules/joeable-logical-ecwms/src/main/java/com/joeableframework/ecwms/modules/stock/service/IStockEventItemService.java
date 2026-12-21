@@ -1,20 +1,21 @@
 package com.joeableframework.ecwms.modules.stock.service;
 
+import com.joeableframework.core.domain.page.PageResult;
+import com.joeableframework.ecwms.common.persistence.AppendOnlyOperations;
 import com.joeableframework.ecwms.modules.analysis.domain.AnalysisScope;
 import com.joeableframework.ecwms.modules.analysis.domain.dto.param.AnalysisQuery;
 import com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow;
-import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.ecwms.modules.stock.domain.StockReportScope;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockPageQuery;
 import com.joeableframework.ecwms.modules.stock.domain.dto.param.StockReportQuery;
-import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockChargeActivity;
+import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow;
 import com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockEventItem;
 
 import java.util.List;
 
-public interface IStockEventItemService extends IStockAppendService<StockEventItem> {
+public interface IStockEventItemService extends AppendOnlyOperations<StockEventItem> {
 
     PageResult<StockRow> listEvents(StockPageQuery query);
 

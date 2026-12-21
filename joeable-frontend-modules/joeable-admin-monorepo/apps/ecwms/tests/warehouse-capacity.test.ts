@@ -7,7 +7,7 @@ import { globalShareState } from '@vben/common-ui';
 import { initSetupVbenForm } from '@joeable/core/adapter/form';
 import { afterAll, afterEach, assert, beforeAll, expect, it, vi } from 'vitest';
 
-import Capacity from '../src/views/basedata/ware-bin/components/capacity.vue';
+import Capacity from '../src/views/basedata/ware-bin/components/ware-bin-capacity-form.vue';
 
 const { getWareBinCapacity } = vi.hoisted(() => ({
   getWareBinCapacity: vi.fn(),

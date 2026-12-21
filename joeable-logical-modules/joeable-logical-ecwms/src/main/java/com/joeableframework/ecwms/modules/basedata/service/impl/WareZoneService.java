@@ -14,6 +14,8 @@ import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
 import com.joeableframework.mybatisplus.service.CrudService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class WareZoneService extends CrudService<WareZoneMapper, WareZone> implements IWareZoneService {
 
@@ -51,5 +53,11 @@ public class WareZoneService extends CrudService<WareZoneMapper, WareZone> imple
     public PageResult<BaseOption> listOptions(BaseOptionQuery query) {
         var page = getBaseMapper().selectOptions(Page.of(query.getPage(), query.getPageSize()), query);
         return new PageResult<>(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public List<WareZone> listByWarehouse(String warehouseId, boolean lock) {
+        return list(Wrappers.<WareZone>lambdaQuery().eq(WareZone::getWarehouseId, warehouseId)
+                .orderByAsc(WareZone::getWareZoneId).last(lock, "FOR UPDATE"));
     }
 }

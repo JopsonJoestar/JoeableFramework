@@ -1,6 +1,7 @@
 import type { PageQuery } from '@vben/types';
 
-import type { Amount, AuditFields, CostDirection } from '#/api/cost/rate/model';
+import type { AuditFields, CostDirection } from '#/api/cost/shared/terms/model';
+import type { Amount } from '#/api/shared/amount';
 
 export type BillStatus = -100 | 0 | 10 | 20 | 30 | 100;
 export type BillType = 'ADJUSTMENT' | 'NORMAL';

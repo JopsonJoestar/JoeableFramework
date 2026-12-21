@@ -4,14 +4,15 @@ import com.joeableframework.ecwms.common.enums.QcStatusEnum;
 import com.joeableframework.ecwms.common.enums.StockStageEnum;
 import com.joeableframework.ecwms.common.enums.WareZoneModeEnum;
 import com.joeableframework.ecwms.common.enums.WareZoneTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.catalog.SkuCatalog;
+import com.joeableframework.ecwms.modules.basedata.domain.dto.result.SkuPackSnapshot;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareBin;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.WareZone;
 import com.joeableframework.ecwms.modules.basedata.service.IWareBinService;
 import com.joeableframework.ecwms.modules.basedata.service.IWareZoneService;
-import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinPack;
-import com.joeableframework.ecwms.modules.locin.facade.impl.InboundCatalog;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob;
 import com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobTaskItem;
+import com.joeableframework.ecwms.modules.locout.facade.support.LocoutPickPlanner;
 import com.joeableframework.ecwms.modules.rule.convert.PickRuleConvert;
 import com.joeableframework.ecwms.modules.rule.convert.PickRuleItemConvert;
 import com.joeableframework.ecwms.modules.rule.domain.entity.PickRule;
@@ -20,9 +21,9 @@ import com.joeableframework.ecwms.modules.rule.service.IPickRuleItemService;
 import com.joeableframework.ecwms.modules.rule.service.IPickRuleService;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockItem;
 import com.joeableframework.ecwms.modules.stock.domain.entity.StockOrigin;
+import com.joeableframework.ecwms.modules.stock.ledger.StockLedger;
 import com.joeableframework.ecwms.modules.stock.service.IStockItemService;
 import com.joeableframework.ecwms.modules.stock.service.IStockOriginService;
-import com.joeableframework.ecwms.modules.stock.service.StockLedger;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import org.junit.jupiter.api.Test;
@@ -43,16 +44,16 @@ import static org.mockito.Mockito.when;
 
 class PickPreviewTest {
 
-    private final IPickRuleService ruleService = mock(IPickRuleService.class);
+    private final IPickRuleService ruleHeaderOperations = mock(IPickRuleService.class);
     private final IWareBinService binService = mock(IWareBinService.class);
     private final IWareZoneService zoneService = mock(IWareZoneService.class);
     private final IStockItemService stockService = mock(IStockItemService.class);
     private final IStockOriginService originService = mock(IStockOriginService.class);
-    private final InboundCatalog catalog = mock(InboundCatalog.class);
+    private final SkuCatalog skuCatalog = mock(SkuCatalog.class);
     private final JsonMapper mapper = JsonMapper.builder().build();
-    private final PickPlanning planning = new PickPlanning(ruleService, mock(IPickRuleItemService.class),
+    private final LocoutPickPlanner planning = new LocoutPickPlanner(ruleHeaderOperations, mock(IPickRuleItemService.class),
             Mappers.getMapper(PickRuleConvert.class), Mappers.getMapper(PickRuleItemConvert.class),
-            new PickRuleEngine(), mapper, stockService, originService, zoneService, binService, catalog,
+            new PickRuleEngine(), mapper, stockService, originService, zoneService, binService, skuCatalog,
             new StockLedger(null, null, null, null, mapper));
     private final LocalDate today = LocalDate.of(2026, 12, 18);
 
@@ -68,12 +69,12 @@ class PickPreviewTest {
         rule.setRuleId("rule");
         rule.setWarehouseId("wh");
         rule.setRulePriority(1);
-        when(ruleService.listEnabled("wh")).thenReturn(List.of(rule));
+        when(ruleHeaderOperations.listEnabled("wh")).thenReturn(List.of(rule));
         var user = LoginUserDetails.forSession("user", "tester", "计划员", "identity", "org", "001004", "本部门",
                 Set.of(), "role", "002", "库管", Set.of("Ecwms:Locout:JobTask:PlanPreview"), "2");
         try (var security = mockStatic(SecurityUtil.class)) {
             security.when(SecurityUtil::requireLoginUser).thenReturn(user);
-            var prior = Map.of("stock", new PickPlanning.Projection(new BigDecimal("60"), 1));
+            var prior = Map.of("stock", new LocoutPickPlanner.Projection(new BigDecimal("60"), 1));
             var shortLine = planning.compute(job, task, new BigDecimal("50"), today, prior, null, false).getResult();
             assertThat(shortLine.getSuccess()).isFalse();
             assertThat(shortLine.getRemaining()).isEqualByComparingTo("10");
@@ -89,7 +90,7 @@ class PickPreviewTest {
             stock.setVersion(3L);
             var stale = planning.compute(job, task, task.getTaskQty(), today, Map.of(), null, false).getResult();
             assertThat(stale.getFingerprint()).isNotEqualTo(ready.getFingerprint());
-            when(ruleService.listEnabled("wh")).thenReturn(List.of());
+            when(ruleHeaderOperations.listEnabled("wh")).thenReturn(List.of());
             var manual = planning.compute(job, task, task.getTaskQty(), today, Map.of(), null, false).getResult();
             assertThat(manual.getManual()).isTrue();
             assertThat(manual.getSuccess()).isFalse();
@@ -111,7 +112,7 @@ class PickPreviewTest {
         task.setQcStatus(QcStatusEnum.NORMAL);
         task.setQtyUnit("001");
         task.setTaskQty(new BigDecimal("40"));
-        when(catalog.readPack("{}")).thenReturn(new LocinPack());
+        when(skuCatalog.readPack("{}")).thenReturn(new SkuPackSnapshot());
         return task;
     }
 

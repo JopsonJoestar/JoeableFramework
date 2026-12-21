@@ -6,7 +6,10 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.common.enums.UnitTypeEnum;
+import com.joeableframework.ecwms.modules.basedata.access.DataAccessScope;
+import com.joeableframework.ecwms.modules.basedata.catalog.StandardDataValidator;
 import com.joeableframework.ecwms.modules.basedata.convert.VehicleConvert;
+import com.joeableframework.ecwms.modules.basedata.directory.AuditNameResolver;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.BaseOptionQuery;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.VehicleCreateParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.VehicleDeleteParam;
@@ -17,7 +20,8 @@ import com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.result.VehicleRow;
 import com.joeableframework.ecwms.modules.basedata.domain.entity.Vehicle;
 import com.joeableframework.ecwms.modules.basedata.facade.IVehicleFacade;
-import com.joeableframework.ecwms.modules.basedata.service.BaseAccess;
+import com.joeableframework.ecwms.modules.basedata.facade.support.BaseDataUniqueKey;
+import com.joeableframework.ecwms.modules.basedata.facade.support.SensitiveFieldMasking;
 import com.joeableframework.ecwms.modules.basedata.service.IVehicleService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,13 +36,15 @@ public class VehicleFacade implements IVehicleFacade {
 
     private final IVehicleService vehicleService;
     private final VehicleConvert vehicleConvert;
-    private final BaseAccess baseAccess;
+    private final DataAccessScope dataAccessScope;
+    private final StandardDataValidator standardDataValidator;
+    private final AuditNameResolver auditNameResolver;
 
     @Override
     public PageResult<VehicleRow> doPageGrid(VehiclePageQuery query) {
         var page = vehicleService.listPage(query);
         var rows = page.getItems().stream().map(this::maskedRow).toList();
-        baseAccess.fillAudit(rows);
+        auditNameResolver.fillAudit(rows);
         return new PageResult<>(rows, page.getTotal());
     }
 
@@ -46,13 +52,13 @@ public class VehicleFacade implements IVehicleFacade {
     public VehicleRow doGetById(String vehicleId) {
         var row = vehicleService.getOptById(vehicleId).map(this::maskedRow)
                 .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
-        baseAccess.fillAudit(List.of(row));
+        auditNameResolver.fillAudit(List.of(row));
         return row;
     }
 
     @Override
     public String doIdentity(String vehicleId) {
-        if (!baseAccess.hasPermission("Ecwms:BaseData:Vehicle:GetById")) {
+        if (!dataAccessScope.hasPermission("Ecwms:BaseData:Vehicle:GetById")) {
             throw new BusinessException(ResultCode.FORBIDDEN);
         }
         return vehicleService.getOptById(vehicleId)
@@ -62,7 +68,7 @@ public class VehicleFacade implements IVehicleFacade {
 
     private VehicleRow maskedRow(Vehicle vehicle) {
         VehicleRow row = vehicleConvert.toRow(vehicle);
-        row.setDriverIdCard(PartnerSecrets.mask(vehicle.getDriverIdCard()));
+        row.setDriverIdCard(SensitiveFieldMasking.mask(vehicle.getDriverIdCard()));
         return row;
     }
 
@@ -71,7 +77,7 @@ public class VehicleFacade implements IVehicleFacade {
     public R<String> doCreate(VehicleCreateParam param) {
         var vehicle = vehicleConvert.toEntity(param);
         validateVehicle(vehicle);
-        if (!BaseDataWrite.unique(vehicle, vehicleService::save)) {
+        if (!BaseDataUniqueKey.unique(vehicle, vehicleService::save)) {
             throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
         }
         return R.ok(vehicle.getVehicleId());
@@ -82,10 +88,10 @@ public class VehicleFacade implements IVehicleFacade {
     public R<String> doUpdateById(VehicleUpdateParam param) {
         var vehicle = requireVehicle(param.getVehicleId(), param.getVersion());
         vehicleConvert.toEntity(param, vehicle);
-        vehicle.setDriverIdCard(PartnerSecrets.merge(vehicle.getDriverIdCard(), param.getDriverIdCard(),
-                baseAccess.hasPermission("Ecwms:BaseData:Vehicle:Identity")));
+        vehicle.setDriverIdCard(SensitiveFieldMasking.merge(vehicle.getDriverIdCard(), param.getDriverIdCard(),
+                dataAccessScope.hasPermission("Ecwms:BaseData:Vehicle:Identity")));
         validateVehicle(vehicle);
-        if (!BaseDataWrite.unique(vehicle, vehicleService::updateById)) {
+        if (!BaseDataUniqueKey.unique(vehicle, vehicleService::updateById)) {
             throw new BusinessException(ResultCode.VERSION_CONFLICT);
         }
         return R.ok(vehicle.getVehicleId());
@@ -98,7 +104,7 @@ public class VehicleFacade implements IVehicleFacade {
         if (vehicle.getVehicleWeight() != null && StrUtil.isBlank(vehicle.getWeightUnit())) {
             throw new BusinessException(ResultCode.INVALID_ARGUMENT, "填写车辆重量时必须选择重量单位");
         }
-        baseAccess.requireUnit(vehicle.getWeightUnit(), UnitTypeEnum.W);
+        standardDataValidator.requireUnit(vehicle.getWeightUnit(), UnitTypeEnum.W);
         if (vehicleService.existsByVehicleNo(vehicle.getVehicleNo(), vehicle.getVehicleId())) {
             throw new BusinessException(ResultCode.DUPLICATE_RECORD, "车牌号码已存在");
         }

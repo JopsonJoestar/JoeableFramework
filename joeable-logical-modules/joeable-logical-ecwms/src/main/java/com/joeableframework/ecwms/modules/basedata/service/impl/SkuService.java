@@ -23,8 +23,8 @@ import java.util.Map;
 public class SkuService extends CrudService<SkuMapper, Sku> implements ISkuService {
 
     @Override
-    public boolean existsInboundReference(String skuId) {
-        return getBaseMapper().existsInboundReference(skuId);
+    public boolean existsLocinOrStockReference(String skuId) {
+        return getBaseMapper().existsLocinOrStockReference(skuId);
     }
 
     @Override
