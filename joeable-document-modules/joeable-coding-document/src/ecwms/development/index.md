@@ -56,6 +56,8 @@
 | `GET /basedata/{对象}/import-preview` | 对象取 `unit`、`country`、`currency`，需要 `ImportPreview`。返回版本、核对日期、`previewVersion` 和 `items`。每行包含代码、常用标记、标准值、当前值、差异字段和引用限制 |
 | `POST /basedata/{对象}/import` | 需要 `Import`，提交 `codes`、`previewVersion`、`overwrite`。覆盖另查 `UpdateById`。返回 `created`、`updated`、`skipped`、`restricted` 四组代码 |
 
+`StandardCatalog` 使用 Core 的 [ImportStatusEnum](../../framework/backend/core/json.md#业务枚举) 逐条判定，按 `CREATE`、`UPDATE`、`SKIP`、`RESTRICTED` 分别汇入上述四组。页面按 `IMPORT_STATUS` 字典展示结果。预览时区分「已存在」和「数据差异」，前者表示值相同，后者表示有差异且未选择覆盖，两者均计入跳过。
+
 同类导入在一个事务中完成。重新锁定比对数据并计算版本，过期返回 `4103`。按代码解析基准单位，先写缺失的基准，随后写从属单位。单位的名称、类型、符号或换算关系发生变化且已有引用时，导入将该行列为受限。内置资料未提供的单位符号和 ISO 字段保持原值。基准单位必须启用，名称和类型与目录一致，且无上级基准、换算系数为 1。对不兼容的基准，先单独核准，再重新预览从属单位。可执行项中任一写入失败则回滚。记录操作日志。相同资料不重复写入，常用标记只影响前端默认选择。
 
 ### 选择器与数据范围

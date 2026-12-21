@@ -4,7 +4,6 @@ import com.joeableframework.admin.common.enums.LoginEventTypeEnum;
 import com.joeableframework.admin.common.enums.LoginReasonEnum;
 import com.joeableframework.admin.common.enums.LoginStatusEnum;
 import com.joeableframework.admin.common.enums.SysOrgTypeEnum;
-import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.basedata.domain.dto.param.SysDictCreateParam;
@@ -17,6 +16,7 @@ import com.joeableframework.admin.modules.rights.domain.dto.param.SysOrgCreatePa
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysResCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRightsCreateParam;
 import com.joeableframework.admin.modules.rights.domain.dto.param.SysRoleCreateParam;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import com.joeableframework.datascope.authorization.DataScopeEnum;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
@@ -50,8 +50,8 @@ class AdminEnumMappingTest {
         for (LoginStatusEnum status : LoginStatusEnum.values()) {
             verifyCode(status, status.name());
         }
-        for (SysResImportActionEnum action : SysResImportActionEnum.values()) {
-            verifyCode(action, action.name());
+        for (ImportStatusEnum status : ImportStatusEnum.values()) {
+            verifyCode(status, status.name());
         }
         verifyCode(DataScopeEnum.SELF, "1");
         verifyCode(DataScopeEnum.DEPARTMENT, "2");

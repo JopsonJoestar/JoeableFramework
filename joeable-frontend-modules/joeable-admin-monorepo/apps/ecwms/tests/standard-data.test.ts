@@ -10,6 +10,7 @@ import { basedata } from '../src/application';
 import { refreshBaseOptions, UnitSelect } from '../src/components/basedata';
 import {
   disposition,
+  importStatuses,
   selectWithBases,
 } from '../src/views/basedata/unit/components/import-selection';
 
@@ -148,12 +149,19 @@ describe('开仓资料', () => {
     expect(disposition(kilo, false)).toBe('created');
     expect(disposition(existing, false)).toBe('skipped');
     expect(disposition(existing, true)).toBe('updated');
+    expect(disposition({ ...existing, changes: [] }, true)).toBe('skipped');
     expect(disposition({ ...existing, referenced: true }, true)).toBe(
       'restricted',
     );
     expect(disposition({ ...gram, invalidBase: true }, true)).toBe(
       'restricted',
     );
+    expect(importStatuses).toEqual({
+      created: 'CREATE',
+      updated: 'UPDATE',
+      skipped: 'SKIP',
+      restricted: 'RESTRICTED',
+    });
   });
   it('请求保留三位代码、零版本和显式停用', async () => {
     await convertUnit('036', '035', '2500');

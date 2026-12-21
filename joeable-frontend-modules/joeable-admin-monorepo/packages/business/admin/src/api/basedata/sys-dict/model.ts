@@ -5,7 +5,7 @@ export const SysDictCode = {
   SYS_ORG_TYPE: 'SYS_ORG_TYPE',
   SYS_RES_TYPE: 'SYS_RES_TYPE',
   DATA_SCOPE: 'DATA_SCOPE',
-  SYS_RES_IMPORT_ACTION: 'SYS_RES_IMPORT_ACTION',
+  IMPORT_STATUS: 'IMPORT_STATUS',
 } as const;
 
 export interface SysDictRow {

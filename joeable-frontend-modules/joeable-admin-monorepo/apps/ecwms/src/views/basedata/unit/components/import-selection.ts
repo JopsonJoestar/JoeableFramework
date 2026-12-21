@@ -1,7 +1,18 @@
+import type { ImportStatusCode } from '@joeable/core';
+
 import type {
   StandardImportResult,
   StandardImportRow,
 } from '#/api/basedata/unit/standard';
+
+import { ImportStatus } from '@joeable/core';
+
+export const importStatuses = {
+  created: ImportStatus.CREATE,
+  updated: ImportStatus.UPDATE,
+  skipped: ImportStatus.SKIP,
+  restricted: ImportStatus.RESTRICTED,
+} as const satisfies Record<keyof StandardImportResult, ImportStatusCode>;
 
 export function selectWithBases(
   rows: StandardImportRow[],

@@ -2,7 +2,6 @@ package com.joeableframework.admin.modules.rights.facade.impl;
 
 import cn.hutool.core.util.EnumUtil;
 import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
-import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.convert.SysResConvert;
@@ -25,6 +24,7 @@ import com.joeableframework.admin.modules.rights.validation.SysResValidator;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.domain.result.ValidationError;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.exception.InvalidArgumentException;
 import lombok.RequiredArgsConstructor;
@@ -227,7 +227,7 @@ public class SysResFacade implements ISysResFacade {
                 String message = conflictMessage(failure);
                 TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
                 var conflict = new SysResImportItem(pending.getPath(), sysRes.getSysResType(),
-                        SysResImportActionEnum.CONFLICT, message);
+                        ImportStatusEnum.CONFLICT, message);
                 return importConflict(new SysResImportResult(0, 0, 1, List.of(conflict)));
             }
         }

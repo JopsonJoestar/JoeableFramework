@@ -17,7 +17,7 @@
 | `SYS_ORG_TYPE` | `SysOrgTypeEnum` | `C`、`D` |
 | `SYS_RES_TYPE` | `SysResTypeEnum` | `FOLDER`、`MENU`、`BUTTON` |
 | `DATA_SCOPE` | [DataScopeEnum](../../framework/backend/data-scope/index.md) | `1`、`2`、`3`、`9` |
-| `SYS_RES_IMPORT_ACTION` | `SysResImportActionEnum` | `CREATE`、`SKIP`、`CONFLICT` |
+| `IMPORT_STATUS` | [ImportStatusEnum](../../framework/backend/core/json.md#业务枚举) | `CREATE`、`UPDATE`、`SKIP`、`CONFLICT`、`RESTRICTED` |
 | `REPORT_DATA_TYPE` | `ReportDataTypeEnum` | `STRING`、`INTEGER`、`DECIMAL`、`BOOLEAN`、`DATE`、`DATETIME`、`STRING_ARRAY`、`DECIMAL_ARRAY` |
 
 ## 内置字典和自定义字典
@@ -27,6 +27,8 @@
 - 手工新增字典使用数据源默认隔离级别。`uk_sys_dict_code_deleted` 和 `uk_sys_dict_item_dict_code_deleted` 分别约束未删除的字典和明细。手工维护遇到相应编码冲突返回 `4102`。逻辑删除写入 `NULL`，允许编码重用。明细维护和字典删除保留跨表校验及事务保护。
 
 ## 枚举同步
+
+首次接入 `IMPORT_STATUS` 时，未同步过资源导入字典的环境直接使用新定义。已同步的开发库需要先核对新编码是否被占用，再一次性修正原内置字典的编码、名称和明细顺序，最后同步补齐缺项。常规同步不会自动更名。新旧字典并存或有自定义字典占用新编码时，先核对归属，避免覆盖其他配置。
 
 [SysDictEnumRegistry](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/basedata/facade/impl/SysDictEnumRegistry.java) 在启动时扫描类路径下 `com.joeableframework` 中带 [@SysDict](../../framework/backend/core/json.md#业务枚举) 的枚举。扫描结果保存在只读集合中，供编码校验、选项查询和增量同步使用。启动和选项查询不写入数据库。部署新枚举定义后重启应用，再按需同步。
 

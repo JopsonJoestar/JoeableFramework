@@ -12,9 +12,8 @@ import type {
   SysResTree,
 } from './model';
 
+import { ImportStatus } from '@joeable/core';
 import { requestClient } from '@joeable/core/api/request';
-
-import { ImportAction } from './model';
 
 const base = '/rights/sys-res';
 
@@ -64,7 +63,7 @@ export function importSysRes(
         result.conflicts !== result.items.length ||
         !result.items.every(
           (item) =>
-            item?.action === ImportAction.CONFLICT &&
+            item?.action === ImportStatus.CONFLICT &&
             typeof item.path === 'string' &&
             typeof item.message === 'string',
         )

@@ -1,7 +1,6 @@
 package com.joeableframework.admin.rights;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
-import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.controller.SysResController;
@@ -24,6 +23,7 @@ import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.service.ISysRoleAuthService;
 import com.joeableframework.admin.modules.rights.service.impl.SysResService;
 import com.joeableframework.admin.modules.rights.validation.SysResValidator;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.core.handler.GlobalExceptionHandler;
 import jakarta.validation.Validation;
@@ -517,7 +517,7 @@ class SysResFacadeTest {
             assertThat(response.getCode()).isEqualTo(4124);
             assertThat(response.getData().getCreated()).isZero();
             assertThat(response.getData().getItems()).singleElement().satisfies(item -> {
-                assertThat(item.getAction()).isEqualTo(SysResImportActionEnum.CONFLICT);
+                assertThat(item.getAction()).isEqualTo(ImportStatusEnum.CONFLICT);
                 assertThat(item.getPath()).isEqualTo("权限 / 用户");
                 assertThat(item.getMessage()).isEqualTo(message);
             });
@@ -605,7 +605,7 @@ class SysResFacadeTest {
         assertThat(repeated.getCode()).isZero();
         assertThat(repeated.getData().getCreated()).isZero();
         assertThat(repeated.getData().getItems()).extracting(SysResImportItem::getAction)
-                .containsExactly(SysResImportActionEnum.SKIP, SysResImportActionEnum.SKIP);
+                .containsExactly(ImportStatusEnum.SKIP, ImportStatusEnum.SKIP);
         verify(sysResService).save(any());
         verify(sysResService, never()).updateById(any());
     }
@@ -702,7 +702,7 @@ class SysResFacadeTest {
         assertThat(result.getSkipped()).isZero();
         assertThat(result.getConflicts()).isEqualTo(4);
         assertThat(result.getItems()).extracting(SysResImportItem::getAction)
-                .containsOnly(SysResImportActionEnum.CONFLICT);
+                .containsOnly(ImportStatusEnum.CONFLICT);
         assertThat(result.getItems()).extracting(SysResImportItem::getPath)
                 .containsExactly("未知类型", "缺页面", "空值", "权限格式");
         assertThat(result.getItems().getLast().getMessage())

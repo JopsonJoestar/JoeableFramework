@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ImportStatusCode } from '@joeable/core';
 import type { VbenFormSchema } from '@joeable/core/adapter/form';
 import type { VxeTableGridOptions } from '@joeable/core/adapter/vxe-table';
 
@@ -21,6 +22,8 @@ import {
 
 import { useVbenModal } from '@vben/common-ui';
 
+import { SysDictCode } from '@joeable/admin/api/basedata/sys-dict/model';
+import { ImportStatus } from '@joeable/core';
 import { useVbenForm } from '@joeable/core/adapter/form';
 import { useVbenVxeGrid } from '@joeable/core/adapter/vxe-table';
 import { useSysRights } from '@joeable/core/hooks/use-sys-rights';
@@ -30,7 +33,11 @@ import { Button, Checkbox, Pagination, Popover, Tag } from 'antdv-next';
 
 import { refreshBaseOptions } from '#/components/basedata';
 
-import { disposition, selectWithBases } from './import-selection';
+import {
+  disposition,
+  importStatuses,
+  selectWithBases,
+} from './import-selection';
 
 const { kind, api, prefix } = defineProps<{
   kind: StandardKind;
@@ -53,13 +60,7 @@ const failed = ref(false);
 const page = ref(1);
 const pageSize = 20;
 const report = shallowRef<StandardImportResult>();
-const outcomes = ['created', 'updated', 'skipped', 'restricted'] as const;
-const colors = {
-  created: 'green',
-  updated: 'blue',
-  skipped: undefined,
-  restricted: 'red',
-};
+const outcomes = Object.keys(importStatuses) as (keyof StandardImportResult)[];
 const schema: VbenFormSchema[] = [
   {
     component: 'Input',
@@ -86,12 +87,17 @@ const [Form] = useVbenForm({
 });
 const items = computed(() => preview.value?.items ?? []);
 const selection = computed(() => selectWithBases(items.value, chosen.value));
-const resultByCode = computed(() => {
-  const result = new Map<string, keyof StandardImportResult>();
+const statusByCode = computed(() => {
+  const result = new Map<string, ImportStatusCode>();
   const data = report.value;
-  if (data)
+  if (data) {
     for (const outcome of outcomes)
-      for (const code of data[outcome]) result.set(code, outcome);
+      for (const code of data[outcome])
+        result.set(code, importStatuses[outcome]);
+  } else {
+    for (const row of items.value)
+      result.set(row.code, importStatuses[disposition(row, overwrite.value)]);
+  }
   return result;
 });
 const counts = computed(() => {
@@ -104,7 +110,7 @@ const counts = computed(() => {
 const filtered = computed(() => {
   const needle = keyword.value.toLowerCase();
   return items.value.filter((row) => {
-    if (report.value) return resultByCode.value.has(row.code);
+    if (report.value) return statusByCode.value.has(row.code);
     if (commonOnly.value && !row.common) return false;
     if (changedOnly.value && row.changes.length === 0) return false;
     if (unitType.value && row.standard.unitType !== unitType.value)
@@ -351,23 +357,22 @@ onScopeDispose(() => request?.abort());
           </template>
           <template #state="{ row }">
             <Tag
-              v-if="report"
-              :color="colors[resultByCode.get(row.code) ?? 'skipped']"
+              v-if="!report && statusByCode.get(row.code) === ImportStatus.SKIP"
+              :color="row.changes.length ? 'orange' : undefined"
             >
-              {{ $t(`standard.${resultByCode.get(row.code)}`) }}
+              {{
+                $t(
+                  row.changes.length
+                    ? 'standard.different'
+                    : 'standard.matching',
+                )
+              }}
             </Tag>
-            <Tag v-else-if="row.referenced || row.invalidBase" color="red">
-              {{ $t('standard.restricted') }}
-            </Tag>
-            <Tag v-else-if="!Object.keys(row.current).length" color="green">
-              {{ $t('standard.created') }}
-            </Tag>
-            <Tag v-else-if="!row.changes.length">
-              {{ $t('standard.matching') }}
-            </Tag>
-            <Tag v-else :color="overwrite ? 'blue' : 'orange'">
-              {{ $t(overwrite ? 'standard.updated' : 'standard.different') }}
-            </Tag>
+            <JoeDictTag
+              v-else
+              :dict-code="SysDictCode.IMPORT_STATUS"
+              :code="statusByCode.get(row.code)"
+            />
             <Popover
               v-if="row.changes.length || row.referenced || row.invalidBase"
               trigger="click"

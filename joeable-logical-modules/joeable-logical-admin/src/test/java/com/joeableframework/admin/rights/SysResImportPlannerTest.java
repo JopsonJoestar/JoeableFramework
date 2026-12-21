@@ -1,6 +1,5 @@
 package com.joeableframework.admin.rights;
 
-import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.convert.SysResConvert;
@@ -10,6 +9,7 @@ import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
 import com.joeableframework.admin.modules.rights.importer.SysResImportPlanner;
 import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.validation.SysResValidator;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.AfterAll;
@@ -74,7 +74,7 @@ class SysResImportPlannerTest {
         var plan = planner.plan(input);
 
         assertThat(plan.getResult().getItems()).extracting(SysResImportItem::getAction).containsExactly(
-                SysResImportActionEnum.SKIP, SysResImportActionEnum.CREATE, SysResImportActionEnum.CREATE);
+                ImportStatusEnum.SKIP, ImportStatusEnum.CREATE, ImportStatusEnum.CREATE);
         assertThat(plan.getResult().getItems().getFirst().getMessage()).contains("sysResName", "enabled");
         assertThat(saved.getSysResName()).isEqualTo("原名称");
         assertThat(saved.getEnabled()).isFalse();
@@ -126,7 +126,7 @@ class SysResImportPlannerTest {
 
         var plan = planner.plan(input);
         assertThat(plan.getResult().getItems()).extracting(SysResImportItem::getAction)
-                .containsExactly(SysResImportActionEnum.CREATE);
+                .containsExactly(ImportStatusEnum.CREATE);
         assertThat(plan.getPendingResources()).singleElement().satisfies(pending -> {
             assertThat(pending.getSysRes().getSysResId()).isNull();
             assertThat(pending.getSysRes().getPermission()).isEqualTo("Admin:Stock:Inbound:Page");

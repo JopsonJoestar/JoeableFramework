@@ -96,6 +96,8 @@ ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](htt
 
 路由名称按原文精确比较，`SysUser` 与 `sysuser`、`Cafe` 与 `Café` 都是不同名称。同一应用中不同父级不能使用完全相同的路由名，跨应用可以重名。
 
+资源导入的 `items[].action` 使用 Core 的 [ImportStatusEnum](../../framework/backend/core/json.md#业务枚举)，仅返回以下三项。资源页面从 `IMPORT_STATUS` 字典读取名称与颜色。
+
 | 结果 | 对业务数据的影响 |
 | --- | --- |
 | `CREATE` | 新建节点，可在已有菜单下增补按钮。重新导入已删除的资源时生成新主键，需重新授权 |

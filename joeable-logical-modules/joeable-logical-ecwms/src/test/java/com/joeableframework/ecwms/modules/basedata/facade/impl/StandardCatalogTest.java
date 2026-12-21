@@ -90,7 +90,13 @@ class StandardCatalogTest {
         assertThat(row(unit.doImportPreview().getData(), "036").getInvalidBase()).isTrue();
         saved.getFirst().setUnitName("千克");
         saved.getFirst().setEnabled(false);
-        assertThat(row(unit.doImportPreview().getData(), "036").getInvalidBase()).isTrue();
+        var restricted = unit.doImportPreview().getData();
+        assertThat(row(restricted, "036").getInvalidBase()).isTrue();
+        var grouped = unit.doImport(submit(restricted, false, "035", "036")).getData();
+        assertThat(grouped.getRestricted()).containsExactly("036");
+        assertThat(grouped.getSkipped()).containsExactly("035");
+        assertThat(grouped.getCreated()).isEmpty();
+        assertThat(grouped.getUpdated()).isEmpty();
     }
 
     @Test
@@ -159,6 +165,29 @@ class StandardCatalogTest {
         old.setVersion(1L);
         assertThatThrownBy(() -> country.doImport(request)).isInstanceOfSatisfying(BusinessException.class,
                 ex -> assertThat(ex.getCode()).isEqualTo(4103));
+    }
+
+    @Test
+    void writeMissStopsTheImportInsteadOfReportingSuccess() {
+        var money = currency.doImportPreview().getData();
+        when(currencies.save(any())).thenReturn(false);
+        assertThatThrownBy(() -> currency.doImport(submit(money, false, "116", "300")))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo(5101));
+        verify(currencies).save(any());
+
+        var old = new Country();
+        old.setCountryId("existing");
+        old.setCountryCode("142");
+        old.setCountryName("旧名称");
+        old.setVersion(1L);
+        when(countries.listForImport(false)).thenReturn(List.of(old));
+        when(countries.listForImport(true)).thenReturn(List.of(old));
+        when(access.hasPermission("Ecwms:BaseData:Country:UpdateById")).thenReturn(true);
+        when(countries.updateById(old)).thenReturn(false);
+        var regions = country.doImportPreview().getData();
+        assertThatThrownBy(() -> country.doImport(submit(regions, true, "142")))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo(4103));
+        verify(countries).updateById(old);
     }
 
     @Test

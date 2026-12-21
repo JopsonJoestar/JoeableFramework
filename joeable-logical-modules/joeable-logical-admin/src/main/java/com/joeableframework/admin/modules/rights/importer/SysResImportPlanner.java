@@ -1,7 +1,6 @@
 package com.joeableframework.admin.modules.rights.importer;
 
 import com.joeableframework.admin.common.enums.AdminUniqueKeyEnum;
-import com.joeableframework.admin.common.enums.SysResImportActionEnum;
 import com.joeableframework.admin.common.enums.SysResTreeEnum;
 import com.joeableframework.admin.common.enums.SysResTypeEnum;
 import com.joeableframework.admin.modules.rights.convert.SysResConvert;
@@ -13,6 +12,7 @@ import com.joeableframework.admin.modules.rights.domain.entity.SysRes;
 import com.joeableframework.admin.modules.rights.service.ISysResService;
 import com.joeableframework.admin.modules.rights.validation.SysResValidator;
 import com.joeableframework.core.domain.result.ValidationError;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -123,7 +123,7 @@ public class SysResImportPlanner {
         private ImportPlan buildPlan() {
             checkResourceKeys();
             List<SysResImportItem> conflicts = items.stream()
-                    .filter(item -> item.getAction() == SysResImportActionEnum.CONFLICT).toList();
+                    .filter(item -> item.getAction() == ImportStatusEnum.CONFLICT).toList();
             if (!conflicts.isEmpty()) {
                 return new ImportPlan(new SysResImportResult(0, 0, conflicts.size(), conflicts), List.of());
             }
@@ -133,7 +133,7 @@ public class SysResImportPlanner {
                 SysRes resource = candidate.getResource();
                 if (candidate.getSaved() != null) {
                     items.set(candidate.getItemIndex(), new SysResImportItem(item.getPath(), item.getSysResType(),
-                            SysResImportActionEnum.SKIP, differences(candidate.getSaved(), resource)));
+                            ImportStatusEnum.SKIP, differences(candidate.getSaved(), resource)));
                 } else {
                     pendingResources.add(new PendingResource(item.getPath(), resource, candidate.getParent()));
                 }
@@ -169,7 +169,7 @@ public class SysResImportPlanner {
                 }
                 var item = items.get(candidate.getItemIndex());
                 items.set(candidate.getItemIndex(), new SysResImportItem(item.getPath(), item.getSysResType(),
-                        SysResImportActionEnum.CONFLICT, problem));
+                        ImportStatusEnum.CONFLICT, problem));
             }
         }
 
@@ -179,7 +179,7 @@ public class SysResImportPlanner {
             Set<String> unnamedFolders = parentId == null ? Set.of() : foldersWithoutRoute.getOrDefault(parentId, Set.of());
             for (JsonNode input : nodes) {
                 if (input == null || !input.isObject()) {
-                    items.add(new SysResImportItem(prefix, null, SysResImportActionEnum.CONFLICT, "资源节点必须是对象"));
+                    items.add(new SysResImportItem(prefix, null, ImportStatusEnum.CONFLICT, "资源节点必须是对象"));
                     continue;
                 }
                 String path = prefix + input.path("sysResName").asString("");
@@ -188,7 +188,7 @@ public class SysResImportPlanner {
                     // 单个节点的编码或类型不合法时，继续检查其余节点。
                     node = jsonMapper.treeToValue(input, SysResImportNode.class);
                 } catch (JacksonException invalid) {
-                    items.add(new SysResImportItem(path, null, SysResImportActionEnum.CONFLICT, "资源类型或字段取值无效"));
+                    items.add(new SysResImportItem(path, null, ImportStatusEnum.CONFLICT, "资源类型或字段取值无效"));
                     continue;
                 }
                 SysRes sysRes = sysResConvert.toEntity(node);
@@ -202,12 +202,12 @@ public class SysResImportPlanner {
                 SysResTypeEnum parentType = parent == null ? SysResTypeEnum.FOLDER : parent.getSysResType();
                 String problem = inspectNode(node, sysRes, match, unnamedFolders, parentType, parentPath);
                 if (problem != null) {
-                    items.add(new SysResImportItem(path, type, SysResImportActionEnum.CONFLICT, problem));
+                    items.add(new SysResImportItem(path, type, ImportStatusEnum.CONFLICT, problem));
                 } else {
                     sysResConvert.mergeRouteMeta(sysRes, node.getRouteMeta(), jsonMapper);
                     candidates.add(new Candidate(items.size(), sysRes, match, parent));
                     items.add(new SysResImportItem(path, type,
-                            match == null ? SysResImportActionEnum.CREATE : SysResImportActionEnum.SKIP, null));
+                            match == null ? ImportStatusEnum.CREATE : ImportStatusEnum.SKIP, null));
                 }
                 if (node.getChildren() != null) {
                     // 匹配到的目录只展示差异，子项必须按实际保留的父级路径校验。

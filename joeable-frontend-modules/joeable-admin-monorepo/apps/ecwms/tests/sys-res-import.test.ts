@@ -2,7 +2,6 @@ import type { SetupContext } from 'vue';
 
 import { createApp, h, nextTick, shallowRef } from 'vue';
 
-import { SysDictCode } from '@joeable/admin/api/basedata/sys-dict/model';
 import logging from '@joeable/admin/resources/logging.json';
 import config from '@joeable/admin/resources/rights.json';
 import { applicationKey } from '@joeable/core';
@@ -225,7 +224,7 @@ describe('资源 JSON 导入', () => {
     app.provide(joeDictKey, {
       items: new Map([
         [
-          SysDictCode.SYS_RES_IMPORT_ACTION,
+          'IMPORT_STATUS',
           [
             { code: 'CREATE', label: '新增', enabled: true, color: null },
             { code: 'SKIP', label: '已跳过', enabled: true, color: null },

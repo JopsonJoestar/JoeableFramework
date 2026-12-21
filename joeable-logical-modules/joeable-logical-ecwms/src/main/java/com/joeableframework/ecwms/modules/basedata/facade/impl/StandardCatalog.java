@@ -1,6 +1,7 @@
 package com.joeableframework.ecwms.modules.basedata.facade.impl;
 
 import com.joeableframework.core.domain.result.ResultCode;
+import com.joeableframework.core.enums.ImportStatusEnum;
 import com.joeableframework.core.exception.BusinessException;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.StandardImportParam;
 import com.joeableframework.ecwms.modules.basedata.domain.dto.param.UnitCreateParam;
@@ -166,38 +167,46 @@ class StandardCatalog {
                     .toList();
             for (var row : ordered) {
                 String code = row.getCode();
-                T current = existing.get(code);
-                if (row.getReferenced() || row.getInvalidBase()) {
-                    result.getRestricted().add(code);
-                    continue;
-                }
-                if (current != null && (!input.getOverwrite() || row.getChanges().isEmpty())) {
-                    result.getSkipped().add(code);
-                    continue;
-                }
-                P param = params.get(code);
-                if (param instanceof UnitCreateParam unit) {
-                    String base = row.getStandard().get("baseUnitCode");
-                    if (base != null && !base.isEmpty()) {
-                        unit.setBaseUnitId(((Unit) existing.get(base)).getUnitId());
-                    }
-                }
-                if (current == null) {
-                    T entity = create.apply(param);
-                    if (!BaseDataWrite.unique(entity, service::save)) {
-                        throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
-                    }
-                    existing.put(code, entity);
-                    result.getCreated().add(code);
-                } else {
-                    merge.accept(param, current);
-                    if (!service.updateById(current)) {
-                        throw new BusinessException(ResultCode.VERSION_CONFLICT);
-                    }
-                    result.getUpdated().add(code);
+                switch (importRow(row, input.getOverwrite(), service, create, merge)) {
+                    case CREATE -> result.getCreated().add(code);
+                    case UPDATE -> result.getUpdated().add(code);
+                    case SKIP -> result.getSkipped().add(code);
+                    case RESTRICTED -> result.getRestricted().add(code);
                 }
             }
             return result;
+        }
+
+        private ImportStatusEnum importRow(StandardImportRow row, boolean overwrite, ICrudService<T> service,
+                                           Function<P, T> create, BiConsumer<P, T> merge) {
+            if (row.getReferenced() || row.getInvalidBase()) {
+                return ImportStatusEnum.RESTRICTED;
+            }
+            String code = row.getCode();
+            T current = existing.get(code);
+            if (current != null && (!overwrite || row.getChanges().isEmpty())) {
+                return ImportStatusEnum.SKIP;
+            }
+            P param = params.get(code);
+            if (param instanceof UnitCreateParam unit) {
+                String base = row.getStandard().get("baseUnitCode");
+                if (base != null && !base.isEmpty()) {
+                    unit.setBaseUnitId(((Unit) existing.get(base)).getUnitId());
+                }
+            }
+            if (current == null) {
+                T entity = create.apply(param);
+                if (!BaseDataWrite.unique(entity, service::save)) {
+                    throw new BusinessException(ResultCode.DATA_WRITE_FAILED);
+                }
+                existing.put(code, entity);
+                return ImportStatusEnum.CREATE;
+            }
+            merge.accept(param, current);
+            if (!service.updateById(current)) {
+                throw new BusinessException(ResultCode.VERSION_CONFLICT);
+            }
+            return ImportStatusEnum.UPDATE;
         }
     }
 }

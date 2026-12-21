@@ -10,7 +10,7 @@ import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { useVbenModal, VbenCheckbox } from '@vben/common-ui';
 import { ArrowUpToLine } from '@vben/icons';
 
-import { useApplication } from '@joeable/core';
+import { ImportStatus, useApplication } from '@joeable/core';
 import { useVbenForm } from '@joeable/core/adapter/form';
 import { useVbenVxeGrid } from '@joeable/core/adapter/vxe-table';
 import { $t } from '@joeable/core/locales';
@@ -19,7 +19,6 @@ import { Alert, Button, Segmented, Select, Tag, Upload } from 'antdv-next';
 
 import { SysDictCode } from '../../../../api/basedata/sys-dict/model';
 import { importSysRes } from '../../../../api/rights/sys-res';
-import { ImportAction } from '../../../../api/rights/sys-res/model';
 import { prepareSysResIcons } from '../utils/tree-util';
 
 const props = defineProps<{ treeCode: ResourceTreeCode; treeLabel: string }>();
@@ -371,20 +370,20 @@ onMounted(() => modal.open());
         />
         <div class="flex flex-wrap gap-2 font-medium">
           <JoeDictTag
-            :dict-code="SysDictCode.SYS_RES_IMPORT_ACTION"
-            :code="ImportAction.CREATE"
+            :dict-code="SysDictCode.IMPORT_STATUS"
+            :code="ImportStatus.CREATE"
           >
             <span class="ms-1">{{ result.created }}</span>
           </JoeDictTag>
           <JoeDictTag
-            :dict-code="SysDictCode.SYS_RES_IMPORT_ACTION"
-            :code="ImportAction.SKIP"
+            :dict-code="SysDictCode.IMPORT_STATUS"
+            :code="ImportStatus.SKIP"
           >
             <span class="ms-1">{{ result.skipped }}</span>
           </JoeDictTag>
           <JoeDictTag
-            :dict-code="SysDictCode.SYS_RES_IMPORT_ACTION"
-            :code="ImportAction.CONFLICT"
+            :dict-code="SysDictCode.IMPORT_STATUS"
+            :code="ImportStatus.CONFLICT"
           >
             <span class="ms-1">{{ result.conflicts }}</span>
           </JoeDictTag>
@@ -407,7 +406,7 @@ onMounted(() => modal.open());
             <template #action="{ row }">
               <JoeDictTag
                 v-if="row.action"
-                :dict-code="SysDictCode.SYS_RES_IMPORT_ACTION"
+                :dict-code="SysDictCode.IMPORT_STATUS"
                 :code="row.action"
               />
               <span v-else class="text-muted-foreground">{{
@@ -419,7 +418,7 @@ onMounted(() => modal.open());
                 v-if="row.message"
                 class="whitespace-normal break-all"
                 :class="
-                  row.action === ImportAction.CONFLICT
+                  row.action === ImportStatus.CONFLICT
                     ? 'text-destructive'
                     : 'text-muted-foreground'
                 "

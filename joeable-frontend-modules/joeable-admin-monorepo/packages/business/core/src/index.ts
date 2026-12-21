@@ -5,6 +5,15 @@ import type { ComponentRecordType } from '@vben/types';
 
 import { inject } from 'vue';
 
+export const ImportStatus = {
+  CREATE: 'CREATE',
+  UPDATE: 'UPDATE',
+  SKIP: 'SKIP',
+  CONFLICT: 'CONFLICT',
+  RESTRICTED: 'RESTRICTED',
+} as const;
+export type ImportStatusCode = (typeof ImportStatus)[keyof typeof ImportStatus];
+
 export interface ResourceImport {
   treeCode: string;
   children: unknown[];

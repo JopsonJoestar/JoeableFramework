@@ -20,7 +20,17 @@
 
 独立业务枚举采用 `XxxEnum` 命名，实现 [`IBaseEnum<T>`](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-core/src/main/java/com/joeableframework/core/enums/IBaseEnum.java)。`getCode()` 返回声明类型的稳定编码，内置字典支持 `String` 和 `Integer`，`getLabel()` 返回默认名称，`getColor()` 默认返回 `null`。业务判断使用枚举常量，展示配置不能改变编码含义。
 
-需要同步为内置字典时，给枚举添加 [@SysDict](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-core/src/main/java/com/joeableframework/core/annotation/SysDict.java)，例如 `@SysDict(code = "SYS_ORG_TYPE", label = "组织类型")`。注解的编码标识整本字典，每个枚举项的编码标识一条明细。Core 只定义契约，发现和同步由 [Admin 数据字典](../../../admin/basedata/sys-dict.md) 负责。
+需要同步为内置字典时，给枚举添加 [@SysDict](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-core/src/main/java/com/joeableframework/core/annotation/SysDict.java)，例如 `@SysDict(code = "SYS_ORG_TYPE", label = "组织类型")`。注解的编码标识整本字典，每个枚举项的编码标识一条明细。Core 定义枚举契约及跨模块共用的枚举，发现和同步由 [Admin 数据字典](../../../admin/basedata/sys-dict.md) 负责。
+
+[ImportStatusEnum](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-starter-modules/joeable-starter-core/src/main/java/com/joeableframework/core/enums/ImportStatusEnum.java) 表示一条导入明细的处理状态，字典编码为 `IMPORT_STATUS`。各模块按业务选择适用的状态，整批响应仍由各自接口定义。
+
+| 状态 | [资源导入](../../../admin/rights/sys-res.md#json-导入) | [内置资料导入](../../../ecwms/development/index.md#builtin) |
+| --- | --- | --- |
+| `CREATE` 新增 | 新建节点 | 写入缺失资料 |
+| `UPDATE` 更新 | 不适用 | 已授权并选择覆盖时更新有差异的标准字段 |
+| `SKIP` 跳过 | 保留已存在的节点 | 资料相同或未选择覆盖 |
+| `CONFLICT` 冲突 | 取消整批导入 | 不适用 |
+| `RESTRICTED` 受限 | 不适用 | 当前行因引用或基准单位限制无法写入，其余可执行行继续处理 |
 
 参考 [SysOrgTypeEnum](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/common/enums/SysOrgTypeEnum.java)。数据库字段用 `@EnumValue` 映射原编码，JSON 用 `@JsonValue` 和带 `@JsonCreator` 的 `fromCode(Object)` 精确转换。业务接口按声明类型交换编码，不按序号查找，也不把数字和字符串相互转换。例如 [出库状态](../../../ecwms/database/enums.md#locout-status) 接受数字 `70`，拒绝字符串 `"70"`。字符串须精确匹配大小写及空白。登录状态、资源树及 `ResultCode` 使用各自的协议，不同步到字典。
 

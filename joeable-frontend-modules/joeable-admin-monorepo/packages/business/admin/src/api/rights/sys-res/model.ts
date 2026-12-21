@@ -1,3 +1,4 @@
+import type { ImportStatusCode } from '@joeable/core';
 import type { ResourceTypeCode } from '@joeable/core/api/system/login/model';
 export type { ResourceImport } from '@joeable/core';
 export {
@@ -59,13 +60,6 @@ export interface SysResSave extends Omit<
   treeCode: ResourceTreeCode;
 }
 
-export const ImportAction = {
-  CREATE: 'CREATE',
-  SKIP: 'SKIP',
-  CONFLICT: 'CONFLICT',
-} as const;
-export type ImportActionCode = (typeof ImportAction)[keyof typeof ImportAction];
-
 export interface ImportResult {
   created: number;
   skipped: number;
@@ -73,7 +67,7 @@ export interface ImportResult {
   items: {
     path: string;
     sysResType: null | ResourceTypeCode;
-    action: ImportActionCode;
+    action: Extract<ImportStatusCode, 'CONFLICT' | 'CREATE' | 'SKIP'>;
     message: null | string;
   }[];
 }
