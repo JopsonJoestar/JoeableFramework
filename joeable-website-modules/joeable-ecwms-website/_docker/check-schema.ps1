@@ -69,6 +69,6 @@ $diff = foreach ($key in $required.Keys | Sort-Object) {
 }
 if ($diff) {
     $diff | ForEach-Object { Write-Warning $_ }
-    throw "数据库与当前 Admin / ECWMS 建表脚本不符。保留原卷，按部署文档核对来源版本和增量步骤。未执行升级。"
+    throw "数据库与当前 Admin / ECWMS 建表脚本不符。请保留原数据卷，核对上述差异及其对已有数据的影响。不要在已有库重放全量脚本。"
 }
 Write-Host "数据库结构检查通过，共 $($required.Count) 项（表、字段、索引及 CHECK 约束）。"

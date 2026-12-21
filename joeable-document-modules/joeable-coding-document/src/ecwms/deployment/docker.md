@@ -20,9 +20,9 @@ Website 工程按 `joeable-{应用}-website` 命名，本地 Compose 项目使�
 
 访问 `http://localhost:18081/` 时，宿主机将请求转入 Website 容器的 `8080` 端口。数据库和 Redis 连接使用容器网络地址。
 
-## 开仓资料表准备 {#base-data}
+## 数据库结构检查 {#base-data}
 
-新数据卷按[首装顺序](#首个管理员)一次建齐系统表与仓储表。已有数据卷保持原状，启动前可以只读检查运行中的本机 MySQL。
+首次使用空数据卷时，Compose 按[首装顺序](#首个管理员)建齐 Admin 与 ECWMS 的全部表。复用已有数据卷时，先在仓库根目录执行以下命令，只读检查正在运行的本机 MySQL。
 
 ~~~powershell
 ./joeable-website-modules/joeable-ecwms-website/_docker/start-local.ps1 -CheckOnly
@@ -30,22 +30,7 @@ Website 工程按 `joeable-{应用}-website` 命名，本地 Compose 项目使�
 
 脚本从 Admin 和 ECWMS 两份建表 SQL 读取预期结构，再从当前库读取元数据。逐表检查 InnoDB、列类型和可空性、可见索引的列序与唯一性、具名 CHECK 约束是否启用。它只核对所需对象，不校验额外对象、默认值、约束表达式等价性、权限数据或库存余额。检查失败时保留卷，停止本次 Website 更新。已运行的旧实例不会自动下线。
 
-| 已核实的起点 | 执行范围 |
-| --- | --- |
-| 仅有 Admin | 核对原账号、组织、授权和文件引用。旧版缺少全部六张报表表时先评估 Admin 的 `joeable-admin-designer-upgrade.sql`，逐表对照本版。确认不存在业务同名表后，按授权单独安装 ECWMS 表。不要重放初始数据。 |
-| 旧版 ECWMS | 核对版本、结构、存量样本与资源树。按下文分别评估仓库资源、库内作业、出库和费用升级。各段脚本不可按文件名直接串行重放。 |
-| 已完整 | 只检查，无需重新建表或导入原账号。 |
-| 来源不明、局部缺表或中断 | 停止写入并记录已执行的步骤。核对字段、索引、约束、存量单据与备份后，逐项决定补齐或恢复。 |
-
-升级前确认停写并保留同一时点的数据库、上传文件、配置与应用版本，记录授权关联、库存及费用汇总。MySQL 的 DDL 可能单独提交，例程异常回滚不能撤销已生效的建表或加列。恢复时优先在独立空库重建并核对文件引用、登录、仓库查询、代表单据和汇总。切换后如已有新写入，先核清增量和补录范围，不能用旧副本直接覆盖。
-
-更新 Website 后导入[网页与手持端资源](../development/resources.md)。按[手持端构建和安装](../mobile/index.md)部署测试包，执行一次 Web 下达、手持收货、上架和 Web 查账，再交换两端核对跨端可见性。
-
-更新 Website 后，在网页后台单独导入「作业规则」，检查一个目录、三个菜单、二十一个按钮。重复导入应全部跳过。在系统字典同步新增的 `RULE_CODE` 及 29 项，重新加载登录上下文，按[接口约定](../development/index.md#operation-rules)验证维护、试算及授权。默认不会创建规则、调度任务、库存或订单。
-
-已有独立库区库位菜单的环境先备份 `sys_res`、`sys_role_auth` 并暂停资源维护。在获授权的目标库使用支持 `DELIMITER` 的 MySQL 客户端执行 `joeable-logical-modules/joeable-logical-ecwms/_database/joeable-ecwms-v2.1-warehouse-resource.sql`。脚本需例程创建、执行和清理权限。先核对原 16 个操作以及相关角色是否已拥有仓库管理菜单。脚本将旧菜单转为操作，保留资源主键和原授权，数据校验失败时回滚。若执行器在异常后中止，重跑前先核实并清理本次脚本留下的同名过程。新环境直接导入资源即可。
-
-更新 Website 后，在资源管理中导入「网页后台」的「基础资料」内置配置。重新加载登录上下文，检查 9 个业务入口与文件管理同级，重复导入新增数应为零。再按[开仓资料接口](../development/index.md#base-data)验证查询和写入。
+结构一致时，继续使用原有账号和数据。遇到缺表、字段或索引不符、初始化中断等情况，保留原数据卷和检查结果。先核对连接的库、已执行的步骤以及差异对现有数据的影响，再单独确定处理方案。不要在已有库重放全量脚本、截取部分建表语句执行或删卷重建。
 
 ## 构建与启动
 
@@ -86,11 +71,11 @@ jar tf $jar.FullName | Select-String '^BOOT-INF/classes/static/(index\.html|favi
 
 本地 `mysql` 服务首次使用空数据卷时，按以下顺序初始化 `joeable_admin` 库。
 
-1. `01-admin-schema.sql` 执行 [Admin 建表脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql)。
+1. `01-admin-schema.sql` 执行 [Admin 建表脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql)，创建 19 张系统表，包含报表设计器的 6 张表。
 2. `02-admin-init-data.sql` 执行 [Admin 基础数据脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-init-data.sql)，创建总组织（`001`）、超级管理员角色（`001`）、用户代码为 `joeable` 的账号及全部数据权限身份。
-3. `03-ecwms-schema.sql` 执行 [ECWMS 完整建表脚本](../database/index.md#使用建表脚本)，增加 61 张业务表。加上 Admin 的 19 张表，共 80 张。
+3. `03-ecwms-schema.sql` 执行 [ECWMS 完整建表脚本](../database/index.md#使用建表脚本)，增加 61 张业务表。初始化完成后共 80 张表。
 
-在本地开发环境中，通过项目维护者取得初始口令。基础数据脚本只保存密码散列。首次登录后修改密码，再按[初始配置](../development/index.md#初始配置)导入内置资源和同步系统字典。
+在本地开发环境中，通过项目维护者取得初始口令。基础数据脚本只保存密码散列。首次登录后修改密码，再按[业务配置与验收](#业务配置与验收)同步系统字典、导入内置资源并检查授权。
 
 ### 数据卷与初始化
 
@@ -164,32 +149,33 @@ Compose 的 MySQL 用户用于连接数据库。正式部署时使用独立口�
 | 启动脚本提示端口被占用 | 先用 `docker compose ps` 核对本项目映射，再检查其他本机服务。需要变更端口时，在该 Website 的 Compose 配置中调整，随后同步前端代理目标 |
 | 表结构与代码不一致 | 核对数据库实际结构和建表脚本，确认差异及变更影响。重启已有数据卷不会重建表 |
 | 前端打包中断 | 先查看 Maven 日志中最早的 pnpm 或 Turbo 错误，核对 Node.js、pnpm 与锁文件。资源不足时尝试[限制并发](../../framework/frontend/tooling/index.md#限制并发) |
-| 首次启动后找不到初始账号 | 查看 MySQL 首次启动日志中两份脚本的执行情况。已有数据卷要使用原账号，保留卷和业务数据 |
+| 首次启动后找不到初始账号 | 按[首装顺序](#首个管理员)核对 MySQL 日志，重点检查 Admin 建表和基础数据脚本。已有数据卷使用原账号，保留卷和业务数据 |
 | Website 启动失败 | 查看服务状态、应用日志和依赖容器健康状态，核对容器内的连接地址 |
 | 登录页正常，登录失败 | 确认所用数据卷是否已有数据，检查账号、身份和 Redis 连接 |
 | 有菜单但页面无法加载 | 核对静态资源路径和组件是否包含在构建包中 |
 | 页面刷新后丢失授权 | 检查代理是否转发认证请求头，再核对会话和角色授权 |
 
-## 库内作业及综合查询升级
+## 业务配置与验收
 
-使用经确认的本地隔离库，保留现有数据卷。先备份库存占用、权限资源和授权关联，核对当前数据库、表结构以及原目录。不要向已建库重放全量脚本。
+超级管理员按[初始配置](../development/index.md#初始配置)同步系统字典，按下列业务模块分别导入[网页后台和手持终端资源](../development/resources.md)，再按岗位授权。相同配置重复导入时应跳过已有节点。出现冲突时先核对资源树和权限码。授权后，由普通用户重新登录并验证相应业务操作。
 
-1. 从业务模块 `_database/joeable-ecwms-schema.sql` 选取 `w_locner_move` 到 `w_locner_frozen_item` 的六条建表语句，只补齐缺失表。核对 ECWMS 共 43 张业务表。
-2. 已有第五批资源的环境执行 `joeable-ecwms-v6-upgrade.sql`，补充移仓占用关联、唯一索引及关联排他约束。脚本校验原网页目录和库存查询后原位更新目录名称和排序，保留资源及授权主键。MySQL 结构变更独立提交，若目录校验失败需核对已完成的结构变更和原资源，再按实际状态重跑。全新环境按当前结构及新资源初始化。
-3. 用 Website 的本地脚本重新构建并等待健康。通过资源管理分别导入网页 `locner.json`、`stock.json` 及手持终端 `pda.json`，在字典管理同步库存变动类型。重复导入应全部跳过。原角色按原授权访问库存查询，新增作业权限按岗位单独授权。
-4. 重新登录，检查[库内作业](../development/internal.md)三个页面及[手持端](../mobile/index.md)。核对计划占用、移仓配对流水、差异复盘、冻结释放、盲盘查询保护及入库撤销。
+### 基础资料与作业规则
 
-## 出库接入
+- **基础资料**　在网页后台导入「基础资料」内置配置，确认 9 个业务入口与文件管理同级。库区和库位操作在仓库管理下按按钮授权。按[开仓资料接口](../development/index.md#base-data)验证查询和写入。
+- **作业规则**　导入「作业规则」后核对 1 个目录、3 个菜单和 21 个按钮。确认字典 `RULE_CODE` 有 29 项，按[作业规则接口](../development/index.md#operation-rules)验证维护、试算及授权。首次安装不会创建业务规则、调度任务、库存或订单。
+- **跨端验收**　按[手持端构建和安装](../mobile/index.md)部署测试包，依次在 Web 下达订单、手持端收货和上架、Web 查账。交换两端核对作业结果。
 
-在已具备 43 张基础资料、作业规则、入库、库存及库内作业表的隔离环境，先核对同名对象。从业务模块 `_database/joeable-ecwms-schema.sql` 提取 `w_locout_order` 至 `w_locout_load_item` 共十条建表语句。已有同名表时先比对[字段字典](../database/outbound.md)，不得重复创建或覆盖。建表后核对 53 张业务表。库存占用查询会关联出库作业，需先备齐结构再运行新版。
+### 库内作业及综合查询 {#internal}
 
-1. 使用本节的本地启动脚本构建 Website。启动成功后在超管运维导入网页后台的 `locout.json` 和手持终端的 `pda.json`。核对新增和冲突数，重复导入只跳过相同节点。
-2. 同步系统字典，检查 `LOCOUT_ORDER_STATUS` 和 `WAVE_STATUS` 各五项。按岗位配置对应树的查询、执行和确认权限，重新登录。
-3. 准备独立货物批次和复核区库位。按[出库回归检查](../development/outbound.md)逐笔核对分配、拣货、复核与装车后的余额、占用及事件。
+1. 网页后台导入 `locner.json`、`stock.json`，手持终端导入 `pda.json`。核对库存变动类型字典，分别检查库存查询和库内作业权限。
+2. 打开[库内作业](../development/internal.md)的移仓、盘点、冻结页面及[手持端](../mobile/index.md)。核对计划占用、移仓配对流水、差异复盘、冻结释放、盲盘查询保护及入库撤销。
 
-## 费用管理升级 {#cost}
+### 出库接入
 
-1. 预检业务库和备份，确认第七批的 53 张业务表可用。已有同名费用表时先比对[字段字典](../database/cost.md)，禁止覆盖建表。新增环境使用完整建表脚本，原有环境只执行 `joeable-logical-ecwms/_database/joeable-ecwms-schema.sql` 的费用段，从 `f_cost_contract` 到 `f_cost_item_rate` 共八张。核对总数 61，不修改前七批业务表。
-2. 已有目录使用 `_database/joeable-ecwms-v8-upgrade.sql` 校验 Web 根目录和原排序，将日志管理调至 31。旧版计费依据字典中，脚本仅把 `COST_BASIS.ORDER` 的默认名称「订单数」更新为「单票数（按作业单）」。保留自定义名称、资源主键及原授权。首次安装使用新版内置配置。
-3. 更新 Website，在资源管理的网页后台导入 `cost.json`。费用管理位于综合查询与日志管理之间，含五个页面。重复导入已有项应跳过。通过字典同步新增六本、十九项，重新登录检查菜单和授权。
-4. 用隔离样本验证费率、合同、试算、未闭账拒绝、关闭账期并发生成、原始单据追溯和对账调整。核算后核实库存余额与库存流水均未被计费过程改写。详见[计费接口和时间口径](../development/cost.md)。
+1. 网页后台导入 `locout.json`，手持终端导入 `pda.json`。核对 `LOCOUT_ORDER_STATUS` 和 `WAVE_STATUS` 字典各有 5 项，按岗位检查查询、执行和确认权限。
+2. 准备独立货物批次和复核区库位。按[出库回归检查](../development/outbound.md)逐笔核对分配、拣货、复核与装车后的余额、占用及事件。
+
+### 费用管理 {#cost}
+
+1. 网页后台导入 `cost.json`，确认费用管理位于综合查询与日志管理之间，包含 5 个页面。按[合同与费用字典](../database/enums.md#合同与费用)核对同步结果，确认计费依据 `COST_BASIS` 中 `ORDER` 的默认名称为「单票数（按作业单）」。
+2. 用隔离样本验证费率、合同、试算、未闭账拒绝、关闭账期并发生成、原始单据追溯和对账调整。核算后核实库存余额与库存流水均未被计费过程改写。详见[计费接口和时间口径](../development/cost.md)。

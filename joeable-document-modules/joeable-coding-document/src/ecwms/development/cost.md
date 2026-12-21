@@ -54,4 +54,4 @@
 4. 稳定计费键与明细版本号联合唯一。暂存重算取消旧自动行，用 `previous_item_id` 连接下一版，保留手工行。已审核单通过 `original_cost_id` 和 `original_item_id` 关联有符号差额。重算时先合并已生效调整，待审核差额须先处理。调整单单独审核、对账，原单方向与原金额不变。
 5. 对账记录和执行请求摘要随单保存。核对费用时从明细 `trace` 读取计算过程、费率和合同版本，沿来源集合核查业务事件，按日依据主键定位历史版本。
 
-参见[八张费用表字段](../database/cost.md)、[实体关系](../database/relationship.md#cost)、[字典编码](../database/enums.md#cost-status)与[升级步骤](../deployment/docker.md#cost)。
+参见[八张费用表字段](../database/cost.md)、[实体关系](../database/relationship.md#cost)、[字典编码](../database/enums.md#cost-status)与[费用管理验收](../deployment/docker.md#cost)。

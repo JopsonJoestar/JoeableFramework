@@ -1,10 +1,10 @@
 # 报表设计器接入
 
-## 初始化与升级
+## 首次接入
 
 ECWMS Website 装配通用 Admin 模块。设计器使用应用已有的 MySQL、Redis 与 XFile 存储。应用启动时只注册内置包，模板由管理员决定何时导入和更新。
 
-1. 新库按 Admin 初始化流程执行 `joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql` 和初始化数据脚本。已有库先核对六张报表表均不存在，再执行同目录的 `joeable-admin-designer-upgrade.sql`。增量脚本只建表，不能在已执行全量脚本的库上重复执行。部分建表成功时先比对表结构。
+1. Admin 全量建表脚本 `joeable-admin-schema.sql` 已包含报表设计器的 6 张表。本地开发使用空库时，按[首装顺序](../../ecwms/deployment/docker.md#首个管理员)建表并执行 `joeable-admin-init-data.sql`。已有库先[核对结构](../../ecwms/deployment/docker.md#base-data)，不要重复初始化。
 2. 部署匹配的前后端。前端在 `joeable-frontend-modules/joeable-admin-monorepo` 执行锁文件安装。工作区补丁对应 `x-data-spreadsheet@1.1.9`，升级版本前需重新验证合并、粘贴、焦点、快捷键和撤销。
 3. 登录超管运维，同步内置字典，确认 `REPORT_DATA_TYPE` 的 8 种类型可用。在 Web 资源树导入 `packages/business/designer/src/resources/designer.json`、`apps/ecwms/src/resources/locin.json`。已有菜单先检查冲突提示。按角色分配资源后重新登录。
 4. 进入设计中心的报表中心，从标准模板导入入库订单，核对预检结果，确认后手动启用。启用前可以试排。已有同编码模板时，先导出备份，再按提示更新现有模板，系统检查目标 ID 和版本。
