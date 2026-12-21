@@ -1,0 +1,57 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "日志管理",
+      "sysResType": "FOLDER",
+      "routeName": "Logging",
+      "routePath": "/logging",
+      "routeMeta": {
+        "icon": "lucide:scroll-text"
+      },
+      "sortNo": 31,
+      "children": [
+        {
+          "sysResName": "操作日志",
+          "sysResType": "MENU",
+          "routeName": "SysLog",
+          "routePath": "/logging/sys-log",
+          "component": "/logging/sys-log/index",
+          "permission": "Admin:Logging:SysLog:Page",
+          "routeMeta": {
+            "icon": "lucide:history"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看详情",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Logging:SysLog:GetById",
+              "sortNo": 10
+            }
+          ]
+        },
+        {
+          "sysResName": "登录日志",
+          "sysResType": "MENU",
+          "routeName": "SysLoginLog",
+          "routePath": "/logging/sys-login-log",
+          "component": "/logging/sys-login-log/index",
+          "permission": "Admin:Logging:SysLoginLog:Page",
+          "routeMeta": {
+            "icon": "lucide:log-in"
+          },
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "查看详情",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Logging:SysLoginLog:GetById",
+              "sortNo": 10
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

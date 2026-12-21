@@ -1,5 +1,7 @@
+export type JoeDictCode = number | string;
+
 export interface JoeDictItem {
-  code: string;
+  code: JoeDictCode;
   label: string;
   color: null | string;
   enabled: boolean;
@@ -18,6 +20,6 @@ export interface JoeDictSelectProps {
   disabled?: boolean;
   placeholder?: string;
   allowClear?: boolean;
-  allowedCodes?: readonly string[];
-  disabledCodes?: readonly string[];
+  allowedCodes?: readonly JoeDictCode[];
+  disabledCodes?: readonly JoeDictCode[];
 }

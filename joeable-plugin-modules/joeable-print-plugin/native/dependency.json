@@ -1,0 +1,6 @@
+{
+  "version": "chromium/8100",
+  "archiveSha256": "51621bcc1d9be9ea448f4b84b0516862b928e3968d3fca899af1a6d6e2848d6d",
+  "dllSha256": "ae913f407e8d3f5cdbf08a9869564d647b13e132e01eb376c0a5a33b7a227a45",
+  "source": "https://github.com/bblanchon/pdfium-binaries/releases/tag/chromium%2F8100"
+}

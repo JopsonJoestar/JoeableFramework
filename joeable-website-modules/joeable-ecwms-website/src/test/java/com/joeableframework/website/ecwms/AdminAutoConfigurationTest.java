@@ -92,11 +92,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.joeableframework.website.ecwms.config.EcwmsDirectory;
+import com.joeableframework.website.ecwms.config.EcwmsFiles;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
@@ -115,6 +118,7 @@ import static org.mockito.Mockito.mock;
 @MockitoBean(types = LettuceConnectionFactory.class)
 class AdminAutoConfigurationTest {
 
+    @Import({EcwmsDirectory.class, EcwmsFiles.class})
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {DruidDataSourceAutoConfigure.class, DataSourceAutoConfiguration.class})
     static class TestConfiguration {
@@ -153,6 +157,61 @@ class AdminAutoConfigurationTest {
             assertThat(context.getBeanNamesForType(type)).as(type.getSimpleName()).hasSize(1);
         }
         assertThat(context.getBeansOfType(BearerTokenAuthenticationProvider.class)).isEmpty();
+    }
+
+    @Test
+    void discoversBaseDataComponents(@Autowired ApplicationContext context) throws ClassNotFoundException {
+        String base = "com.joeableframework.ecwms.modules.basedata.";
+        for (String name : List.of("Unit", "Country", "Currency", "Customer", "CustomerRole", "CustomerRelation",
+                "CustomerContact", "CustomerBank", "Vehicle", "Warehouse", "WarehouseEntruster", "WareZone",
+                "WareBin", "Pack", "Sku", "SkuPack", "SkuBarcode", "ExtFieldConfig")) {
+            for (String type : List.of("mapper." + name + "Mapper", "service.I" + name + "Service")) {
+                assertThat(context.getBeanNamesForType(Class.forName(base + type))).as(type).hasSize(1);
+            }
+        }
+        assertThat(context.getBeanNamesForType(EcwmsDirectory.class)).hasSize(1);
+    }
+
+    @Test
+    void assemblesTheTenOutboundTables(@Autowired ApplicationContext context) throws ClassNotFoundException {
+        var base = "com.joeableframework.ecwms.modules.locout.";
+        for (var name : List.of("LocoutOrder", "LocoutOrderItem", "LocoutJobWave", "LocoutJob", "LocoutJobAttachment",
+                "LocoutJobTaskItem", "LocoutJobPickItem", "LocoutJobReviewItem", "LocoutLoad", "LocoutLoadItem")) {
+            for (var type : List.of("mapper." + name + "Mapper", "service.I" + name + "Service")) {
+                assertThat(context.getBeanNamesForType(Class.forName(base + type))).as(type).hasSize(1);
+            }
+        }
+    }
+
+    @Test
+    void bindsBillingServicesAndEveryDeclaredQuery(@Autowired ApplicationContext context,
+                                                    @Autowired SqlSessionFactory factory) throws ClassNotFoundException {
+        var base = "com.joeableframework.ecwms.modules.cost.";
+        for (var name : List.of("CostContract", "CostContractRate", "CostRate", "CostRateRange", "CostRentDay",
+                "Cost", "CostItem", "CostItemRate")) {
+            var mapper = Class.forName(base + "mapper." + name + "Mapper");
+            assertThat(context.getBeanNamesForType(mapper)).as(name).hasSize(1);
+            assertThat(context.getBeanNamesForType(Class.forName(base + "service.I" + name + "Service"))).as(name).hasSize(1);
+            for (var method : mapper.getDeclaredMethods()) {
+                var statement = mapper.getName() + "." + method.getName();
+                assertThat(factory.getConfiguration().hasStatement(statement)).as(statement).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void discoversEcwmsAndAdminDictionariesTogether(@Autowired SysDictEnumRegistry registry) {
+        assertThat(registry.getConflicts()).isEmpty();
+        var definitions = registry.getDefinitions();
+        assertThat(definitions).containsKeys("SYS_ORG_TYPE", "DATA_SCOPE", "LOCOUT_STATUS", "COST_DIRECTION",
+                "LOCOUT_ORDER_STATUS", "WAVE_STATUS", "COST_STATUS", "COST_TYPE", "RENT_START",
+                "CHARGE_SCOPE", "COST_FORMULA", "MINIMUM_CYCLE");
+        var warehouse = definitions.values().stream()
+                .filter(definition -> definition.getItems().values().stream().anyMatch(item ->
+                        item.getClass().getPackageName().equals("com.joeableframework.ecwms.common.enums")))
+                .toList();
+        assertThat(warehouse).hasSize(51);
+        assertThat(warehouse.stream().mapToInt(definition -> definition.getItems().size()).sum()).isEqualTo(317);
     }
 
     @Test

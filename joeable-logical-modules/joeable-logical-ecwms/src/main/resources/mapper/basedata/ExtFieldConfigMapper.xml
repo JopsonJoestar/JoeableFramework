@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.ExtFieldConfigMapper">
+    <!-- 配置归委托人所有，DataScope 对主表客户的组织和创建人施加限制。 -->
+    <select id="selectConfigPage" resultType="com.joeableframework.ecwms.modules.basedata.domain.entity.ExtFieldConfig">
+        SELECT f.ext_field_config_id, f.entruster_id, f.ext_scope, f.field_name, f.display_name,
+               f.data_type, f.control_type, f.required, f.form_visible, f.detail_visible, f.query_visible,
+               f.list_visible, f.options_json, f.locked, f.sort_no, f.enabled, f.remark, f.version,
+               f.create_id, f.create_time, f.update_id, f.update_time
+        FROM b_customer c
+        INNER JOIN b_ext_field_config f ON f.entruster_id = c.customer_id AND f.deleted = 0
+        WHERE c.deleted = 0
+        <if test="query.entrusterId != null">AND c.customer_id = #{query.entrusterId}</if>
+        <if test="query.extScope != null">AND f.ext_scope = #{query.extScope}</if>
+        <if test="query.fieldName != null">AND LOCATE(#{query.fieldName}, f.field_name) > 0</if>
+        <if test="query.displayName != null">AND LOCATE(#{query.displayName}, f.display_name) > 0</if>
+        <if test="query.dataType != null">AND f.data_type = #{query.dataType}</if>
+        <if test="query.enabled != null">AND f.enabled = #{query.enabled}</if>
+        <if test="query.locked != null">AND f.locked = #{query.locked}</if>
+        ORDER BY f.sort_no, f.ext_field_config_id
+    </select>
+</mapper>

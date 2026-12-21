@@ -69,7 +69,7 @@ SysFileUploadResult result = sysFileUploader.upload(file, options);
 
 ## 浏览器中的文件处理
 
-[文件接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/basedata/sys-file)使用当前会话按文件 ID 获取内容。图片可缩放，PDF 使用浏览器内置阅读器，TXT 和 CSV 按 UTF-8 纯文本显示。Office、ZIP 等文件仅提供下载。预览关闭时释放临时地址。确认删除会移除原文件及其缩略图。确认框提示正在使用的头像将恢复默认。删除成功后按[头像引用规则](#删除与一致性)更新显示。
+[文件接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/basedata/sys-file)使用当前会话按文件 ID 获取内容。图片可缩放，PDF 使用浏览器内置阅读器，TXT 和 CSV 按 UTF-8 纯文本显示。Office、ZIP 等文件仅提供下载。预览关闭时释放临时地址。确认删除会移除原文件及其缩略图。确认框提示正在使用的头像将恢复默认。删除成功后按[头像引用规则](#删除与一致性)更新显示。
 
 动态路由组件为 `/basedata/sys-file/index`，内部的 `components/` 不参与菜单选择。
 

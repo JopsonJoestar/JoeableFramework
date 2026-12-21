@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { JoeDictSelectProps } from '../../dict/types';
+import type { JoeDictCode, JoeDictSelectProps } from '../../dict/types';
 
 import { computed } from 'vue';
 
@@ -8,7 +8,7 @@ import Select from 'antdv-next/dist/select/index';
 import { useJoeDict } from '../../hooks/use-joe-dict';
 
 const props = defineProps<JoeDictSelectProps>();
-const model = defineModel<string | string[]>();
+const model = defineModel<JoeDictCode | JoeDictCode[]>();
 const { items, loading } = useJoeDict(() => props.dictCode);
 
 const options = computed(() => {
@@ -32,7 +32,10 @@ function update(value: unknown) {
   if (props.multiple) {
     model.value = Array.isArray(value) ? value : [];
   } else {
-    model.value = typeof value === 'string' ? value : undefined;
+    model.value =
+      typeof value === 'string' || typeof value === 'number'
+        ? value
+        : undefined;
   }
 }
 </script>

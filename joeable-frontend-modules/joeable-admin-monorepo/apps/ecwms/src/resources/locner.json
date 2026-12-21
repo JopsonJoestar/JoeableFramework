@@ -1,0 +1,173 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "库内作业",
+      "sysResType": "FOLDER",
+      "routeName": "Locner",
+      "routePath": "/locner",
+      "routeMeta": {
+        "icon": "lucide:warehouse"
+      },
+      "sortNo": 27,
+      "children": [
+        {
+          "sysResName": "库存移仓",
+          "sysResType": "MENU",
+          "routeName": "LocnerMove",
+          "routePath": "/locner/move",
+          "component": "/locner/move/index",
+          "routeMeta": {
+            "icon": "lucide:arrow-left-right"
+          },
+          "permission": "Ecwms:Locner:Move:Page",
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "审核",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:Audit",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "执行移仓",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:Execute",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "取消",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Move:Cancel",
+              "sortNo": 60
+            }
+          ]
+        },
+        {
+          "sysResName": "库存盘点",
+          "sysResType": "MENU",
+          "routeName": "LocnerCount",
+          "routePath": "/locner/count",
+          "component": "/locner/count/index",
+          "routeMeta": {
+            "icon": "lucide:clipboard-list"
+          },
+          "permission": "Ecwms:Locner:Count:Page",
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "生成计划",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Plan",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "领取任务",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Claim",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "登记盘点",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Record",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "补录选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Options",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "复盘",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Recount",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "差异审核",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Settle",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "取消",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Count:Cancel",
+              "sortNo": 100
+            }
+          ]
+        },
+        {
+          "sysResName": "库存冻结",
+          "sysResType": "MENU",
+          "routeName": "LocnerFrozen",
+          "routePath": "/locner/frozen",
+          "component": "/locner/frozen/index",
+          "routeMeta": {
+            "icon": "lucide:boxes"
+          },
+          "permission": "Ecwms:Locner:Frozen:Page",
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Frozen:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "冻结",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Frozen:Freeze",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "解冻",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locner:Frozen:Unfreeze",
+              "sortNo": 30
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

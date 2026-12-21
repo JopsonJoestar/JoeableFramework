@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.cost.mapper.CostItemMapper">
+    <!-- 已作废的版本仍占用计费键和版本号，后续出单必须接续历史链。 -->
+    <select id="selectLastRevisions" resultType="com.joeableframework.ecwms.modules.cost.domain.entity.CostItem">
+        SELECT i.cost_item_id, i.billing_key, i.revision_no, i.cancel_time, i.cost_id
+          FROM f_cost_item i
+          INNER JOIN (
+            SELECT billing_key, MAX(revision_no) AS revision_no
+              FROM f_cost_item WHERE billing_key IN
+              <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+             GROUP BY billing_key
+          ) latest ON latest.billing_key = i.billing_key AND latest.revision_no = i.revision_no
+    </select>
+</mapper>

@@ -36,6 +36,12 @@ overrides:
   vue: 'catalog:'
 
 catalog:
+  '@codemirror/autocomplete': ^6.20.3
+  '@codemirror/language': ^6.13.1
+  '@codemirror/lint': ^6.9.7
+  '@codemirror/state': ^6.7.6
+  '@codemirror/view': ^6.43.14
+  'x-data-spreadsheet': 1.1.9
   '@ast-grep/napi': ^0.51.0
   '@changesets/git': ^4.0.1
   '@clack/prompts': ^1.8.1
@@ -82,6 +88,8 @@ catalog:
   '@typescript-eslint/parser': ^8.72.0
   '@vitejs/plugin-vue': ^6.0.10
   '@vitejs/plugin-vue-jsx': ^5.1.6
+  # 与 Vue 保持一致，避免工作区解析出多份 vue-router。
+  '@vue/compiler-sfc': 3.5.41
   '@vue/shared': ^3.5.44
   '@vue/test-utils': ^2.5.1
   '@vueuse/core': ^15.0.0
@@ -193,8 +201,12 @@ catalog:
   zod-defaults: ^0.2.3
 
 allowBuilds:
+  x-data-spreadsheet: false
   '@parcel/watcher': true
   core-js: true
   esbuild: true
   lefthook: true
   vue-demi: true
+
+patchedDependencies:
+  x-data-spreadsheet@1.1.9: patches/x-data-spreadsheet@1.1.9.patch

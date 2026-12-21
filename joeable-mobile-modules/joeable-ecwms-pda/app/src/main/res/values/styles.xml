@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">ECWMS</string>
+    <style name="Theme.Joeable" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#1659DF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F2F5FA</item>
+        <item name="android:windowBackground">#F2F5FA</item>
+    </style>
+</resources>

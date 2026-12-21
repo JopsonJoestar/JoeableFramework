@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @SysDict(code = "SYS_ORG_TYPE", label = "组织类型")
-public enum SysOrgTypeEnum implements IBaseEnum {
+public enum SysOrgTypeEnum implements IBaseEnum<String> {
 
     COMPANY("C", "公司", SysDictColorEnum.BLUE.getCode()),
     DEPARTMENT("D", "部门", SysDictColorEnum.CYAN.getCode());

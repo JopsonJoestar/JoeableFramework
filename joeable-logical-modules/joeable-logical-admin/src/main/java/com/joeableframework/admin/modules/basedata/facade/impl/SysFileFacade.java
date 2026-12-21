@@ -12,6 +12,7 @@ import com.joeableframework.admin.modules.basedata.facade.ISysFileFacade;
 import com.joeableframework.admin.modules.basedata.file.SysFileUploadOptions;
 import com.joeableframework.admin.modules.basedata.file.SysFileUploader;
 import com.joeableframework.admin.modules.basedata.service.ISysFileService;
+import com.joeableframework.admin.modules.basedata.service.SysFileReference;
 import com.joeableframework.admin.modules.rights.convert.AdminNameContext;
 import com.joeableframework.admin.modules.rights.facade.ISysUserAvatarFacade;
 import com.joeableframework.admin.modules.rights.service.ISysUserService;
@@ -44,6 +45,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 
 @Slf4j
@@ -57,6 +59,7 @@ public class SysFileFacade implements ISysFileFacade, ISysUserAvatarFacade {
     private final JsonMapper json;
     private final FileStorageService storage;
     private final SysFileUploader sysFileUploader;
+    private final List<SysFileReference> references;
 
     @Override
     public SysFileUploadResult doUpload(MultipartFile file) {
@@ -143,6 +146,13 @@ public class SysFileFacade implements ISysFileFacade, ISysUserAvatarFacade {
 
     private enum Output { PREVIEW, DOWNLOAD, THUMBNAIL }
 
+    @Override
+    public void downloadReference(String sysFileId, HttpServletResponse response) throws IOException {
+        var file = sysFileService.getOptById(sysFileId)
+                .orElseThrow(() -> new BusinessException(ResultCode.RESOURCE_NOT_FOUND));
+        writeFile(file, response, Output.DOWNLOAD);
+    }
+
     private void writeFile(SysFile file, HttpServletResponse response, Output output) throws IOException {
         boolean thumbnail = output == Output.THUMBNAIL;
         String mediaType = switch (output) {
@@ -194,6 +204,13 @@ public class SysFileFacade implements ISysFileFacade, ISysUserAvatarFacade {
         };
     }
 
+    @Override
+    public byte[] readReference(SysFile file) {
+        var output = new java.io.ByteArrayOutputStream();
+        storage.download(storageInfo(file)).outputStream(output);
+        return output.toByteArray();
+    }
+
     private FileInfo storageInfo(SysFile file) {
         if (StrUtil.hasBlank(file.getPlatform(), file.getFileUrl()) || invalidStorageName(file.getFileName())
                 || file.getThFileName() != null && invalidStorageName(file.getThFileName())
@@ -218,6 +235,9 @@ public class SysFileFacade implements ISysFileFacade, ISysUserAvatarFacade {
         SysFile file = sysFileService.getManageableFile(sysFileId, true).orElse(null);
         if (file == null) {
             return R.fail(ResultCode.RESOURCE_NOT_FOUND);
+        }
+        if (references.stream().anyMatch(reference -> reference.isReferenced(sysFileId))) {
+            return R.fail(ResultCode.RESOURCE_CONFLICT, "文件已被业务资料引用，不能删除");
         }
         FileInfo info = storageInfo(file);
         if (AdminConstant.AVATAR_PATH.equals(file.getFilePath())) {

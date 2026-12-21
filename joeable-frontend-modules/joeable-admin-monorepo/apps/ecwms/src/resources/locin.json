@@ -1,0 +1,255 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "入库管理",
+      "sysResType": "FOLDER",
+      "routeName": "Locin",
+      "routePath": "/locin",
+      "routeMeta": {
+        "icon": "lucide:package-plus"
+      },
+      "sortNo": 26,
+      "children": [
+        {
+          "sysResName": "入库订单",
+          "sysResType": "MENU",
+          "routeName": "LocinOrder",
+          "routePath": "/locin/order",
+          "component": "/locin/order/index",
+          "permission": "Ecwms:Locin:Order:Page",
+          "routeMeta": {
+            "icon": "lucide:clipboard-list"
+          },
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "打印",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Print",
+              "sortNo": 15
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "审核及撤审",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Audit",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "作废",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Void",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:DeleteById",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "可下达明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:AvailableItems",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "业务选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Options",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "合作单位",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Partners",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "扩展配置",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Fields",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "商品资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Order:Product",
+              "sortNo": 110
+            }
+          ]
+        },
+        {
+          "sysResName": "入库作业",
+          "sysResType": "MENU",
+          "routeName": "LocinJob",
+          "routePath": "/locin/job",
+          "component": "/locin/job/index",
+          "permission": "Ecwms:Locin:Job:Page",
+          "routeMeta": {
+            "icon": "lucide:scan-line"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "审核及撤审",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:Audit",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "作废",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:Void",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:DeleteById",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "维护附件",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:Attachments",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "查看附件",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:Job:Attachment",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "扫描商品",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:ScanSku",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "扫描预报托盘",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:ScanPallet",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "扫描库位",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:ScanBin",
+              "sortNo": 110
+            },
+            {
+              "sysResName": "查看收货记录",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:Records",
+              "sortNo": 120
+            },
+            {
+              "sysResName": "确认收货",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:Receive",
+              "sortNo": 130
+            },
+            {
+              "sysResName": "强制完成",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:ForceComplete",
+              "sortNo": 140
+            },
+            {
+              "sysResName": "撤销收货",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobAct:CancelReceipt",
+              "sortNo": 150
+            },
+            {
+              "sysResName": "上架计划查询",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPlan:List",
+              "sortNo": 160
+            },
+            {
+              "sysResName": "推荐库位",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPlan:Recommend",
+              "sortNo": 170
+            },
+            {
+              "sysResName": "生成上架计划",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPlan:Create",
+              "sortNo": 180
+            },
+            {
+              "sysResName": "取消上架计划",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPlan:Cancel",
+              "sortNo": 190
+            },
+            {
+              "sysResName": "待上架库存",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPut:PendingPutaway",
+              "sortNo": 200
+            },
+            {
+              "sysResName": "查看上架记录",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPut:Records",
+              "sortNo": 210
+            },
+            {
+              "sysResName": "确认上架",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPut:Putaway",
+              "sortNo": 220
+            },
+            {
+              "sysResName": "撤销上架",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Locin:JobPut:CancelPutaway",
+              "sortNo": 230
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

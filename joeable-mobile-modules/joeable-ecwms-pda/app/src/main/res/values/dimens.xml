@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="workbench_illustration_height">46dp</dimen>
+    <dimen name="login_banner_height">62dp</dimen>
+</resources>

@@ -20,7 +20,6 @@ import com.joeableframework.admin.modules.basedata.service.ISysDictService;
 import com.joeableframework.core.domain.page.PageResult;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
-import com.joeableframework.core.enums.IBaseEnum;
 import com.joeableframework.core.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -132,8 +131,12 @@ public class SysDictFacade implements ISysDictFacade {
                 continue;
             }
             boolean enabled = definition != null || Boolean.TRUE.equals(dict.getEnabled());
-            result.put(code, items.stream().map(item -> new SysDictOption(item.getSysDictItemCode(),
-                    item.getSysDictItemName(), item.getColor(), enabled && Boolean.TRUE.equals(item.getEnabled()))).toList());
+            result.put(code, items.stream().map(item -> {
+                String key = item.getSysDictItemCode();
+                Object value = definition == null ? key : definition.getItems().get(key).getCode();
+                return new SysDictOption(value, item.getSysDictItemName(), item.getColor(),
+                        enabled && Boolean.TRUE.equals(item.getEnabled()));
+            }).toList());
         }
         return R.ok(result);
     }
@@ -142,10 +145,10 @@ public class SysDictFacade implements ISysDictFacade {
         var byCode = stored.stream().collect(Collectors.toMap(SysDictItem::getSysDictItemCode, Function.identity()));
         var options = new ArrayList<SysDictItem>();
         int sortNo = 0;
-        for (IBaseEnum item : definition.getItems()) {
+        for (var entry : definition.getItems().entrySet()) {
             sortNo += 10;
-            SysDictItem current = byCode.get(item.getCode());
-            options.add(current == null ? sysDictItemConvert.toEntity(null, item, sortNo) : current);
+            SysDictItem current = byCode.get(entry.getKey());
+            options.add(current == null ? sysDictItemConvert.toEntity(null, entry.getValue(), sortNo) : current);
         }
         options.sort(Comparator.comparing(SysDictItem::getSortNo));
         return options;
@@ -206,13 +209,14 @@ public class SysDictFacade implements ISysDictFacade {
             var existing = byDict.getOrDefault(dict.getSysDictId(), List.of()).stream()
                     .map(SysDictItem::getSysDictItemCode).collect(Collectors.toSet());
             int itemSortNo = 0;
-            for (IBaseEnum item : definition.getItems()) {
+            for (var item : definition.getItems().entrySet()) {
                 itemSortNo += 10;
-                if (existing.remove(item.getCode())) {
+                if (existing.remove(item.getKey())) {
                     skippedItems++;
                     continue;
                 }
-                if (!sysDictItemService.save(sysDictItemConvert.toEntity(dict.getSysDictId(), item, itemSortNo))) {
+                var entity = sysDictItemConvert.toEntity(dict.getSysDictId(), item.getValue(), itemSortNo);
+                if (!sysDictItemService.save(entity)) {
                     throw new BusinessException(ResultCode.DATA_WRITE_FAILED, "同步字典明细失败");
                 }
                 createdItems++;

@@ -24,7 +24,7 @@ export default defineConfig(async ({ mode }) => {
             // 只替换动态入口，离线实现继续从 @iconify/vue/offline 加载。
             find: /^@iconify\/vue$/,
             replacement: fileURLToPath(
-              new URL('src/adapter/icons.ts', import.meta.url),
+              import.meta.resolve('@joeable/core/adapter/icons'),
             ),
           },
         ],

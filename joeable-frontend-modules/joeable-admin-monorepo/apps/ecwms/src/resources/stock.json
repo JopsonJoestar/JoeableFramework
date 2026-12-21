@@ -1,0 +1,223 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "综合查询",
+      "sysResType": "FOLDER",
+      "routeName": "Stock",
+      "routePath": "/stock",
+      "routeMeta": {
+        "icon": "lucide:search"
+      },
+      "sortNo": 29,
+      "children": [
+        {
+          "sysResName": "库存查询",
+          "sysResType": "MENU",
+          "routeName": "StockItem",
+          "routePath": "/stock/item",
+          "component": "/stock/item/index",
+          "permission": "Ecwms:Stock:Item:Page",
+          "routeMeta": {
+            "icon": "lucide:boxes"
+          },
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "库存明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Item:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Item:Totals",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "库存来源",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Origin:Page",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "库存流水",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Event:Page",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "占用与冻结详情",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Used:Page",
+              "sortNo": 50
+            }
+          ]
+        },
+        {
+          "sysResName": "入库查询",
+          "sysResType": "MENU",
+          "routeName": "StockInbound",
+          "routePath": "/stock/inbound",
+          "component": "/stock/inbound/index",
+          "permission": "Ecwms:Stock:Inbound:Page",
+          "routeMeta": {
+            "icon": "lucide:package-plus"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Inbound:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Inbound:Totals",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "出库查询",
+          "sysResType": "MENU",
+          "routeName": "StockOutbound",
+          "routePath": "/stock/outbound",
+          "component": "/stock/outbound/index",
+          "permission": "Ecwms:Stock:Outbound:Page",
+          "routeMeta": {
+            "icon": "lucide:package-minus"
+          },
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Outbound:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Outbound:Totals",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "静态库存查询",
+          "sysResType": "MENU",
+          "routeName": "StockSnapshot",
+          "routePath": "/stock/snapshot",
+          "component": "/stock/snapshot/index",
+          "permission": "Ecwms:Stock:Snapshot:Page",
+          "routeMeta": {
+            "icon": "lucide:history"
+          },
+          "sortNo": 30,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Snapshot:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Snapshot:Totals",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "库存收发存",
+          "sysResType": "MENU",
+          "routeName": "StockBalance",
+          "routePath": "/stock/balance",
+          "component": "/stock/balance/index",
+          "permission": "Ecwms:Stock:Balance:Page",
+          "routeMeta": {
+            "icon": "lucide:arrow-left-right"
+          },
+          "sortNo": 40,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Balance:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Balance:Totals",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "库龄分析",
+          "sysResType": "MENU",
+          "routeName": "StockAging",
+          "routePath": "/stock/aging",
+          "component": "/stock/aging/index",
+          "permission": "Ecwms:Stock:Aging:Page",
+          "routeMeta": {
+            "icon": "lucide:chart-column"
+          },
+          "sortNo": 50,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Aging:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Aging:Totals",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "库龄分布",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Aging:Distribution",
+              "sortNo": 30
+            }
+          ]
+        },
+        {
+          "sysResName": "效期查询",
+          "sysResType": "MENU",
+          "routeName": "StockExpiry",
+          "routePath": "/stock/expiry",
+          "component": "/stock/expiry/index",
+          "permission": "Ecwms:Stock:Expiry:Page",
+          "routeMeta": {
+            "icon": "lucide:calendar-clock"
+          },
+          "sortNo": 60,
+          "children": [
+            {
+              "sysResName": "查询明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Expiry:Details",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "筛选统计",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Stock:Expiry:Totals",
+              "sortNo": 20
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 数据表格
 
-ECWMS 在 [VXE 适配层](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/adapter/vxe-table.ts)注册表格配置和表单适配。业务页面从 `#/adapter/vxe-table` 导入 `useVbenVxeGrid`，以便使用一致的分页和交互规则。
+ECWMS 在 [VXE 适配层](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/adapter/vxe-table.ts)注册表格配置和表单适配。业务页面从 `@joeable/core/adapter/vxe-table` 导入 `useVbenVxeGrid`，以便使用一致的分页和交互规则。
 
 组件封装位于[工作区插件目录](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/effects/plugins/src/vxe-table/)。应用级配置集中放在适配层，页面只声明列、查询及交互。
 
@@ -10,10 +10,10 @@ ECWMS 在 [VXE 适配层](https://github.com/JopsonJoestar/JoeableFramework/blob
 
 ```vue
 <script setup lang="ts">
-import type { SysUserRow } from '#/api/rights/sys-user/model';
+import type { SysUserRow } from '../../../api/rights/sys-user/model';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getSysUserPage } from '#/api/rights/sys-user';
+import { useVbenVxeGrid } from '@joeable/core/adapter/vxe-table';
+import { getSysUserPage } from '../../../api/rights/sys-user';
 
 const [Grid] = useVbenVxeGrid<SysUserRow>({
   gridOptions: {
@@ -47,13 +47,13 @@ const [Grid] = useVbenVxeGrid<SysUserRow>({
 
 ```vue
 <script setup lang="ts">
-import type { SysUserRow } from '#/api/rights/sys-user/model';
+import type { SysUserRow } from '../../../api/rights/sys-user/model';
 
 import { JoeTableAction } from '@joeable/ui';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { useSysRights } from '#/hooks/use-sys-rights';
-import { $t } from '#/locales';
+import { useVbenVxeGrid } from '@joeable/core/adapter/vxe-table';
+import { useSysRights } from '@joeable/core/hooks/use-sys-rights';
+import { $t } from '@joeable/core/locales';
 
 const props = defineProps<{
   rows: SysUserRow[];
@@ -102,7 +102,7 @@ const [Grid] = useVbenVxeGrid<SysUserRow>({
 
 这里由父组件提供列表数据和查看回调。使用上面的服务端分页时保留 `proxyConfig`，由表格查询数据即可。多操作页面用 `v-bind="actionsFor(row)"` 传入两组操作，并根据[容器宽度](../../../ecwms/development/index.md#行操作布局)同时调整列宽和行内数量。按钮分配与权限过滤见 [JoeTableAction](./joeable.md#joetableaction)。
 
-完整的列、操作栏与权限配置见[用户管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/index.vue)。
+完整的列、操作栏与权限配置见[用户管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/index.vue)。
 
 ## 插件与类型
 
@@ -128,7 +128,7 @@ import {
 
 ## 初始化
 
-ECWMS 已在 `src/adapter/vxe-table.ts` 完成注册。页面从 `#/adapter/vxe-table` 使用表格，其他应用接入时在适配层初始化。
+公共包已在 `packages/business/core/src/adapter/vxe-table.ts` 完成注册。页面从 `@joeable/core/adapter/vxe-table` 使用表格，其他应用接入时在适配层初始化。
 
 ```ts
 import { setupVbenVxeTable } from '@vben/plugins/vxe-table';

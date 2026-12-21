@@ -10,6 +10,9 @@
     <packaging>pom</packaging>
 
     <properties>
+        <aviator.version>5.4.4</aviator.version>
+        <zxing.version>3.5.3</zxing.version>
+        <openpdf.version>2.0.5</openpdf.version>
         <spring-boot.version>4.2.0</spring-boot.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <mybatis-plus.version>3.5.19</mybatis-plus.version>
@@ -161,6 +164,21 @@
                         <artifactId>spring-boot-starter-aop</artifactId>
                     </exclusion>
                 </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.googlecode.aviator</groupId>
+                <artifactId>aviator</artifactId>
+                <version>${aviator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>core</artifactId>
+                <version>${zxing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.librepdf</groupId>
+                <artifactId>openpdf</artifactId>
+                <version>${openpdf.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locner.mapper.LocnerMoveMapper">
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT locner_move_no FROM w_locner_move
+        WHERE LEFT(locner_move_no, CHAR_LENGTH(#{prefix})) = #{prefix}
+          AND CHAR_LENGTH(locner_move_no) = CHAR_LENGTH(#{prefix}) + 6
+        ORDER BY locner_move_no DESC
+        LIMIT 1
+    </select>
+</mapper>

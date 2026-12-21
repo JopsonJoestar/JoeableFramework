@@ -9,6 +9,8 @@
 
 [建表脚本](../architecture/data-model.md#唯一性和删除)包含 `sys_dict` 和 `sys_dict_item`，无需预填选项。超管维护入口为 `/ops/sys-dict`。
 
+下表列出 5 本基础字典和设计中心的报表数据类型字典。Website 还会发现同一应用中其他模块提供的字典，例如 [ECWMS 业务枚举](../../ecwms/database/enums.md)。
+
 | 编码 | 枚举 | 默认明细编码 |
 | --- | --- | --- |
 | `SYS_DICT_COLOR` | [SysDictColorEnum](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/common/enums/SysDictColorEnum.java) | `blue`、`geekblue`、`cyan`、`green`、`lime`、`yellow`、`gold`、`orange`、`volcano`、`red`、`magenta`、`purple` |
@@ -16,6 +18,7 @@
 | `SYS_RES_TYPE` | `SysResTypeEnum` | `FOLDER`、`MENU`、`BUTTON` |
 | `DATA_SCOPE` | [DataScopeEnum](../../framework/backend/data-scope/index.md) | `1`、`2`、`3`、`9` |
 | `SYS_RES_IMPORT_ACTION` | `SysResImportActionEnum` | `CREATE`、`SKIP`、`CONFLICT` |
+| `REPORT_DATA_TYPE` | `ReportDataTypeEnum` | `STRING`、`INTEGER`、`DECIMAL`、`BOOLEAN`、`DATE`、`DATETIME`、`STRING_ARRAY`、`DECIMAL_ARRAY` |
 
 ## 内置字典和自定义字典
 
@@ -66,6 +69,8 @@
 
 `dictCodes` 至少包含一个非空白编码，每个编码最多 100 个字符。选项接口按字典编码返回数组。每项只包含 `code`、`label`、`color` 和 `enabled`。内置字典只返回当前枚举项，优先使用已保存的显示配置，缺失项使用默认值。自定义字典或明细停用时，对应选项仍可回显，但 `enabled` 为 `false`。未知字典返回空数组。字典选项只供展示，授权、数据范围和层级校验仍由业务接口决定。见[字典数据源与组件](#字典数据源与组件)。
 
+管理接口与 `sys_dict_item.sys_dict_item_code` 一律使用文本键，最多 100 个字符。内置选项按该键匹配保存的名称、颜色和排序，`code` 取自枚举本身。数字状态在同步前后均返回 JSON 数字，例如 `LOCOUT_STATUS` 的 `70`。字符串枚举和自定义字典保留原始文本，例如 `DATA_SCOPE` 的 `"1"` 和自定义编码 `"001"`。调用方按原类型匹配选项。
+
 ## 标签颜色
 
 `color` 可为 `null`（默认样式）、`SysDictColorEnum` 的小写编码或六位十六进制颜色（如 `#1677FF`、`#ff6600`）。清除时提交 `null`。自定义色只保存在当前明细，不会新增系统颜色。新增和修改共用校验，未知编码、空串、短色值和含透明度的颜色返回 `4000`，错误字段为 `color`。
@@ -77,7 +82,7 @@
 
 ## 字典数据源与组件
 
-应用在 [bootstrap.ts](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/bootstrap.ts) 调用 [`createSysDictSource(getSysDictOptions)`](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/services/sys-dict-source.ts) 创建字典数据源，并通过 `joeDictKey` 注入。同一轮渲染按需合并请求，在当前登录会话内复用结果。字典维护后刷新对应选项，切换身份和登出时清空缓存。其他会话可刷新页面获取新值。
+应用在 [bootstrap.ts](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/bootstrap.ts) 调用 [`createSysDictSource(getSysDictOptions)`](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/services/sys-dict-source.ts) 创建字典数据源，并通过 `joeDictKey` 注入。同一轮渲染按需合并请求，在当前登录会话内复用结果。字典维护后刷新对应选项，切换身份和登出时清空缓存。其他会话可刷新页面获取新值。
 
 页面组件和表单示例见 [Joeable UI 的字典和列表](../../framework/frontend/components/joeable.md#字典和列表)。
 

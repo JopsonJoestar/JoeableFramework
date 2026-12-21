@@ -8,7 +8,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @SysDict(code = SysDictColorEnum.DICT_CODE, label = "字典颜色")
-public enum SysDictColorEnum implements IBaseEnum {
+public enum SysDictColorEnum implements IBaseEnum<String> {
 
     BLUE("blue", "蓝色"),
     GEEKBLUE("geekblue", "极客蓝"),

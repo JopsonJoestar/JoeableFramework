@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.UnitMapper">
+    <select id="existsUsageByUnitCode" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM b_vehicle WHERE deleted = 0 AND weight_unit = #{unitCode})
+            OR EXISTS (SELECT 1 FROM b_ware_bin WHERE deleted = 0
+                AND #{unitCode} IN (qty_unit, area_unit, volume_unit, weight_unit, size_unit))
+            OR EXISTS (SELECT 1 FROM b_pack WHERE deleted = 0
+                AND #{unitCode} IN (main_unit, inner_unit, outer_unit, pallet_unit))
+            OR EXISTS (SELECT 1 FROM b_sku WHERE deleted = 0
+                AND #{unitCode} IN (qty_unit, area_unit, volume_unit, weight_unit, size_unit))
+            OR EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0
+                AND #{unitCode} IN (qty_unit, piece_unit, volume_unit, weight_unit))
+            OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0
+                AND #{unitCode} IN (qty_unit, piece_unit, volume_unit, weight_unit))
+            OR EXISTS (SELECT 1 FROM w_stock_origin
+                WHERE #{unitCode} IN (qty_unit, piece_unit, volume_unit, weight_unit, area_unit))
+    </select>
+
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT <choose><when test="query.byId == true">t.unit_id</when><otherwise>t.unit_code</otherwise></choose> AS `value`,
+               CONCAT_WS(' · ', t.unit_name, t.unit_code) AS label, t.enabled AS enabled,
+               t.unit_id, t.unit_code, t.unit_type, t.unit_symbol, t.conversion_rate, t.base_unit_id, t.decimal_places
+        FROM b_unit t
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND <choose><when test="query.byId == true">t.unit_id</when><otherwise>t.unit_code</otherwise></choose> = #{query.value}</when>
+            <otherwise>AND t.enabled = 1</otherwise>
+        </choose>
+        <if test="query.unitType != null">AND t.unit_type = #{query.unitType}</if>
+        <if test="query.baseOnly == true">AND t.base_unit_id IS NULL AND t.conversion_rate = 1</if>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.unit_code) > 0
+                 OR LOCATE(#{query.keyword}, t.unit_name) > 0
+                 OR LOCATE(#{query.keyword}, t.unit_name_en) > 0
+                 OR LOCATE(#{query.keyword}, t.unit_symbol) > 0)
+        </if>
+        ORDER BY t.sort_no, label, `value`
+    </select>
+</mapper>

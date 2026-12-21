@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locner.mapper.LocnerCountMapper">
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT MAX(locner_count_no) FROM w_locner_count
+        WHERE LEFT(locner_count_no, CHAR_LENGTH(#{prefix})) = #{prefix}
+          AND CHAR_LENGTH(locner_count_no) = CHAR_LENGTH(#{prefix}) + 6
+    </select>
+
+    <select id="selectChangedStockIds" resultType="java.lang.String">
+        SELECT DISTINCT i.stock_item_id
+        FROM w_stock_event e JOIN w_stock_event_item i ON i.stock_event_id = e.stock_event_id
+        WHERE e.warehouse_id = #{count.warehouseId}
+          AND e.event_time BETWEEN #{count.eventStartTime} AND #{count.eventEndTime}
+          AND i.stock_item_id IS NOT NULL
+    </select>
+
+    <select id="existsLockedBin" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM w_locner_count c
+            INNER JOIN w_locner_count_item i ON i.locner_count_id = c.locner_count_id AND i.deleted = 0
+            WHERE c.warehouse_id = #{warehouseId} AND i.ware_bin_id = #{wareBinId}
+              AND c.deleted = 0 AND c.parent_count_id IS NULL AND c.freeze_scope = 1
+              AND c.locner_count_status IN (10, 50)
+        )
+    </select>
+
+    <select id="selectPending" resultType="com.joeableframework.ecwms.modules.locner.domain.entity.LocnerCount">
+        SELECT DISTINCT h.* FROM w_locner_count h
+        JOIN w_locner_count_item i ON i.locner_count_id=h.locner_count_id AND i.deleted=0
+        WHERE h.deleted=0 AND h.parent_count_id IS NULL
+        <if test="q.warehouseId != null">AND h.warehouse_id=#{q.warehouseId}</if>
+        <if test="q.locnerCountNo != null">AND LOCATE(#{q.locnerCountNo},h.locner_count_no)>0</if>
+        <if test="q.locnerCountStatus != null">AND h.locner_count_status=#{q.locnerCountStatus}</if>
+        <if test="q.locnerCountType != null">AND h.locner_count_type=#{q.locnerCountType}</if>
+        <if test="q.locnerCountMethod != null">AND h.locner_count_method=#{q.locnerCountMethod}</if>
+        <choose>
+            <when test="q.pending == 'DIFFERENCE'">
+                AND h.locner_count_status=50
+                GROUP BY h.locner_count_id,i.count_group_id
+                HAVING MAX(i.group_qty)!=SUM(i.stock_qty)
+            </when>
+            <otherwise>
+                AND h.locner_count_status=10 AND i.group_qty IS NULL AND (h.counter_id IS NULL OR h.counter_id=#{userId})
+                <choose>
+                    <when test="q.pending == 'FIRST'">AND i.round_no=1</when>
+                    <otherwise>AND i.round_no>1</otherwise>
+                </choose>
+            </otherwise>
+        </choose>
+        ORDER BY h.create_time DESC,h.locner_count_id DESC
+    </select>
+</mapper>

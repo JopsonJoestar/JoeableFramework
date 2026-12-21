@@ -1,0 +1,9 @@
+name: joeable-ecwms-rehearsal
+
+services:
+  redis:
+    ports: !reset []
+  website:
+    image: joeable-ecwms-website:rehearsal
+    ports: !override
+      - "127.0.0.1:18082:8080"

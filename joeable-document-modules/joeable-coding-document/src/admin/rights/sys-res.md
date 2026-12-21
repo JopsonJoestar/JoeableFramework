@@ -37,7 +37,7 @@
 
 ## 维护接口
 
-ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/router/routes/static/ops.ts)。当前登录角色必须是 `001`。两级入口无需录入资源表，初始化管理员可直接维护首个目录。
+ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/router/routes/static/ops.ts)。当前登录角色必须是 `001`。两级入口无需录入资源表，初始化管理员可直接维护首个目录。
 
 [资源管理接口](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/src/main/java/com/joeableframework/admin/modules/rights/controller/SysResController.java)统一使用 `/rights/sys-res` 前缀和 [Bearer 认证](../system/sys-login.md)。标准响应均为 HTTP `200`，未登录返回业务码 `4001`，普通角色返回 `4003`，即使有同名权限码也不能调用。
 
@@ -71,6 +71,7 @@ ECWMS 的「超管运维 → 资源管理」使用[前端静态权限路由](htt
 | 工作台 | `Dashboard`、`Workspace` | `/dashboard`、`/dashboard/workspace` |
 | 个人中心 | `Profile` | `/system/profile` |
 | 异常兜底 | `FallbackNotFound` | 仅保留名称 |
+| 报表预览 | `ReportPreview` | `/designer/report-preview` |
 | 超管运维 | `SuperAdminOps`、`SysRes`、`SysDict` | `/ops` 及其子路径 |
 
 网页菜单也不能使用资源管理和[字典管理](../basedata/sys-dict.md)的专用组件。

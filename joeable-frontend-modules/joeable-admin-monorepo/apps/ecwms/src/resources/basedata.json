@@ -12,34 +12,632 @@
       "sortNo": 20,
       "children": [
         {
-          "sysResName": "文件管理",
+          "sysResName": "计量单位",
           "sysResType": "MENU",
-          "routeName": "SysFile",
-          "routePath": "/basedata/sys-file",
-          "component": "/basedata/sys-file/index",
-          "permission": "Admin:BaseData:SysFile:Page",
+          "routeName": "Unit",
+          "routePath": "/basedata/unit",
+          "component": "/basedata/unit/index",
+          "permission": "Ecwms:BaseData:Unit:Page",
           "routeMeta": {
-            "icon": "lucide:files"
+            "icon": "lucide:ruler"
           },
-          "sortNo": 10,
+          "sortNo": 0,
           "children": [
             {
-              "sysResName": "预览",
+              "sysResName": "查看",
               "sysResType": "BUTTON",
-              "permission": "Admin:BaseData:SysFile:Preview",
+              "permission": "Ecwms:BaseData:Unit:GetById",
               "sortNo": 10
             },
             {
-              "sysResName": "下载",
+              "sysResName": "新增",
               "sysResType": "BUTTON",
-              "permission": "Admin:BaseData:SysFile:Download",
+              "permission": "Ecwms:BaseData:Unit:Create",
               "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "换算试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:Convert",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "计量单位选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:Options",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "预览内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:ImportPreview",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "导入内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Unit:Import",
+              "sortNo": 80
+            }
+          ]
+        },
+        {
+          "sysResName": "国别管理",
+          "sysResType": "MENU",
+          "routeName": "Country",
+          "routePath": "/basedata/country",
+          "component": "/basedata/country/index",
+          "permission": "Ecwms:BaseData:Country:Page",
+          "routeMeta": {
+            "icon": "lucide:earth"
+          },
+          "sortNo": 1,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "国别选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:Options",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "预览内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:ImportPreview",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "导入内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Country:Import",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "币别管理",
+          "sysResType": "MENU",
+          "routeName": "Currency",
+          "routePath": "/basedata/currency",
+          "component": "/basedata/currency/index",
+          "permission": "Ecwms:BaseData:Currency:Page",
+          "routeMeta": {
+            "icon": "lucide:coins"
+          },
+          "sortNo": 2,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "币别选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:Options",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "预览内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:ImportPreview",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "导入内置资料",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Currency:Import",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "客户管理",
+          "sysResType": "MENU",
+          "routeName": "Customer",
+          "routePath": "/basedata/customer",
+          "component": "/basedata/customer/index",
+          "permission": "Ecwms:BaseData:Customer:Page",
+          "routeMeta": {
+            "icon": "lucide:users"
+          },
+          "sortNo": 3,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Enabled",
+              "sortNo": 40
             },
             {
               "sysResName": "删除",
               "sysResType": "BUTTON",
-              "permission": "Admin:BaseData:SysFile:DeleteById",
+              "permission": "Ecwms:BaseData:Customer:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "维护联系人",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Contact",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "维护银行账户",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Bank",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "维护合作关系",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Relation",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "完整银行账号",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Account",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "客户选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Customer:Options",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "组织选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Org:Options",
+              "sortNo": 110
+            }
+          ]
+        },
+        {
+          "sysResName": "车辆管理",
+          "sysResType": "MENU",
+          "routeName": "Vehicle",
+          "routePath": "/basedata/vehicle",
+          "component": "/basedata/vehicle/index",
+          "permission": "Ecwms:BaseData:Vehicle:Page",
+          "routeMeta": {
+            "icon": "lucide:truck"
+          },
+          "sortNo": 4,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:UpdateById",
               "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "完整证件号码",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:Identity",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "车辆选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Vehicle:Options",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "仓库管理",
+          "sysResType": "MENU",
+          "routeName": "Warehouse",
+          "routePath": "/basedata/warehouse",
+          "component": "/basedata/warehouse/index",
+          "permission": "Ecwms:BaseData:Warehouse:Page",
+          "routeMeta": {
+            "icon": "lucide:warehouse"
+          },
+          "sortNo": 5,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "维护服务委托人",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:Entruster",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "仓库选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Warehouse:Options",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "库区库位",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:Page",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "库位查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:GetById",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "库位新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:Create",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "库位修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:UpdateById",
+              "sortNo": 110
+            },
+            {
+              "sysResName": "库位启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:Enabled",
+              "sortNo": 120
+            },
+            {
+              "sysResName": "库位删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:DeleteById",
+              "sortNo": 130
+            },
+            {
+              "sysResName": "库位批量新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:BatchCreate",
+              "sortNo": 140
+            },
+            {
+              "sysResName": "库位批量修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:BatchUpdate",
+              "sortNo": 150
+            },
+            {
+              "sysResName": "库区查询",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:Page",
+              "sortNo": 160
+            },
+            {
+              "sysResName": "库区查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:GetById",
+              "sortNo": 170
+            },
+            {
+              "sysResName": "库区新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:Create",
+              "sortNo": 180
+            },
+            {
+              "sysResName": "库区修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:UpdateById",
+              "sortNo": 190
+            },
+            {
+              "sysResName": "库区启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:Enabled",
+              "sortNo": 200
+            },
+            {
+              "sysResName": "库区删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:DeleteById",
+              "sortNo": 210
+            },
+            {
+              "sysResName": "库位选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:Options",
+              "sortNo": 220
+            },
+            {
+              "sysResName": "库区选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareZone:Options",
+              "sortNo": 230
+            },
+            {
+              "sysResName": "容量试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:WareBin:Capacity",
+              "sortNo": 240
+            }
+          ]
+        },
+        {
+          "sysResName": "包装管理",
+          "sysResType": "MENU",
+          "routeName": "Pack",
+          "routePath": "/basedata/pack",
+          "component": "/basedata/pack/index",
+          "permission": "Ecwms:BaseData:Pack:Page",
+          "routeMeta": {
+            "icon": "lucide:package"
+          },
+          "sortNo": 7,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "换算试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:Convert",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "包装选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Pack:Options",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "商品管理",
+          "sysResType": "MENU",
+          "routeName": "Sku",
+          "routePath": "/basedata/sku",
+          "component": "/basedata/sku/index",
+          "permission": "Ecwms:BaseData:Sku:Page",
+          "routeMeta": {
+            "icon": "lucide:barcode"
+          },
+          "sortNo": 8,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "扫码查询",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:GetByBarcode",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "商品选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:Sku:Options",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "扩展字段",
+          "sysResType": "MENU",
+          "routeName": "ExtFieldConfig",
+          "routePath": "/basedata/ext-field-config",
+          "component": "/basedata/ext-field-config/index",
+          "permission": "Ecwms:BaseData:ExtFieldConfig:Page",
+          "routeMeta": {
+            "icon": "lucide:list-plus"
+          },
+          "sortNo": 9,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:Create",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:UpdateById",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:Enabled",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "读取配置",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:BaseData:ExtFieldConfig:List",
+              "sortNo": 60
             }
           ]
         }

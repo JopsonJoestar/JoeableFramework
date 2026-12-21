@@ -1,0 +1,233 @@
+[
+  {
+    "family": "Noto Sans SC",
+    "label": "Noto Sans SC · 默认正文",
+    "category": "兼容字体",
+    "faces": [
+      {
+        "file": "NotoSansSC-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "fc18f6919ebcca18480c296c7a5069de26c948faa393f722d8f1ea7a0ef20535",
+        "version": "0151f0a212e61f2a7ec02ba7e04a11e707edf997e184b92092c0df68fe2fab8c"
+      },
+      {
+        "file": "NotoSansSC-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "a0c61f940faecd86957e2847e037a2675fe0eb460aa6892d007c80c798b7d068",
+        "version": "27b76eb0bf1bc0ad94d70f7b7b61f73c121e82edc71cbd81e65a81656245c1d5"
+      }
+    ]
+  },
+  {
+    "family": "Liberation Sans",
+    "label": "Liberation Sans · 无衬线",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "LiberationSans-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8",
+        "version": "bfb805d128295bdca0cae1707e02979514426986c49f3297c40beeee5970c601"
+      },
+      {
+        "file": "LiberationSans-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173",
+        "version": "e52d0e99c5c29e1dc07f6ca195222d93cc4e53c48e10cf94b8ff0db7d6f276d7"
+      },
+      {
+        "file": "LiberationSans-Italic.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0",
+        "version": "fec4f6ebb5a6885967fb4884dcf302a31ef09eb2f69efb60a00c151b1b97806c"
+      },
+      {
+        "file": "LiberationSans-BoldItalic.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee",
+        "version": "8e8506564c2ea2f53c753db465fa7c2d276c40c41ab5a3a2a9dbe1e109cfb013"
+      }
+    ]
+  },
+  {
+    "family": "Liberation Serif",
+    "label": "Liberation Serif · 衬线",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "LiberationSerif-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "058ea80864aef09a23f45cbec2bb5400bc3dfbdea01c3f10538a21fcb497fb74",
+        "version": "320a6aa549314c7fc730aefe1ce7481623d0178d6208894a30b73639f9e04fb4"
+      },
+      {
+        "file": "LiberationSerif-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "d754ba427cfe0bca54ae052384baa8f842da5bd6550ad4da024ac441e7a7d5ce",
+        "version": "70b3815ed5a4ac8be8c8e90507ecbd0d36499f6323ac706305fd0296ae9e5716"
+      },
+      {
+        "file": "LiberationSerif-Italic.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "0e3dea9f8d613e006ccfa62201f33e265d19167bd0907725c3e145368b04fc2e",
+        "version": "75e0ba98993841e21d63155870bc817d2cbbc9079a77d7791dbcce645406417f"
+      },
+      {
+        "file": "LiberationSerif-BoldItalic.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "f17db8af71e24d2066b587546021d4f0b296be389512b658dec3c09affeb11a7",
+        "version": "2d8194db946ee6b705a7ce411a980c9e2a960aea3250d2f7ca792b222b6fc046"
+      }
+    ]
+  },
+  {
+    "family": "Liberation Mono",
+    "label": "Liberation Mono · 等宽",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "LiberationMono-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "f2b83c763e8afd21709333370bed4774337fae82267937e2b5aea7e2fbd922c1",
+        "version": "88efcc1ddadaec455ce7be1dbd29a87e28bdee046f8b0811e9abc3270052bcb6"
+      },
+      {
+        "file": "LiberationMono-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "bd62a0672d0b9b6710b01df434c80ad54fa5f0835207eb7b17b7a761463067bb",
+        "version": "d83480d1d6ac25b6a42051a472378f53dda6a157deb400dbe1608c59544ea437"
+      },
+      {
+        "file": "LiberationMono-Italic.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "605c01c711b44480a7508d349dfbf3264e81fa43d69e61cfa7d10b86e764c4d1",
+        "version": "6b22a676a958f0e2d9844e041fb8b92a24e528d9860d6e820b85e86d36a875ce"
+      },
+      {
+        "file": "LiberationMono-BoldItalic.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "79451f3c09fe25116098853b7a2ca6e2436220ccc11af022979adbcf195be130",
+        "version": "ee28eca4d893f74a55ac17bdd75a58b9ebf981760dcca9c4dba2b50207f6a4d3"
+      }
+    ]
+  },
+  {
+    "family": "Source Sans 3",
+    "label": "Source Sans 3 · 无衬线",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "SourceSans3-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "4644c81b86ec9caaa76b634889968ed3c4f4f52f054855933acc7c2b21e53b0f",
+        "version": "141465a9a5ee282a2467831174eac0517074e7985b84dcb88ff96f775c1bab63"
+      },
+      {
+        "file": "SourceSans3-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "9214b9d95e4231c609802815c2646c98174e2102d0d37f88978a7f8e71006e6a",
+        "version": "70aa63edd14e0462f5b023e4cb8a18113e2f5b4f92f2133e2c2f748214ab725c"
+      },
+      {
+        "file": "SourceSans3-It.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "192afd78f0f54a3c69eaf02d43f4d9a821e9d6110e41d3d25d61a7385cd580e4",
+        "version": "cca8a38b3a4549916b2417eb8f6bff06bc6e4856f302bfd3b963c60db24ba330"
+      },
+      {
+        "file": "SourceSans3-BoldIt.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "7978291fc1bf314db887e0366853b33c5cf2e964c7b95cfb9ce403a6ec46a842",
+        "version": "32d33ca9d050539513883db493e6938b26268de6e5009a8baa1e01772638842c"
+      }
+    ]
+  },
+  {
+    "family": "Source Serif 4",
+    "label": "Source Serif 4 · 衬线",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "SourceSerif4-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "e5a4ee6a3d87bb9024796be390c6771e2a0eb1883dae25effaf57ca01668e24b",
+        "version": "4e5e319f29c4413c0500e37c123fe95dffce34a2db217e0c3381b3a6c4fb92e4"
+      },
+      {
+        "file": "SourceSerif4-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "7cf4f4e1ad74f45058d5bc61716b82560442fbdcd9d3654d2dea96bf6c683d86",
+        "version": "c25ce54ed161f88340b5c0bcc539b06f527ae19f2d114edb80d031c7b58d4fa8"
+      },
+      {
+        "file": "SourceSerif4-It.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "9d2950a8f1da66e21502c35d646a1d2148e79f9ea43fd2158cf02f5232e7f430",
+        "version": "4ca76cb677d214545b9dedb72a7aee74888a94c14a5cc5e85de62bafc07322b9"
+      },
+      {
+        "file": "SourceSerif4-BoldIt.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "7b215b37f8873f5579f3f8d2ded3ca7c588e2f435cd996605ebfc5befe2cd5eb",
+        "version": "2b389b8faddee539136f82b815de292c325b9d4aeb1dbbdbfb2149a2458cd2fa"
+      }
+    ]
+  },
+  {
+    "family": "JetBrains Mono",
+    "label": "JetBrains Mono · 等宽",
+    "category": "英文",
+    "faces": [
+      {
+        "file": "JetBrainsMono-Regular.ttf",
+        "weight": 400,
+        "italic": false,
+        "sha256": "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f",
+        "version": "cc9c2eac8f4642df75e1c59f08dd7f4b5e8b191c4d11c4d0cb6768dac97bcbc9"
+      },
+      {
+        "file": "JetBrainsMono-Bold.ttf",
+        "weight": 700,
+        "italic": false,
+        "sha256": "5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb",
+        "version": "4cd9b56c26f7eb212d03fbba0bf1171f08b606b030f5e6d7483b2c19f620790a"
+      },
+      {
+        "file": "JetBrainsMono-Italic.ttf",
+        "weight": 400,
+        "italic": true,
+        "sha256": "9d0a1f7a708e6af183f1193b7e81d40da294f5c67682c085d8401c60aac8ded4",
+        "version": "d4728e9988bc1d22ec396bd9285c7226ccc7b0186667534bd8d6161fd8f7a847"
+      },
+      {
+        "file": "JetBrainsMono-BoldItalic.ttf",
+        "weight": 700,
+        "italic": true,
+        "sha256": "4039d5ce0ed225bf9c8b2c8c6436290ae2f356b7e90d70fa666227238324aa3b",
+        "version": "87c2fc1eca5f11d34e71e2e350309ccfe2aa9f23a5ab72a8689249d9d3304d8d"
+      }
+    ]
+  }
+]

@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper">
+    <sql id="owners">
+        INNER JOIN b_warehouse w ON w.warehouse_id = o.warehouse_id
+        INNER JOIN b_customer c ON c.customer_id = o.entruster_id
+        INNER JOIN b_customer s ON s.customer_id = o.shipper_id
+        LEFT JOIN b_unit u ON u.unit_code = o.qty_unit AND u.deleted = 0
+        LEFT JOIN b_unit p ON p.unit_code = o.piece_unit AND p.deleted = 0
+        LEFT JOIN w_locin_job_act_item a ON a.locin_job_act_item_id = o.locin_job_act_item_id
+        LEFT JOIN w_locin_job j ON j.locin_job_id = a.locin_job_id
+        LEFT JOIN w_locner_count_item ci ON ci.locner_count_item_id = o.locner_count_item_id
+        LEFT JOIN w_locner_count ct ON ct.locner_count_id = ci.locner_count_id
+    </sql>
+
+    <sql id="attributes">
+        o.warehouse_id, w.warehouse_name, o.entruster_id, c.customer_name AS entruster_name,
+        o.shipper_id, s.customer_name AS shipper_name, o.sku_id, o.sku_code, o.sku_name,
+        o.qty_unit, o.piece_unit, u.unit_name AS qty_unit_name, p.unit_name AS piece_unit_name
+    </sql>
+
+    <sql id="trace">
+        o.stock_origin_id, o.batch_no, o.production_date, o.expiry_date, o.receive_time, o.country_code,
+        o.locin_job_act_item_id, j.locin_job_id, j.locin_job_no, j.locin_order_id, j.locin_order_no,
+        COALESCE(a.pallet_no, ci.pallet_no) AS original_pallet_no, ct.locner_count_id, ct.locner_count_no, o.pack_id, o.bonded, o.weight_unit, o.volume_unit, o.area_unit,
+        JSON_UNQUOTE(JSON_EXTRACT(o.pack_snapshot, '$.packName')) AS pack_name
+    </sql>
+
+    <sql id="filters">
+        <if test="q.locnerCountNo != null">AND LOCATE(#{q.locnerCountNo}, ct.locner_count_no) &gt; 0</if>
+        <if test="q.warehouseId != null">AND o.warehouse_id = #{q.warehouseId}</if>
+        <if test="q.entrusterId != null">AND o.entruster_id = #{q.entrusterId}</if>
+        <if test="q.shipperId != null">AND o.shipper_id = #{q.shipperId}</if>
+        <if test="q.skuId != null">AND o.sku_id = #{q.skuId}</if>
+        <if test="q.stockOriginId != null">AND o.stock_origin_id = #{q.stockOriginId}</if>
+        <if test="q.batchNo != null">AND LOCATE(#{q.batchNo}, o.batch_no) &gt; 0</if>
+        <if test="q.locinJobNo != null">AND LOCATE(#{q.locinJobNo}, j.locin_job_no) &gt; 0</if>
+        <if test="q.locinOrderNo != null">AND LOCATE(#{q.locinOrderNo}, j.locin_order_no) &gt; 0</if>
+        <if test="q.sku != null">
+            AND (LOCATE(#{q.sku}, o.sku_code) &gt; 0 OR LOCATE(#{q.sku}, o.sku_name) &gt; 0)
+        </if>
+        <if test="q.owner != null">
+            AND (LOCATE(#{q.owner}, s.customer_code) &gt; 0 OR LOCATE(#{q.owner}, s.customer_name) &gt; 0)
+        </if>
+        <if test="q.client != null">
+            AND (LOCATE(#{q.client}, c.customer_code) &gt; 0 OR LOCATE(#{q.client}, c.customer_name) &gt; 0)
+        </if>
+    </sql>
+
+    <sql id="position">
+        <if test="q.keyword != null and q.keyword != '' and q.exact != true">
+            AND prior_code.sku_barcode_id IS NULL
+        </if>
+        <if test="q.stockItemId != null">AND i.stock_item_id = #{q.stockItemId}</if>
+        <if test="q.qcStatus != null">AND i.qc_status = #{q.qcStatus}</if>
+        <if test="q.stockStage != null">AND i.stock_stage = #{q.stockStage}</if>
+        <if test="q.wareBinId != null">AND i.ware_bin_id = #{q.wareBinId}</if>
+        <if test="q.palletOnly == true">AND i.pallet_no IS NOT NULL AND i.pallet_no &lt;&gt; ''</if>
+        <if test="q.palletNo != null">
+            <choose>
+                <when test="q.exact == true">AND i.pallet_no = #{q.palletNo}</when>
+                <otherwise>AND LOCATE(#{q.palletNo}, i.pallet_no) &gt; 0</otherwise>
+            </choose>
+        </if>
+        <if test="q.keyword != null and q.keyword != ''">
+            <choose>
+                <when test="q.palletOnly == true and q.exact == true">AND i.pallet_no = #{q.keyword}</when>
+                <when test="q.palletOnly == true">AND LOCATE(#{q.keyword}, i.pallet_no) &gt; 0</when>
+                <when test="q.exact == true">
+                    AND (i.pallet_no = #{q.keyword} OR b.ware_bin_code = #{q.keyword} OR b.ware_bin_barcode = #{q.keyword}
+                       OR o.sku_code = #{q.keyword} OR o.customer_sku_code = #{q.keyword}
+                       OR bc.sku_barcode_id IS NOT NULL)
+                </when>
+                <otherwise>
+                    AND (LOCATE(#{q.keyword}, i.pallet_no) &gt; 0 OR LOCATE(#{q.keyword}, b.ware_bin_code) &gt; 0
+                       OR LOCATE(#{q.keyword}, b.ware_bin_barcode) &gt; 0 OR LOCATE(#{q.keyword}, o.sku_code) &gt; 0
+                       OR LOCATE(#{q.keyword}, o.customer_sku_code) &gt; 0 OR LOCATE(#{q.keyword}, o.sku_name) &gt; 0
+                       OR bc.sku_barcode_id IS NOT NULL)
+                </otherwise>
+            </choose>
+        </if>
+        <if test="q.wareBinCode != null">AND LOCATE(#{q.wareBinCode}, b.ware_bin_code) &gt; 0</if>
+    </sql>
+
+    <sql id="barcodes">
+        <if test="q.keyword != null and q.keyword != ''">
+            LEFT JOIN b_sku_barcode bc ON bc.sku_id = o.sku_id AND bc.deleted = 0 AND bc.enabled = 1
+            <choose>
+                <when test="q.exact == true">AND bc.barcode = #{q.keyword}</when>
+                <otherwise>
+                    AND LOCATE(#{q.keyword}, bc.barcode) &gt; 0
+                    LEFT JOIN b_sku_barcode prior_code ON prior_code.sku_id = bc.sku_id AND prior_code.deleted = 0
+                        AND prior_code.enabled = 1 AND prior_code.sku_barcode_id &lt; bc.sku_barcode_id
+                        AND LOCATE(#{q.keyword}, prior_code.barcode) &gt; 0
+                </otherwise>
+            </choose>
+        </if>
+    </sql>
+
+    <sql id="stockTables">
+        FROM w_stock_item i
+        INNER JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id
+        INNER JOIN b_ware_bin b ON b.ware_bin_id = i.ware_bin_id
+        INNER JOIN b_ware_zone z ON z.ware_zone_id = i.ware_zone_id
+        <include refid="barcodes"/>
+        <include refid="owners"/>
+    </sql>
+
+    <sql id="stockConditions">
+        WHERE i.deleted = 0 AND i.stock_qty &gt; 0
+        <include refid="filters"/>
+        <include refid="position"/>
+    </sql>
+
+    <sql id="balance">
+        <include refid="stockTables"/>
+        <include refid="stockConditions"/>
+    </sql>
+
+    <sql id="movement">
+        <include refid="stockTables"/>
+        INNER JOIN w_stock_used mv ON mv.stock_item_id = i.stock_item_id AND mv.deleted = 0
+            AND mv.locner_move_item_id IS NOT NULL AND mv.used_qty &gt; 0
+        <include refid="stockConditions"/>
+    </sql>
+
+    <!-- 占用行与库存行是一对多。分别按相同的权限和筛选条件汇总，避免放大实存数量。 -->
+    <select id="selectMoveSummary" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT o.warehouse_id, o.entruster_id, o.shipper_id, o.sku_id, i.qc_status, o.qty_unit, o.piece_unit,
+               SUM(mv.used_qty) AS move_used_qty
+        <include refid="movement"/>
+        AND o.sku_id IN
+        <foreach item="sku" collection="skuIds" open="(" separator="," close=")">#{sku}</foreach>
+        GROUP BY o.warehouse_id, o.entruster_id, o.shipper_id, o.sku_id, i.qc_status, o.qty_unit, o.piece_unit
+    </select>
+
+    <select id="selectMoveDetails" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT i.stock_item_id, SUM(mv.used_qty) AS move_used_qty
+        FROM w_stock_item i
+        INNER JOIN w_stock_used mv ON mv.stock_item_id = i.stock_item_id AND mv.deleted = 0
+            AND mv.locner_move_item_id IS NOT NULL AND mv.used_qty &gt; 0
+        WHERE i.deleted = 0 AND i.stock_item_id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY i.stock_item_id
+    </select>
+
+    <select id="selectMoveTotals" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT o.qty_unit, SUM(mv.used_qty) AS move_used_qty
+        <include refid="movement"/>
+        GROUP BY o.qty_unit
+    </select>
+
+    <sql id="available">
+        CASE WHEN i.stock_stage = 'STORED' AND i.qc_status = 'NORMAL'
+            AND z.ware_zone_type IN ('STORAGE', 'PICKING') AND z.enabled = 1 AND b.enabled = 1 AND w.enabled = 1
+            AND b.deleted = 0 AND z.deleted = 0 AND w.deleted = 0
+            THEN i.stock_qty - i.used_qty - i.frozen_qty ELSE 0 END
+    </sql>
+
+    <sql id="aggregate">
+        SUM(i.used_qty) AS used_qty, SUM(i.frozen_qty) AS frozen_qty,
+        SUM(i.stock_qty) AS stock_qty, SUM(<include refid="available"/>) AS available_qty,
+        SUM(CASE WHEN i.stock_stage = 'RECEIVING' THEN i.stock_qty ELSE 0 END) AS receiving_qty,
+        SUM(CASE WHEN i.qc_status = 'DEFECTIVE' THEN i.stock_qty ELSE 0 END) AS defective_qty
+    </sql>
+
+    <select id="selectSummary" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT <include refid="attributes"/>, i.qc_status, SUM(i.stock_piece) AS stock_piece,
+               <include refid="aggregate"/>
+        <include refid="balance"/>
+        GROUP BY o.warehouse_id, w.warehouse_name, o.entruster_id, c.customer_name, o.shipper_id, s.customer_name,
+                 o.sku_id, o.sku_code, o.sku_name, o.qty_unit, o.piece_unit, u.unit_name, p.unit_name, i.qc_status
+        ORDER BY o.warehouse_id, o.entruster_id, o.shipper_id, o.sku_code, o.sku_id, i.qc_status, o.qty_unit, o.piece_unit
+    </select>
+
+    <select id="selectTotals" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT o.qty_unit, u.unit_name AS qty_unit_name, <include refid="aggregate"/>
+        <include refid="balance"/>
+        GROUP BY o.qty_unit, u.unit_name
+        ORDER BY o.qty_unit
+    </select>
+
+    <select id="selectDetails" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT <include refid="attributes"/>, <include refid="trace"/>, i.stock_item_id, i.stock_stage, i.ware_bin_id, i.version, b.ware_bin_barcode,
+               <if test="q.exact == true and q.keyword != null and q.keyword != ''">
+                   (o.sku_code = #{q.keyword} OR o.customer_sku_code = #{q.keyword}
+                    OR bc.sku_barcode_id IS NOT NULL) AS sku_matched,
+               </if>
+               i.stock_qty - i.used_qty - i.frozen_qty AS free_qty,
+               i.pallet_no, i.qc_status, z.ware_zone_name, b.ware_bin_code, i.stock_piece, i.stock_qty,
+               i.stock_volume, i.stock_net_weight, i.stock_gross_weight, i.stock_area, i.used_qty, i.frozen_qty,
+               <include refid="available"/> AS available_qty, i.create_id, i.create_time, i.update_id, i.update_time
+        <include refid="balance"/>
+        ORDER BY o.receive_time DESC, i.stock_item_id
+    </select>
+
+    <select id="selectReport" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow">
+        <bind name="live" value="true"/>
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.report"/>
+    </select>
+
+    <sql id="physical">
+        FROM w_stock_item i JOIN w_stock_origin o ON o.stock_origin_id=i.stock_origin_id AND o.warehouse_id=i.warehouse_id
+        JOIN b_warehouse w ON w.warehouse_id=i.warehouse_id AND w.sys_org_code=i.sys_org_code
+        LEFT JOIN b_ware_zone z ON z.ware_zone_id=i.ware_zone_id
+        LEFT JOIN b_ware_bin b ON b.ware_bin_id=i.ware_bin_id
+        LEFT JOIN b_sku sk ON sk.sku_id=i.sku_id
+        LEFT JOIN b_customer c ON c.customer_id=i.entruster_id
+        WHERE i.warehouse_id=#{q.warehouseId} AND i.deleted=0 AND i.stock_qty>0
+        <if test="q.entrusterId != null">AND i.entruster_id=#{q.entrusterId}</if>
+        <if test="q.shipperId != null">AND i.shipper_id=#{q.shipperId}</if>
+        <if test="q.skuId != null">AND i.sku_id=#{q.skuId}</if>
+        <if test="q.sku != null">AND (LOCATE(#{q.sku},o.sku_code)>0 OR LOCATE(#{q.sku},o.sku_name)>0)</if>
+        <if test="q.qcStatus != null">AND i.qc_status=#{q.qcStatus}</if>
+        <if test="q.unit != null">AND o.qty_unit=#{q.unit}</if>
+    </sql>
+
+    <select id="selectInventory" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        SELECT 'STOCK' AS node, o.qty_unit AS unit,
+               (SELECT COUNT(DISTINCT i.sku_id) <include refid="physical"/>) AS total_products, COUNT(DISTINCT i.sku_id) AS products,
+               COUNT(DISTINCT i.entruster_id) AS clients, COUNT(DISTINCT o.sku_id,NULLIF(o.batch_no,'')) AS batches,
+               COUNT(DISTINCT NULLIF(i.pallet_no,'')) AS pallets,
+               SUM(i.stock_qty) AS stock_qty,SUM(i.frozen_qty) AS frozen_qty,SUM(i.used_qty) AS used_qty,
+               SUM(<include refid="available"/>) AS available_qty,
+               SUM(IF(i.stock_stage='RECEIVING',i.stock_qty,0)) AS receiving_qty,
+               SUM(IF(i.stock_stage='REVIEW',i.stock_qty,0)) AS review_qty,
+               SUM(IF(i.qc_status='DEFECTIVE',i.stock_qty,0)) AS defective_qty
+        <include refid="physical"/> GROUP BY o.qty_unit ORDER BY o.qty_unit
+    </select>
+
+    <select id="selectRisk" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        <bind name="aging" value="r.view.name() == 'STOCK_AGING'"/>
+        <bind name="dimension" value="q.group == null ? null : q.group.name()"/>
+        WITH holdings AS (
+            SELECT o.qty_unit AS unit,i.sku_id,o.sku_code,o.sku_name,i.stock_origin_id,i.stock_qty,
+                   c.customer_name,i.entruster_id,
+                   <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> AS age_days,
+                   <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiryState"/> AS state_code,
+                   <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/> AS expires
+            <include refid="physical"/>
+        )
+        SELECT unit,COUNT(DISTINCT stock_origin_id) AS origins, COUNT(DISTINCT sku_id) AS products,
+               SUM(stock_qty) AS stock_qty,
+               <choose>
+                   <when test="dimension == 'PRODUCT'">entruster_id, MAX(customer_name) AS entruster_name,sku_id,MAX(sku_code) AS sku_code,MAX(sku_name) AS label,</when>
+                   <when test="dimension == 'CLIENT'">entruster_id,MAX(customer_name) AS label,</when>
+                   <when test="aging">'ALL' AS label,</when>
+                   <when test="dimension == 'EXPIRY'">DATE_FORMAT(expires,'%Y-%m-%d') AS label,</when>
+                   <otherwise>state_code AS label,</otherwise>
+               </choose>
+               <choose>
+                   <when test="aging">
+                       SUM(age_days*stock_qty)/SUM(stock_qty) AS average_age,
+                       SUM(IF(age_days>COALESCE(#{q.ageLimit},90),stock_qty,0)) AS old_qty,
+                       SUM(IF(age_days>COALESCE(#{q.ageLimit},90),stock_qty,0))*100/SUM(stock_qty) AS share,
+                       SUM(IF(age_days>=0 AND age_days &lt;= #{r.limits[0]},stock_qty,0)) AS bucket0,
+                       SUM(IF(age_days>#{r.limits[0]} AND age_days &lt;= #{r.limits[1]},stock_qty,0)) AS bucket1,
+                       SUM(IF(age_days>#{r.limits[1]} AND age_days &lt;= #{r.limits[2]},stock_qty,0)) AS bucket2,
+                       SUM(IF(age_days>#{r.limits[2]} AND age_days &lt;= #{r.limits[3]},stock_qty,0)) AS bucket3,
+                       SUM(IF(age_days>#{r.limits[3]} AND age_days &lt;= #{r.limits[4]},stock_qty,0)) AS bucket4,
+                       SUM(IF(age_days>#{r.limits[4]},stock_qty,0)) AS bucket5
+                   </when>
+                   <otherwise>100*SUM(stock_qty)/SUM(SUM(stock_qty)) OVER(PARTITION BY unit) AS share</otherwise>
+               </choose>
+        FROM holdings
+        <choose>
+            <when test="!aging and dimension == 'EXPIRY'">
+                WHERE DATEDIFF(expires,#{r.today}) BETWEEN 1 AND COALESCE(#{q.horizon},30)
+            </when>
+            <when test="!aging and (dimension == 'PRODUCT' or dimension == 'CLIENT')">WHERE state_code='WARNING'</when>
+        </choose>
+        GROUP BY unit
+        <choose>
+            <when test="dimension == 'CLIENT'">,entruster_id</when>
+            <when test="dimension == 'PRODUCT'">,entruster_id,sku_id</when>
+            <otherwise>,label</otherwise>
+        </choose>
+        ORDER BY unit,
+        <choose>
+            <when test="aging">old_qty DESC,average_age DESC,</when>
+            <when test="dimension == 'CLIENT' or dimension == 'PRODUCT'">stock_qty DESC,</when>
+        </choose>
+        label
+        <if test="dimension == 'CLIENT' or dimension == 'PRODUCT'">,entruster_id</if>
+        <if test="dimension == 'PRODUCT'">,sku_id</if>
+    </select>
+
+</mapper>

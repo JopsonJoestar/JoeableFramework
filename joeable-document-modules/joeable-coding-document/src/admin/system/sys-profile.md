@@ -38,9 +38,9 @@
 
 ## 客户端头像处理
 
-更换头像时选择不超过 5 MB 的 JPG、JPEG、PNG 或 WebP，通过 `@vben/common-ui` 的 `VCropper` 正方形裁剪。预览和上传共用同一份 256 × 256 PNG，确认时 [头像 API](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/system/profile) 用 `requestClient.upload` 提交裁剪结果，取消不会上传原图。
+更换头像时选择不超过 5 MB 的 JPG、JPEG、PNG 或 WebP，通过 `@vben/common-ui` 的 `VCropper` 正方形裁剪。预览和上传共用同一份 256 × 256 PNG，确认时 [头像 API](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/api/system/profile) 用 `requestClient.upload` 提交裁剪结果，取消不会上传原图。
 
-[登录状态](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/store/auth.ts)按登录上下文的 `avatarFileId` 复用当前图片。用 `requestClient.download` 携带 Bearer 令牌获取本人头像，顶栏、锁屏和个人中心共用内存中的 Object URL。更换、恢复默认或退出时释放旧地址。读取失败可在个人中心重试。不要把令牌拼进图片 URL，也不要持久化临时地址。
+[登录状态](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/store/auth.ts)按登录上下文的 `avatarFileId` 复用当前图片。用 `requestClient.download` 携带 Bearer 令牌获取本人头像，顶栏、锁屏和个人中心共用内存中的 Object URL。更换、恢复默认或退出时释放旧地址。读取失败可在个人中心重试。不要把令牌拼进图片 URL，也不要持久化临时地址。
 
 ## 头像与文件
 

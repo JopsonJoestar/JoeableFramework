@@ -1,4 +1,4 @@
-import type { AppLocale } from './index';
+import type { AppLocale } from '@joeable/core/locales';
 
 import '@vben-core/typings';
 

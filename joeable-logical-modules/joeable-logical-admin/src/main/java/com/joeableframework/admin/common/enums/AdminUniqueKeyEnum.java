@@ -21,6 +21,7 @@ public enum AdminUniqueKeyEnum {
     RES_ROUTE_NAME("uk_sys_res_app_route_name_deleted", "当前资源树已存在该路由名称"),
     RES_PERMISSION("uk_sys_res_permission_deleted", "权限码已被占用"),
     ROLE_AUTH("uk_sys_role_auth_role_res_deleted", ResultCode.CONCURRENT_MODIFICATION, "角色授权已变化，请刷新后重试"),
+    REPORT_CODE("uk_sys_report_code_deleted", "模板编码已存在"),
     DICT_CODE("uk_sys_dict_code_deleted", "字典编码已存在或已由枚举定义"),
     DICT_ITEM_CODE("uk_sys_dict_item_dict_code_deleted", "字典明细编码已存在");
 

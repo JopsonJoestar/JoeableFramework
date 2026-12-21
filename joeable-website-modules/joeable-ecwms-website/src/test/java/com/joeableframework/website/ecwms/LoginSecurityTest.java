@@ -43,6 +43,8 @@ import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.core.exception.ServiceUnavailableException;
 import com.joeableframework.core.security.LoginUserIdProvider;
+import com.joeableframework.ecwms.modules.cost.facade.ICalculateFacade;
+import com.joeableframework.ecwms.modules.locout.facade.ILocoutTaskFacade;
 import com.joeableframework.security.principal.LoginUserDetails;
 import com.joeableframework.security.util.SecurityUtil;
 import com.joeableframework.website.ecwms.config.StaticResourceSecurityConfiguration;
@@ -55,6 +57,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import com.joeableframework.website.ecwms.config.EcwmsDirectory;
+import com.joeableframework.website.ecwms.config.EcwmsFiles;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -89,6 +93,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -130,8 +137,14 @@ class LoginSecurityTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = {DruidDataSourceAutoConfigure.class, DataSourceAutoConfiguration.class})
-    @Import(WebsiteController.class)
+    @Import({WebsiteController.class, EcwmsDirectory.class, EcwmsFiles.class})
     static class TestConfiguration {
+        @Bean
+        DataSource dataSource() throws SQLException {
+            var dataSource = mock(DataSource.class);
+            when(dataSource.getConnection()).thenAnswer(invocation -> mock(Connection.class));
+            return dataSource;
+        }
     }
 
     @RestController
@@ -148,6 +161,10 @@ class LoginSecurityTest {
         }
     }
 
+    @MockitoBean
+    private ICalculateFacade calculateFacade;
+    @MockitoBean
+    private ILocoutTaskFacade locoutTaskFacade;
     @MockitoBean
     private ISysUserService sysUserService;
     @MockitoBean
@@ -806,6 +823,65 @@ class LoginSecurityTest {
             mvc.perform(request.param("sysFileId", "file").header(HttpHeaders.AUTHORIZATION, "Bearer valid"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
         }
+    }
+
+    @Test
+    void aWebPlannerCanPreviewSelectedLinesWithoutReceivingWriteOrHandheldPermissions() throws Exception {
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Ecwms:Locout:JobTask:PlanPreview", "Ecwms:Locout:JobPick:Page"));
+        when(locoutTaskFacade.doPlanPreview(any())).thenReturn(List.of());
+        String selection = """
+                {"items":[{"locoutJobTaskItemId":"task","version":1}]}
+                """;
+        mvc.perform(post("/locout/job-task/plan-preview").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .contentType(MediaType.APPLICATION_JSON).content(selection))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        verify(locoutTaskFacade).doPlanPreview(any());
+        String allocation = """
+                {"eventKey":"selection","items":[{"locoutJobTaskItemId":"task","version":1}]}
+                """;
+        for (var request : List.of(post("/locout/job-task/plan").content(allocation),
+                post("/locout/job-task/cancel-plan").content(allocation),
+                get("/pda/pick/scan?warehouseId=wh&number=job&wave=false"),
+                post("/pda/load/confirm").content("""
+                        {"warehouseId":"wh","eventKey":"load","selectionMode":"JOB","items":[{"id":"job","version":1}]}
+                        """))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid").contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
+        }
+        verify(locoutTaskFacade, never()).doPlan(any());
+        verify(locoutTaskFacade, never()).doCancelPlan(any());
+    }
+
+    @Test
+    void costPreviewDoesNotGrantGenerationOrAccessToBillsAndTheirPriceSnapshots() throws Exception {
+        when(loginCredentialStore.getSession("valid")).thenReturn(Optional.of(new LoginSession("user", "rights")));
+        when(sysRightsMapper.getBySysUserIdAndSysRightsId("user", "rights")).thenReturn(Optional.of(identity));
+        when(sysResMapper.listPermissionsBySysRoleId(eq("role"), eq(false), eq(ROOT_IDS)))
+                .thenReturn(Set.of("Ecwms:Cost:Calculate:Preview"));
+        when(calculateFacade.doPreview(any())).thenReturn(List.of());
+        String preview = """
+                {"warehouseId":"wh","date":"2026-12-17","costContractIds":["contract"]}
+                """;
+        mvc.perform(post("/cost/calculate/preview").header(HttpHeaders.AUTHORIZATION, "Bearer valid")
+                        .contentType(MediaType.APPLICATION_JSON).content(preview))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
+        verify(calculateFacade).doPreview(any());
+
+        String generation = """
+                {"warehouseId":"wh","contracts":[{"costContractId":"contract","date":"2026-12-17",
+                  "eventKey":"generate","fingerprint":"quote"}]}
+                """;
+        for (var request : List.of(post("/cost/calculate/generate").content(generation),
+                get("/cost/bill/get-by-id?costId=bill"),
+                get("/cost/bill/trace?costItemId=item"),
+                get("/cost/rate/get-by-id?costRateId=rate"))) {
+            mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer valid").contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(4003));
+        }
+        verify(calculateFacade, never()).doGenerate(any());
     }
 
     @Test

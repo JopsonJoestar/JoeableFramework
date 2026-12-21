@@ -1,0 +1,107 @@
+package com.joeableframework.ecwms.modules.locin.convert;
+
+import com.joeableframework.ecwms.modules.basedata.domain.entity.Sku;
+import com.joeableframework.ecwms.modules.locin.domain.dto.param.LocinJobTaskItemParam;
+import com.joeableframework.ecwms.modules.locin.domain.dto.result.LocinJobTaskItemRow;
+import com.joeableframework.ecwms.modules.locin.domain.entity.LocinJobTaskItem;
+import org.mapstruct.BeanMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+
+@Mapper
+public interface LocinJobTaskItemConvert {
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "locinOrderItemId", source = "locinOrderItemId")
+    @Mapping(target = "shipperId", source = "shipperId")
+    @Mapping(target = "supplierId", source = "supplierId")
+    @Mapping(target = "skuId", source = "skuId")
+    @Mapping(target = "barcode", source = "barcode")
+    @Mapping(target = "batchNo", source = "batchNo")
+    @Mapping(target = "palletNo", source = "palletNo")
+    @Mapping(target = "productionDate", source = "productionDate")
+    @Mapping(target = "expiryDate", source = "expiryDate")
+    @Mapping(target = "countryCode", source = "countryCode")
+    @Mapping(target = "packId", source = "packId")
+    @Mapping(target = "pieceUnit", source = "pieceUnit")
+    @Mapping(target = "price", source = "price")
+    @Mapping(target = "currencyCode", source = "currencyCode")
+    @Mapping(target = "remark", source = "remark")
+    @Mapping(target = "taskPiece", source = "taskPiece")
+    @Mapping(target = "taskQty", source = "taskQty")
+    @Mapping(target = "taskVolume", source = "taskVolume")
+    @Mapping(target = "taskNetWeight", source = "taskNetWeight")
+    @Mapping(target = "taskGrossWeight", source = "taskGrossWeight")
+    LocinJobTaskItem toEntity(LocinJobTaskItemParam param);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "skuCode", source = "skuCode")
+    @Mapping(target = "skuName", source = "skuName")
+    @Mapping(target = "skuSpec", source = "skuSpec")
+    @Mapping(target = "skuModel", source = "skuModel")
+    @Mapping(target = "customerSkuCode", source = "customerSkuCode")
+    @Mapping(target = "customsRecordNo", source = "customsRecordNo")
+    @Mapping(target = "hsCode", source = "hsCode")
+    @Mapping(target = "skuExtJson", source = "skuExtJson")
+    @Mapping(target = "qtyUnit", source = "qtyUnit")
+    @Mapping(target = "volumeUnit", source = "volumeUnit")
+    @Mapping(target = "weightUnit", source = "weightUnit")
+    void snapshot(Sku sku, @MappingTarget LocinJobTaskItem item);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "locinJobTaskItemId", source = "locinJobTaskItemId")
+    @Mapping(target = "locinJobId", source = "locinJobId")
+    @Mapping(target = "locinOrderItemId", source = "locinOrderItemId")
+    @Mapping(target = "lineNo", source = "lineNo")
+    @Mapping(target = "locinStatus", source = "locinStatus")
+    @Mapping(target = "entrusterId", source = "entrusterId")
+    @Mapping(target = "shipperId", source = "shipperId")
+    @Mapping(target = "supplierId", source = "supplierId")
+    @Mapping(target = "skuId", source = "skuId")
+    @Mapping(target = "skuCode", source = "skuCode")
+    @Mapping(target = "customerSkuCode", source = "customerSkuCode")
+    @Mapping(target = "skuName", source = "skuName")
+    @Mapping(target = "skuSpec", source = "skuSpec")
+    @Mapping(target = "skuModel", source = "skuModel")
+    @Mapping(target = "barcode", source = "barcode")
+    @Mapping(target = "hsCode", source = "hsCode")
+    @Mapping(target = "customsRecordNo", source = "customsRecordNo")
+    @Mapping(target = "batchNo", source = "batchNo")
+    @Mapping(target = "palletNo", source = "palletNo")
+    @Mapping(target = "productionDate", source = "productionDate")
+    @Mapping(target = "expiryDate", source = "expiryDate")
+    @Mapping(target = "countryCode", source = "countryCode")
+    @Mapping(target = "qcStatus", source = "qcStatus")
+    @Mapping(target = "taskPiece", source = "taskPiece")
+    @Mapping(target = "taskQty", source = "taskQty")
+    @Mapping(target = "taskVolume", source = "taskVolume")
+    @Mapping(target = "taskNetWeight", source = "taskNetWeight")
+    @Mapping(target = "taskGrossWeight", source = "taskGrossWeight")
+    @Mapping(target = "actPiece", source = "actPiece")
+    @Mapping(target = "actQty", source = "actQty")
+    @Mapping(target = "actVolume", source = "actVolume")
+    @Mapping(target = "actNetWeight", source = "actNetWeight")
+    @Mapping(target = "actGrossWeight", source = "actGrossWeight")
+    @Mapping(target = "putPiece", source = "putPiece")
+    @Mapping(target = "putQty", source = "putQty")
+    @Mapping(target = "putVolume", source = "putVolume")
+    @Mapping(target = "putNetWeight", source = "putNetWeight")
+    @Mapping(target = "putGrossWeight", source = "putGrossWeight")
+    @Mapping(target = "planWareBinId", source = "planWareBinId")
+    @Mapping(target = "packId", source = "packId")
+    @Mapping(target = "pieceUnit", source = "pieceUnit")
+    @Mapping(target = "qtyUnit", source = "qtyUnit")
+    @Mapping(target = "volumeUnit", source = "volumeUnit")
+    @Mapping(target = "weightUnit", source = "weightUnit")
+    @Mapping(target = "price", source = "price")
+    @Mapping(target = "currencyCode", source = "currencyCode")
+    @Mapping(target = "totalAmount", source = "totalAmount")
+    @Mapping(target = "remark", source = "remark")
+    @Mapping(target = "version", source = "version")
+    @Mapping(target = "forced", source = "forced")
+    @Mapping(target = "forceId", source = "forceId")
+    @Mapping(target = "forceTime", source = "forceTime")
+    @Mapping(target = "shortQty", source = "shortQty")
+    LocinJobTaskItemRow toRow(LocinJobTaskItem item);
+}

@@ -64,7 +64,9 @@ const orgTypes = useJoeDict(SysDictCode.SYS_ORG_TYPE);
 
 ### 选择与回显
 
-- `JoeDictSelect` 使用 `modelValue`，单选清空返回 `undefined`，多选传入 `multiple` 并绑定字符串数组，清空返回 `[]`。停用项仅供回显。使用 `allowedCodes` 和 `disabledCodes` 限制业务选项。
+- `JoeDictCode` 为 `number | string`。单选时 `JoeDictSelect` 的 `modelValue` 是一个编码，清空返回 `undefined`。多选传入 `multiple` 并绑定 `JoeDictCode[]`，清空返回 `[]`。停用项仅供回显。`allowedCodes` 和 `disabledCodes` 按类型和值精确匹配。
+
+- 数字用动态绑定，例如 `<JoeDictTag dict-code="LOCOUT_STATUS" :code="0" />` 显示「暂存」。`useJoeDict('LOCOUT_STATUS').getLabel(70)` 默认返回「装车完成」。字符串编码使用 `code="1"` 等形式，保留前导零。
 
 - `JoeDictTag` 可传 `text` 仅显示文本，缺失编码回显原值，空值默认留白，传入 `placeholder` 可指定空值文案。标签、列表和预览通过 `getDictTagProps()` 统一展示预设色和自定义色。自定义色使用实色背景，按亮度选黑字或白字。未指定或无效时使用默认样式。`useJoeDict` 同时提供 `items`、`options`、`loading`、`getItem`、`getColor` 和 `refresh()`。
 
@@ -86,7 +88,7 @@ const orgTypes = useJoeDict(SysDictCode.SYS_ORG_TYPE);
 
 ### 基本使用
 
-下面把[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-rights/components/drawer.vue)中一条可管理身份的操作提取为示例。修改、删除放入 `actions`，启停固定放入 `dropdownActions`。父组件负责打开编辑表单和确认对话框。
+下面把[权限身份抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-rights/components/drawer.vue)中一条可管理身份的操作提取为示例。修改、删除放入 `actions`，启停固定放入 `dropdownActions`。父组件负责打开编辑表单和确认对话框。
 
 ```vue
 <script setup lang="ts">
@@ -96,8 +98,8 @@ import { computed } from 'vue';
 
 import { JoeTableAction } from '@joeable/ui';
 
-import { useSysRights } from '#/hooks/use-sys-rights';
-import { $t } from '#/locales';
+import { useSysRights } from '@joeable/core/hooks/use-sys-rights';
+import { $t } from '@joeable/core/locales';
 
 const props = defineProps<{
   enabled: boolean;
@@ -150,7 +152,7 @@ const dropdownActions = computed<JoeTableActionItem[]>(() => {
 
 ### 表格行操作
 
-根据插槽传入的 `row` 构造操作。以下是[用户管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/index.vue)中修改按钮的等价权限条件。`open` 是页面的抽屉打开函数，先请求用户详情，再填充表单。
+根据插槽传入的 `row` 构造操作。以下是[用户管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/index.vue)中修改按钮的等价权限条件。`open` 是页面的抽屉打开函数，先请求用户详情，再填充表单。
 
 ```ts
 function editAction(row: SysUserRow): JoeTableActionItem {
@@ -172,13 +174,13 @@ function editAction(row: SysUserRow): JoeTableActionItem {
 | 页面 | 行操作 |
 | --- | --- |
 | [用户管理](../../../admin/rights/sys-user.md#列表与行操作) | 查看和修改读取详情。权限身份使用账号摘要。可编辑时查看收入菜单，启停、重置密码及删除均从菜单进入 |
-| [角色管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-role/index.vue) | 目标是当前角色的直接下级且有授权树权限时，提供「资源授权」 |
-| [文件管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/basedata/sys-file/index.vue) | 按文件扩展名决定能否预览。下载和删除各自检查权限 |
-| [操作日志](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/logging/sys-log/index.vue)、[登录日志](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/logging/sys-login-log/index.vue) | 仅提供查看。无详情权限时，页面隐藏整列 |
+| [角色管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-role/index.vue) | 目标是当前角色的直接下级且有授权树权限时，提供「资源授权」 |
+| [文件管理](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/basedata/sys-file/index.vue) | 按文件扩展名决定能否预览。下载和删除各自检查权限 |
+| [操作日志](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/logging/sys-log/index.vue)、[登录日志](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/logging/sys-login-log/index.vue) | 仅提供查看。无详情权限时，页面隐藏整列 |
 
 ### 卡片行操作
 
-[数据字典](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/basedata/sys-dict/index.vue)把选中卡片和维护字典分开。卡片正文用来选择字典、查看明细，底部的 `item-actions` 接收所在卡片的 `item`。即使另一张卡片已选中，点击「修改」也会打开这张卡片对应的字典。
+[数据字典](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/basedata/sys-dict/index.vue)把选中卡片和维护字典分开。卡片正文用来选择字典、查看明细，底部的 `item-actions` 接收所在卡片的 `item`。即使另一张卡片已选中，点击「修改」也会打开这张卡片对应的字典。
 
 ```vue
 <template>
@@ -231,7 +233,7 @@ function editAction(row: SysUserRow): JoeTableActionItem {
 2. 判断 `ifShow`。布尔值为 `false` 或无参函数返回 `false` 时隐藏操作。省略时显示。
 3. 对保留的操作计算可用状态。`disabled` 和 `loading` 都保留操作位置并阻止执行，菜单中显示为不可选。
 
-ECWMS 通过 [useSysRights()](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/hooks/use-sys-rights.ts) 提供 `hasPermission`。普通角色持有数组中任一权限码即可通过，超级管理员直接通过权限码检查。要求同时满足多项条件时，按上面的修改示例分别判断。页面决定是否展示入口，接口仍须校验操作权限及目标记录的管理范围。
+ECWMS 通过 [useSysRights()](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/hooks/use-sys-rights.ts) 提供 `hasPermission`。普通角色持有数组中任一权限码即可通过，超级管理员直接通过权限码检查。要求同时满足多项条件时，按上面的修改示例分别判断。页面决定是否展示入口，接口仍须校验操作权限及目标记录的管理范围。
 
 ### 行内操作与更多菜单
 

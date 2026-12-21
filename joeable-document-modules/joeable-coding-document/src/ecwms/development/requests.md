@@ -1,13 +1,15 @@
 # 接口请求与异常处理
 
-API 模块使用 `#/api/request` 导出的 `requestClient`。路径从业务模块开始，开发环境自动添加 `/api`，生产页面通过同源地址访问 Website。
+API 模块使用 `@joeable/core/api/request` 导出的 `requestClient`。路径从业务模块开始，开发环境自动添加 `/api`，生产页面通过同源地址访问 Website。
+
+ECWMS 从 `src/services/warehouse-revision.ts` 注册仓储请求拦截器。仓储写入成功后更新统计版本，失败或原会话已失效时保持不变。公共请求层不判断仓储模块路径。
 
 ## 调用接口
 
-以[用户 API](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/rights/sys-user/index.ts)为例，查询分页时读取分页对象，停用账号时读取保存后的状态。
+以[用户 API](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/rights/sys-user/index.ts)为例，查询分页时读取分页对象，停用账号时读取保存后的状态。
 
 ```ts
-import { getSysUserPage, setSysUserEnabled } from '#/api/rights/sys-user';
+import { getSysUserPage, setSysUserEnabled } from '../../../api/rights/sys-user';
 
 const { items, total } = await getSysUserPage({ page: 1, pageSize: 20 });
 
@@ -17,7 +19,7 @@ async function disableUser(sysUserId: string) {
 }
 ```
 
-[请求客户端](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/request.ts) 按 [Core 标准响应](../../framework/backend/core/index.md#标准响应) 处理 HTTP `200` 的结果。只有 `code = 0` 才返回 `data`。非零码会拒绝请求，默认显示 `message`。
+[请求客户端](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/core/src/api/request.ts) 按 [Core 标准响应](../../framework/backend/core/index.md#标准响应) 处理 HTTP `200` 的结果。只有 `code = 0` 才返回 `data`。非零码会拒绝请求，默认显示 `message`。
 
 因此，`setSysUserEnabled` 正常返回 `false` 表示停用成功。列表为空时仍应读取 `total`。删除等无返回数据的操作以请求是否成功完成为准。
 

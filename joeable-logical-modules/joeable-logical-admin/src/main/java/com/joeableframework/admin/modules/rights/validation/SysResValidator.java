@@ -23,7 +23,7 @@ import java.util.Map;
 public class SysResValidator {
 
     private static final Map<String, String> RESERVED_NAMES = Map.of(
-            "Root", "根布局", "Authentication", "登录认证", "Login", "登录认证",
+            "ReportPreview", "报表预览", "Root", "根布局", "Authentication", "登录认证", "Login", "登录认证",
             "Dashboard", "工作台", "Workspace", "工作台", "Profile", "个人中心", "FallbackNotFound", "异常兜底");
 
     private final ISysResService sysResService;
@@ -82,6 +82,9 @@ public class SysResValidator {
                 || component != null && component.matches("(?i)/(rights/sys-res|basedata/sys-dict)(/.*)?")) {
             return new KeyConflict(ResultCode.RESOURCE_PROTECTED, "超管运维入口由前端静态路由维护");
         }
+        if (component != null && component.matches("(?i)/designer/sys-report/(?!index$).*")) {
+            return new KeyConflict(ResultCode.RESOURCE_PROTECTED, "报表内部组件不能注册为菜单");
+        }
         String nameOwner = name == null ? null : RESERVED_NAMES.get(name);
         if (nameOwner != null) {
             return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
@@ -95,6 +98,7 @@ public class SysResValidator {
             case "/" -> "根布局";
             case "/auth" -> "登录认证";
             case "/dashboard", "/dashboard/workspace" -> "工作台";
+            case "/designer/report-preview" -> "报表预览";
             case "/system/profile" -> "个人中心";
             default -> normalized.startsWith("/auth/") ? "登录认证" : null;
         };
@@ -102,12 +106,18 @@ public class SysResValidator {
             return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
                     "路由路径 " + resolved + " 已由" + owner + "使用，请更换路由路径");
         }
-        // /system 是唯一允许业务目录占用的保留路径前缀，只有直接子项 profile 会因移动目录而冲突。
-        if ("/system".equals(normalized) && sysRes.getSysResType() == SysResTypeEnum.FOLDER
-                && sysRes.getSysResId() != null
-                && sysResService.existsByParentIdAndRoutePath(sysRes.getSysResId(), "profile")) {
-            return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
-                    "下级资源的路由路径 /system/profile 已由个人中心使用，请更换目录或下级资源的路由路径");
+        if (sysRes.getSysResType() == SysResTypeEnum.FOLDER && sysRes.getSysResId() != null) {
+            String reservedChild = switch (normalized) {
+                case "/system" -> "profile";
+                case "/designer" -> "report-preview";
+                default -> null;
+            };
+            if (reservedChild != null && sysResService.existsByParentIdAndRoutePath(sysRes.getSysResId(), reservedChild)) {
+                String route = normalized + "/" + reservedChild;
+                String page = "profile".equals(reservedChild) ? "个人中心" : "报表预览";
+                return new KeyConflict(ResultCode.RESOURCE_PROTECTED,
+                        "下级资源的路由路径 " + route + " 已由" + page + "使用，请更换目录或下级资源的路由路径");
+            }
         }
         return null;
     }

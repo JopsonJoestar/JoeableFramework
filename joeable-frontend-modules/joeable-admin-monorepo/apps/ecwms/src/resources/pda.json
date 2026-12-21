@@ -1,0 +1,275 @@
+{
+  "treeCode": "SYS_RES_PDA_TREE",
+  "children": [
+    {
+      "sysResName": "手持入库作业",
+      "sysResType": "MENU",
+      "routeName": "PdaLocin",
+      "routePath": "/pda/locin",
+      "sortNo": 10,
+      "permission": "Ecwms:Pda:Locin:Jobs",
+      "children": [
+        {
+          "sysResName": "授权仓库",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:Warehouses",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "扫描作业单",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:ScanJob",
+          "sortNo": 20
+        },
+        {
+          "sysResName": "扫描商品",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:ScanSku",
+          "sortNo": 30
+        },
+        {
+          "sysResName": "扫描托盘",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:ScanPallet",
+          "sortNo": 40
+        },
+        {
+          "sysResName": "扫描库位",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:ScanBin",
+          "sortNo": 50
+        },
+        {
+          "sysResName": "确认收货",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:Receive",
+          "sortNo": 60
+        },
+        {
+          "sysResName": "短收强制完成",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:ForceComplete",
+          "sortNo": 70
+        },
+        {
+          "sysResName": "待上架库存",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:PendingPutaway",
+          "sortNo": 80
+        },
+        {
+          "sysResName": "确认上架",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:Putaway",
+          "sortNo": 90
+        },
+        {
+          "sysResName": "作业记录",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Locin:Records",
+          "sortNo": 100
+        }
+      ]
+    },
+    {
+      "sysResName": "手持公共资料",
+      "sysResType": "MENU",
+      "routeName": "PdaCommon",
+      "routePath": "/pda/common",
+      "permission": "Ecwms:Pda:Common:Warehouses",
+      "sortNo": 20,
+      "children": [
+        {
+          "sysResName": "库存查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Common:Stock",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "库位查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Common:Bin",
+          "sortNo": 20
+        }
+      ]
+    },
+    {
+      "sysResName": "手持移仓",
+      "sysResType": "MENU",
+      "routeName": "PdaMove",
+      "routePath": "/pda/move",
+      "permission": "Ecwms:Pda:Move:Page",
+      "sortNo": 30,
+      "children": [
+        {
+          "sysResName": "查看",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Move:GetById",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "执行移仓",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Move:Execute",
+          "sortNo": 20
+        },
+        {
+          "sysResName": "即时移仓",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Move:Instant",
+          "sortNo": 30
+        }
+      ]
+    },
+    {
+      "sysResName": "手持盘点",
+      "sysResType": "MENU",
+      "routeName": "PdaCount",
+      "routePath": "/pda/count",
+      "permission": "Ecwms:Pda:Count:Tasks",
+      "sortNo": 40,
+      "children": [
+        {
+          "sysResName": "任务详情",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Count:Detail",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "领取任务",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Count:Claim",
+          "sortNo": 20
+        },
+        {
+          "sysResName": "登记盘点",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Count:Record",
+          "sortNo": 30
+        },
+        {
+          "sysResName": "补录选项",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Count:Options",
+          "sortNo": 40
+        }
+      ]
+    },
+    {
+      "sysResName": "手持冻结",
+      "sysResType": "MENU",
+      "routeName": "PdaFrozen",
+      "routePath": "/pda/frozen",
+      "permission": "Ecwms:Pda:Frozen:Page",
+      "sortNo": 50,
+      "children": [
+        {
+          "sysResName": "查看",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Frozen:GetById",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "冻结",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Frozen:Freeze",
+          "sortNo": 20
+        }
+      ]
+    },
+    {
+      "sysResName": "手持综合查询",
+      "sysResType": "MENU",
+      "routeName": "PdaQuery",
+      "routePath": "/pda/query",
+      "permission": "Ecwms:Pda:Query:Scan",
+      "sortNo": 60,
+      "children": [
+        {
+          "sysResName": "库存查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Query:Stock",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "商品查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Query:Sku",
+          "sortNo": 20
+        },
+        {
+          "sysResName": "库位查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Query:Bin",
+          "sortNo": 30
+        },
+        {
+          "sysResName": "托盘查询",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Query:Pallet",
+          "sortNo": 40
+        }
+      ]
+    },
+    {
+      "sysResName": "手持拣货作业",
+      "sysResType": "MENU",
+      "routeName": "PdaPick",
+      "routePath": "/pda/pick",
+      "permission": "Ecwms:Pda:Pick:Scan",
+      "sortNo": 70,
+      "children": [
+        {
+          "sysResName": "确认拣货",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Pick:Confirm",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "异常反馈",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Pick:Exception",
+          "sortNo": 20
+        }
+      ]
+    },
+    {
+      "sysResName": "手持打包复核",
+      "sysResType": "MENU",
+      "routeName": "PdaReview",
+      "routePath": "/pda/review",
+      "permission": "Ecwms:Pda:Review:Scan",
+      "sortNo": 80,
+      "children": [
+        {
+          "sysResName": "确认复核",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Review:Confirm",
+          "sortNo": 10
+        }
+      ]
+    },
+    {
+      "sysResName": "手持装车出库",
+      "sysResType": "MENU",
+      "routeName": "PdaLoad",
+      "routePath": "/pda/load",
+      "permission": "Ecwms:Pda:Load:Scan",
+      "sortNo": 90,
+      "children": [
+        {
+          "sysResName": "确认装车出库",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Load:Confirm",
+          "sortNo": 10
+        },
+        {
+          "sysResName": "查询车辆",
+          "sysResType": "BUTTON",
+          "permission": "Ecwms:Pda:Load:Vehicle",
+          "sortNo": 20
+        }
+      ]
+    }
+  ]
+}

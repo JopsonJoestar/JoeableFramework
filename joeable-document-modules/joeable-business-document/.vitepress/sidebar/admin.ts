@@ -10,6 +10,12 @@ export default [
     ],
   },
   {
+    text: '设计中心',
+    items: [
+      { text: '报表中心与单据打印', link: '/admin/designer/' },
+    ],
+  },
+  {
     text: '账号与登录',
     items: [
       { text: '系统登录', link: '/admin/system/sys-login' },

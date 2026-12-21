@@ -29,7 +29,8 @@
     "test:benchmark": "vitest bench --run",
     "test:unit": "vitest run --dom",
     "update:deps": "npx taze -r -w",
-    "catalog": "pnpm dlx codemod pnpm/catalog"
+    "catalog": "pnpm dlx codemod pnpm/catalog",
+    "test:ecwms": "pnpm run test:unit apps/ecwms/ packages/business/core/ packages/business/admin/ packages/business/designer/"
   },
   "dependencies": {},
   "devDependencies": {

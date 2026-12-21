@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.CustomerMapper">
+    <select id="selectCustomerPage" resultType="com.joeableframework.ecwms.modules.basedata.domain.entity.Customer">
+        SELECT c.customer_id, c.customer_code, c.customer_name, c.country_code, c.internal, c.help_code,
+               c.enabled, c.version, c.create_id, c.create_time, c.update_id, c.update_time
+        FROM b_customer c
+        <if test="query.customerType != null">
+            INNER JOIN b_customer_role r ON r.customer_id = c.customer_id AND r.deleted = 0
+                AND r.customer_type = #{query.customerType}
+        </if>
+        WHERE c.deleted = 0
+        <if test="sysOrgCode != null">AND c.sys_org_code = #{sysOrgCode}</if>
+        <if test="query.customerCode != null">AND LOCATE(#{query.customerCode}, c.customer_code) > 0</if>
+        <if test="query.customerName != null">AND LOCATE(#{query.customerName}, c.customer_name) > 0</if>
+        <if test="query.helpCode != null">AND LOCATE(#{query.helpCode}, c.help_code) > 0</if>
+        <if test="query.enabled != null">AND c.enabled = #{query.enabled}</if>
+        <if test="query.internal != null">AND c.internal = #{query.internal}</if>
+        <if test="query.countryCode != null">AND c.country_code = #{query.countryCode}</if>
+        <if test="query.parentCustomerId != null">AND c.parent_customer_id = #{query.parentCustomerId}</if>
+        <if test="query.createStart != null">AND c.create_time &gt;= #{query.createStart}</if>
+        <if test="query.createEnd != null">AND c.create_time &lt; DATE_ADD(#{query.createEnd}, INTERVAL 1 DAY)</if>
+        ORDER BY c.create_time DESC, c.customer_id DESC
+    </select>
+
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT DISTINCT t.customer_id AS `value`,
+               CONCAT_WS(' · ', t.customer_name, t.customer_code) AS label, t.enabled AS enabled
+        FROM b_customer t
+        <if test="query.customerType != null">
+            INNER JOIN b_customer_role r ON r.customer_id = t.customer_id AND r.deleted = 0
+                AND r.customer_type = #{query.customerType}
+        </if>
+        <choose>
+            <when test="query.warehouseId != null">
+                INNER JOIN b_warehouse_entruster w ON w.entruster_id = t.customer_id AND w.deleted = 0
+                    AND w.enabled = 1 AND w.warehouse_id = #{query.warehouseId}
+                INNER JOIN b_customer_role e ON e.customer_id = t.customer_id AND e.deleted = 0
+                    AND e.customer_type = 'ENTRUSTER'
+            </when>
+            <when test="query.entrusterId != null">
+                INNER JOIN b_customer_relation c ON c.customer_id = t.customer_id AND c.deleted = 0
+                    AND c.enabled = 1 AND c.entruster_id = #{query.entrusterId}
+                <if test="query.customerType != null">AND c.customer_type = #{query.customerType}</if>
+            </when>
+        </choose>
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND t.customer_id = #{query.value}</when>
+            <otherwise>AND t.enabled = 1</otherwise>
+        </choose>
+        <if test="orgCode != null">AND t.sys_org_code = #{orgCode}</if>
+        <if test="query.warehouseId != null">AND t.enabled = 1</if>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.customer_code) > 0
+                 OR LOCATE(#{query.keyword}, t.customer_name) > 0
+                 OR LOCATE(#{query.keyword}, t.customer_name_cn) > 0
+                 OR LOCATE(#{query.keyword}, t.customer_name_en) > 0
+                 OR LOCATE(#{query.keyword}, t.help_code) > 0)
+        </if>
+        ORDER BY label, `value`
+    </select>
+
+    <select id="existsInboundReference" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM w_locin_order WHERE deleted = 0 AND #{customerId} IN (entruster_id, supplier_id))
+            OR EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND #{customerId} IN (shipper_id, supplier_id))
+            OR EXISTS (SELECT 1 FROM w_locin_job WHERE deleted = 0 AND #{customerId} IN (entruster_id, supplier_id, carrier_id, loading_team_id, forklift_team_id, crane_provider_id, tally_company_id))
+            OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND #{customerId} IN (shipper_id, supplier_id))
+            OR EXISTS (SELECT 1 FROM w_stock_origin WHERE #{customerId} IN (entruster_id, shipper_id, supplier_id))
+    </select>
+</mapper>

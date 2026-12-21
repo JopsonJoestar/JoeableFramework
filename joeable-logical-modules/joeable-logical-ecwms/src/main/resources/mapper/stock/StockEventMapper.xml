@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.stock.mapper.StockEventMapper">
+    <!-- 以过账截止时间判断冲销。实际业务日由仓库时区、收货时间和装车时间共同确定。 -->
+    <select id="selectRentMovements" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRentMovement">
+        SELECT e.stock_event_id, e.biz_no, e.event_time, l.load_time,
+               i.stock_event_item_id, i.change_type, i.pallet_no, i.delta_qty, i.delta_piece, i.delta_volume,
+               i.delta_net_weight, i.delta_gross_weight, o.stock_origin_id, o.receive_time, o.shipper_id,
+               o.sku_code, o.sku_cost_type, o.bonded, o.pack_snapshot, o.qty_unit, o.piece_unit, o.volume_unit, o.weight_unit
+        FROM b_warehouse w
+        INNER JOIN w_stock_event e ON e.warehouse_id = w.warehouse_id AND e.sys_org_code = w.sys_org_code
+        INNER JOIN w_stock_event_item i ON i.stock_event_id = e.stock_event_id
+        INNER JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id AND o.warehouse_id = e.warehouse_id
+        LEFT JOIN w_stock_event r ON r.reversed_event_id = e.stock_event_id AND r.event_time &lt;= #{cutoff}
+        LEFT JOIN w_locout_load l ON e.biz_table = 'w_locout_load' AND l.locout_load_id = e.biz_id
+                                 AND l.stock_event_id = e.stock_event_id AND l.deleted = 0
+        WHERE w.warehouse_id = #{warehouseId} AND w.deleted = 0 AND o.entruster_id = #{entrusterId}
+        <if test="shipperId != null">AND o.shipper_id = #{shipperId}</if>
+          AND e.event_time &lt;= #{cutoff} AND e.reversed_event_id IS NULL
+          AND r.stock_event_id IS NULL
+          AND i.change_type IN ('RECEIVE', 'GAIN', 'LOSS', 'LOAD'
+            <if test="pallets">, 'PUTAWAY', 'REMOVE', 'PLACE', 'PICK', 'STAGE', 'ROLLBACK'</if>)
+        ORDER BY e.event_time, e.stock_event_id, i.line_no
+    </select>
+</mapper>

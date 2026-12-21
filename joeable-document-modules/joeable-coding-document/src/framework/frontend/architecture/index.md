@@ -48,17 +48,14 @@ pnpm run dev:ecwms
 │   └── ecwms/             # ECWMS 后台应用
 │       ├── public/        # 静态资源
 │       ├── src/           # 应用源码
-│       │   ├── adapter/   # Vben 组件、表单和表格适配
-│       │   ├── api/       # 后端接口和请求配置
-│       │   ├── hooks/     # 应用内复用的 Vue 组合式函数
-│       │   ├── layouts/   # 应用布局
-│       │   ├── locales/   # 应用翻译和语言配置
-│       │   ├── resources/ # 内置资源配置
-│       │   ├── router/    # 路由和导航守卫
-│       │   ├── services/  # 字典数据源等应用服务
-│       │   ├── store/     # 应用状态
-│       │   ├── utils/     # 应用工具函数
-│       │   └── views/     # 应用页面
+│       │   ├── application.ts  # 登录品牌、模块、菜单与语言包组装
+│       │   ├── api/            # 仓储业务接口
+│       │   ├── components/     # 仓储资料等业务选择器
+│       │   ├── locales/        # 应用翻译
+│       │   ├── resources/      # 仓储与手持端内置资源
+│       │   ├── router/         # 工作台等本地路由
+│       │   ├── services/       # 仓储操作后刷新统计
+│       │   └── views/          # 工作台和仓储业务页面
 │       └── tests/         # 应用业务测试
 ├── internal/              # 共用工程配置与工具
 │   ├── lint-configs/      # 代码检查和格式化配置
@@ -68,6 +65,10 @@ pnpm run dev:ecwms
 │   └── vite-config/       # Vite 配置
 ├── packages/              # 框架和跨应用共享包
 │   ├── @core/             # 核心 SDK 和基础 UI 组件
+│   ├── business/
+│   │   ├── core/          # 应用启动、认证、布局、权限、请求及适配器
+│   │   ├── admin/         # 权限管理、字典、文件及日志
+│   │   └── designer/      # 报表管理、设计器、预览及打印
 │   ├── constants/         # 共享常量
 │   ├── effects/           # 权限、通用组件、布局、请求、插件和 hooks
 │   ├── icons/             # 共享图标
@@ -99,10 +100,10 @@ pnpm run dev:ecwms
 
 ```powershell
 pnpm run check:type
-pnpm run test:unit apps/ecwms/
+pnpm run test:ecwms
 pnpm run build:ecwms
 ```
 
 构建目录为 `apps/ecwms/dist/`。发布时 Maven 自动构建并打入 Website JAR，无需单独发布前端文件。
 
-以上命令依次执行类型检查、ECWMS 单元测试与生产构建。其他工作区检查参阅[构建与命令行工具](../tooling/index.md)。
+以上命令依次执行类型检查、ECWMS 和公共业务包的单元测试及 ECWMS 生产构建。其他工作区检查参阅[构建与命令行工具](../tooling/index.md)。

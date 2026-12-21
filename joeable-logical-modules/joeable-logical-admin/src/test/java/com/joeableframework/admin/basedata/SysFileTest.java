@@ -62,10 +62,20 @@ class SysFileTest {
     private final SysFileConvert convert = Mappers.getMapper(SysFileConvert.class);
     private final JsonMapper json = JsonMapper.builder().build();
     private final SysFileRecorder recorder = new SysFileRecorder(files, parts, convert, json);
-    private final SysFileFacade facade = new SysFileFacade(files, users, convert, json, storage, mock(SysFileUploader.class));
+    private final SysFileFacade facade = new SysFileFacade(files, users, convert, json, storage, mock(SysFileUploader.class), List.of());
     private final FileInfo info = new FileInfo().setUrl("xfile://private/dir/object")
             .setPlatform("private").setFilename("object").setOriginalFilename("合同.pdf")
             .setExt("pdf").setContentType("application/pdf").setPath("dir/").setBasePath("old/").setSize(42L);
+
+    @Test
+    void rejectsDeletionOfReferencedBusinessFilesBeforeTouchingStorage() {
+        SysFile file = convert.toEntity(info.setId("f"), json);
+        when(files.getManageableFile("f", true)).thenReturn(Optional.of(file));
+        var guarded = new SysFileFacade(files, users, convert, json, storage,
+                mock(SysFileUploader.class), List.of("f"::equals));
+        assertThat(guarded.doDeleteById("f").getCode()).isEqualTo(4009);
+        verifyNoInteractions(storage);
+    }
 
     @Test
     void resolvesOneHundredUploadersInOneBatchWithoutExposingCreateId() {

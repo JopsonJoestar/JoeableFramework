@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.stock.mapper.StockUsedMapper">
+    <select id="selectRestrictions" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRestriction">
+        SELECT COALESCE(m.locner_move_no, j.locout_job_no, u.locout_job_task_item_id) AS biz_no,
+               IF(u.locner_move_item_id IS NULL, 'LOCOUT', 'MOVE') AS kind,
+               NULL AS reason, u.used_qty AS qty, u.used_time AS time
+        FROM w_stock_used u
+        LEFT JOIN w_locner_move_item mi ON mi.locner_move_item_id = u.locner_move_item_id
+        LEFT JOIN w_locner_move m ON m.locner_move_id = mi.locner_move_id
+        LEFT JOIN w_locout_job_task_item t ON t.locout_job_task_item_id = u.locout_job_task_item_id AND t.deleted = 0
+        LEFT JOIN w_locout_job j ON j.locout_job_id = t.locout_job_id AND j.deleted = 0
+        WHERE u.stock_item_id = #{id} AND u.deleted = 0 AND u.used_qty &gt; 0
+        UNION ALL
+        SELECT f.locner_frozen_no, 'FROZEN', f.locner_frozen_type,
+               fi.frozen_qty - fi.unfrozen_qty, fi.frozen_time
+        FROM w_locner_frozen_item fi
+        INNER JOIN w_locner_frozen f ON f.locner_frozen_id = fi.locner_frozen_id AND f.deleted = 0
+        WHERE fi.stock_item_id = #{id} AND fi.deleted = 0 AND fi.frozen_qty &gt; fi.unfrozen_qty
+        ORDER BY time DESC, biz_no
+    </select>
+</mapper>

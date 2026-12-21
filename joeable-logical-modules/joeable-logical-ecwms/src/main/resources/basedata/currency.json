@@ -1,0 +1,306 @@
+{
+  "version": "2026.12.17",
+  "verifiedOn": "2026-12-17",
+  "items": [
+    {
+      "currencyCode": "107",
+      "currencyName": "柬埔寨瑞尔",
+      "currencyNameEn": "Riel",
+      "isoCode": "KHR",
+      "isoNumeric": "116",
+      "currencySymbol": "៛",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "110",
+      "currencyName": "港币",
+      "currencyNameEn": "Hong Kong Dollar",
+      "isoCode": "HKD",
+      "isoNumeric": "344",
+      "currencySymbol": "HK$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "112",
+      "currencyName": "印度尼西亚卢比",
+      "currencyNameEn": "Rupiah",
+      "isoCode": "IDR",
+      "isoNumeric": "360",
+      "currencySymbol": "Rp",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "116",
+      "currencyName": "日本元",
+      "currencyNameEn": "Yen",
+      "isoCode": "JPY",
+      "isoNumeric": "392",
+      "currencySymbol": "¥",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "currencyCode": "121",
+      "currencyName": "澳门元",
+      "currencyNameEn": "Pataca",
+      "isoCode": "MOP",
+      "isoNumeric": "446",
+      "currencySymbol": "MOP$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "122",
+      "currencyName": "马来西亚林吉特",
+      "currencyNameEn": "Malaysian Ringgit",
+      "isoCode": "MYR",
+      "isoNumeric": "458",
+      "currencySymbol": "RM",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "124",
+      "currencyName": "蒙古图格里克",
+      "currencyNameEn": "Tugrik",
+      "isoCode": "MNT",
+      "isoNumeric": "496",
+      "currencySymbol": "₮",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "131",
+      "currencyName": "沙特里亚尔",
+      "currencyNameEn": "Saudi Riyal",
+      "isoCode": "SAR",
+      "isoNumeric": "682",
+      "currencySymbol": "﷼",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "132",
+      "currencyName": "新加坡元",
+      "currencyNameEn": "Singapore Dollar",
+      "isoCode": "SGD",
+      "isoNumeric": "702",
+      "currencySymbol": "S$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "133",
+      "currencyName": "韩国元",
+      "currencyNameEn": "Won",
+      "isoCode": "KRW",
+      "isoNumeric": "410",
+      "currencySymbol": "₩",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "currencyCode": "136",
+      "currencyName": "泰国铢",
+      "currencyNameEn": "Baht",
+      "isoCode": "THB",
+      "isoNumeric": "764",
+      "currencySymbol": "฿",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "137",
+      "currencyName": "土耳其里拉",
+      "currencyNameEn": "Turkish Lira",
+      "isoCode": "TRY",
+      "isoNumeric": "949",
+      "currencySymbol": "₺",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "138",
+      "currencyName": "阿联酋迪拉姆",
+      "currencyNameEn": "UAE Dirham",
+      "isoCode": "AED",
+      "isoNumeric": "784",
+      "currencySymbol": "د.إ",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "142",
+      "currencyName": "人民币",
+      "currencyNameEn": "Yuan Renminbi",
+      "isoCode": "CNY",
+      "isoNumeric": "156",
+      "currencySymbol": "¥",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "145",
+      "currencyName": "哈萨克斯坦坚戈",
+      "currencyNameEn": "Tenge",
+      "isoCode": "KZT",
+      "isoNumeric": "398",
+      "currencySymbol": "₸",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "244",
+      "currencyName": "南非兰特",
+      "currencyNameEn": "Rand",
+      "isoCode": "ZAR",
+      "isoNumeric": "710",
+      "currencySymbol": "R",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "300",
+      "currencyName": "欧元",
+      "currencyNameEn": "Euro",
+      "isoCode": "EUR",
+      "isoNumeric": "978",
+      "currencySymbol": "€",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "302",
+      "currencyName": "丹麦克朗",
+      "currencyNameEn": "Danish Krone",
+      "isoCode": "DKK",
+      "isoNumeric": "208",
+      "currencySymbol": "kr",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "303",
+      "currencyName": "英镑",
+      "currencyNameEn": "Pound Sterling",
+      "isoCode": "GBP",
+      "isoNumeric": "826",
+      "currencySymbol": "£",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "321",
+      "currencyName": "匈牙利福林",
+      "currencyNameEn": "Forint",
+      "isoCode": "HUF",
+      "isoNumeric": "348",
+      "currencySymbol": "Ft",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "326",
+      "currencyName": "挪威克朗",
+      "currencyNameEn": "Norwegian Krone",
+      "isoCode": "NOK",
+      "isoNumeric": "578",
+      "currencySymbol": "kr",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "327",
+      "currencyName": "波兰兹罗提",
+      "currencyNameEn": "Zloty",
+      "isoCode": "PLN",
+      "isoNumeric": "985",
+      "currencySymbol": "zł",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "330",
+      "currencyName": "瑞典克朗",
+      "currencyNameEn": "Swedish Krona",
+      "isoCode": "SEK",
+      "isoNumeric": "752",
+      "currencySymbol": "kr",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "331",
+      "currencyName": "瑞士法郎",
+      "currencyNameEn": "Swiss Franc",
+      "isoCode": "CHF",
+      "isoNumeric": "756",
+      "currencySymbol": "CHF",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "344",
+      "currencyName": "俄罗斯卢布",
+      "currencyNameEn": "Russian Ruble",
+      "isoCode": "RUB",
+      "isoNumeric": "643",
+      "currencySymbol": "₽",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "429",
+      "currencyName": "墨西哥比索",
+      "currencyNameEn": "Mexican Peso",
+      "isoCode": "MXN",
+      "isoNumeric": "484",
+      "currencySymbol": "MX$",
+      "decimalPlaces": 2,
+      "common": false
+    },
+    {
+      "currencyCode": "501",
+      "currencyName": "加拿大元",
+      "currencyNameEn": "Canadian Dollar",
+      "isoCode": "CAD",
+      "isoNumeric": "124",
+      "currencySymbol": "C$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "502",
+      "currencyName": "美元",
+      "currencyNameEn": "US Dollar",
+      "isoCode": "USD",
+      "isoNumeric": "840",
+      "currencySymbol": "$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "601",
+      "currencyName": "澳大利亚元",
+      "currencyNameEn": "Australian Dollar",
+      "isoCode": "AUD",
+      "isoNumeric": "036",
+      "currencySymbol": "A$",
+      "decimalPlaces": 2,
+      "common": true
+    },
+    {
+      "currencyCode": "609",
+      "currencyName": "新西兰元",
+      "currencyNameEn": "New Zealand Dollar",
+      "isoCode": "NZD",
+      "isoNumeric": "554",
+      "currencySymbol": "NZ$",
+      "decimalPlaces": 2,
+      "common": false
+    }
+  ]
+}

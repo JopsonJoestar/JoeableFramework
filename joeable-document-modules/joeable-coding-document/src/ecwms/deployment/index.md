@@ -25,7 +25,7 @@ jar tf $jarPath | Select-String '^BOOT-INF/classes/static/(index\.html|_app-conf
 
 ## 首次接入
 
-新库先执行 [Admin 建表脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql)。本地开发可在空库继续执行 [Admin 基础数据脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-init-data.sql)，使用 `joeable` 登录。本地 Compose 的 `mysql` 服务首次初始化数据卷时会依次执行这两个脚本。直接启动 JAR 不会执行 SQL。
+新库先执行 [Admin 建表脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-schema.sql)。本地开发可在空库继续执行 [Admin 基础数据脚本](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-logical-modules/joeable-logical-admin/_database/joeable-admin-init-data.sql)，使用 `joeable` 登录。再执行 [ECWMS 完整建表脚本](../database/index.md#使用建表脚本)。本地 Compose 在空卷上按[首装顺序](./docker.md#首个管理员)执行三份脚本。已有库先做[结构检查](./docker.md#base-data)。直接启动 JAR 不会执行 SQL。
 
 正式环境由部署方使用独立口令预置[首个管理员](./docker.md#首个管理员)。启动后使用实际监听地址，按[系统登录接口](../../admin/system/sys-login.md#http-接口)登录并验证用户分页。
 

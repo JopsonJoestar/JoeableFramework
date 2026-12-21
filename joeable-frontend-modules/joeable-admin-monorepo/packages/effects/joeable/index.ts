@@ -2,6 +2,7 @@ export { getDictTagColor, getDictTagProps } from './dict/colors';
 
 export { joeDictKey } from './dict/provider';
 export type {
+  JoeDictCode,
   JoeDictItem,
   JoeDictSelectProps,
   JoeDictSource,

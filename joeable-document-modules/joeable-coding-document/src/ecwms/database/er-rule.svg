@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 386" role="img" aria-labelledby="title desc">
+  <title id="title">作业规则关系图</title>
+  <desc id="desc">箭头由被引用表指向引用表，标注关联数量上限。完整关联列见图下对照表。</desc>
+  <style>
+    svg { --fg:#162e3e; --muted:#465d70; --bg:#f5f8fb; --line:#b6cad6; --accent:#005f51; --tint:#e5f6f1; --edge:#467467; --tag:#eff4f7 }
+    @media (prefers-color-scheme:dark) {
+      svg { --fg:#edf1f7; --muted:#bdccdb; --bg:#292f39; --line:#536375; --accent:#78e3c5; --tint:#123c36; --edge:#8bc8ba; --tag:#26343c }
+    }
+    text { text-anchor:middle; font:600 17px system-ui,'Microsoft YaHei',sans-serif; fill:var(--fg) }
+    .table,.pk { font:14px Consolas,'Liberation Mono',monospace }
+    .pk { font-size:13px; fill:var(--muted) }
+    rect { fill:var(--bg); stroke:var(--line); stroke-width:1.2 }
+    .key rect { fill:var(--tint); stroke:var(--accent) }
+    .key text:not(.pk) { fill:var(--accent) }
+    .join { fill:none; stroke:var(--edge); stroke-width:1.8; stroke-linejoin:round }
+    .ratio rect { stroke:none; fill:var(--tag) }
+    .ratio text { font:600 13px Consolas,monospace; fill:var(--edge) }
+  </style>
+  <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="var(--edge)"/></marker></defs>
+  <path class="join" d="M302 51L251 51" marker-end="url(#arrow)"/>
+  <g transform="translate(274 51)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 51L591 51" marker-end="url(#arrow)"/>
+  <g transform="translate(568 51)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M302 193L251 193" marker-end="url(#arrow)"/>
+  <g transform="translate(274 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 193L591 193" marker-end="url(#arrow)"/>
+  <g transform="translate(568 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M302 335L251 335" marker-end="url(#arrow)"/>
+  <g transform="translate(274 335)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 335L591 335" marker-end="url(#arrow)"/>
+  <g transform="translate(568 335)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <g transform="translate(127 51)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">上架规则明细</text>
+    <text class="table" y="4">b_put_rule_item</text>
+    <text class="pk" y="26">PK  put_rule_item_id</text>
+  </g>
+  <g transform="translate(421 51)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">上架规则</text>
+    <text class="table" y="4">b_put_rule</text>
+    <text class="pk" y="26">PK  put_rule_id</text>
+  </g>
+  <g transform="translate(715 51)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">入库上架计划明细</text>
+    <text class="table" y="4">w_locin_job_plan_item</text>
+    <text class="pk" y="26">PK  locin_job_plan_item_id</text>
+  </g>
+  <g transform="translate(127 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">拣货规则明细</text>
+    <text class="table" y="4">b_pick_rule_item</text>
+    <text class="pk" y="26">PK  pick_rule_item_id</text>
+  </g>
+  <g transform="translate(421 193)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">拣货规则</text>
+    <text class="table" y="4">b_pick_rule</text>
+    <text class="pk" y="26">PK  pick_rule_id</text>
+  </g>
+  <g transform="translate(715 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业拣货明细</text>
+    <text class="table" y="4">w_locout_job_pick_item</text>
+    <text class="pk" y="26">PK  locout_job_pick_item_id</text>
+  </g>
+  <g transform="translate(127 335)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">波次规则明细</text>
+    <text class="table" y="4">b_wave_rule_item</text>
+    <text class="pk" y="26">PK  wave_rule_item_id</text>
+  </g>
+  <g transform="translate(421 335)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">波次规则</text>
+    <text class="table" y="4">b_wave_rule</text>
+    <text class="pk" y="26">PK  wave_rule_id</text>
+  </g>
+  <g transform="translate(715 335)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业波次</text>
+    <text class="table" y="4">w_locout_job_wave</text>
+    <text class="pk" y="26">PK  locout_job_wave_id</text>
+  </g>
+</svg>

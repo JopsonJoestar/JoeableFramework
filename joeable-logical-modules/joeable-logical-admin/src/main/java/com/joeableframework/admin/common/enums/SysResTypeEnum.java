@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @SysDict(code = "SYS_RES_TYPE", label = "资源类型")
-public enum SysResTypeEnum implements IBaseEnum {
+public enum SysResTypeEnum implements IBaseEnum<String> {
 
     FOLDER("FOLDER", "目录", SysDictColorEnum.BLUE.getCode()),
     MENU("MENU", "菜单", SysDictColorEnum.CYAN.getCode()),

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.cost.mapper.CostRentDayMapper">
+    <sql id="latest">
+        AND NOT EXISTS (
+            SELECT 1 FROM f_cost_rent_day newer
+            WHERE newer.cost_contract_rate_id = d.cost_contract_rate_id
+              AND newer.rent_date = d.rent_date AND newer.revision_no &gt; d.revision_no
+        )
+    </sql>
+
+    <sql id="identity">
+        d.cost_rent_day_id, d.cost_contract_rate_id, d.rent_date, d.revision_no, d.cost_value, d.calculation_hash,
+        CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(d.basis_snapshot, '$.amount')), 'null') AS DECIMAL(20,6)) AS amount
+    </sql>
+
+    <select id="selectDays" resultType="com.joeableframework.ecwms.modules.cost.domain.dto.result.RentRow">
+        SELECT <include refid="identity"/>, d.warehouse_id, d.time_zone, d.rent_method, d.cost_basis, d.cost_unit,
+               d.opening_value, d.inbound_value, d.outbound_value, d.gain_value, d.loss_value, d.pallet_delta_value,
+               d.closing_value, d.occupied_value, d.peak_value, d.free_value, d.matured_value, d.billable_opening,
+               d.billable_closing, d.billable_peak, d.cutoff_time,
+               JSON_UNQUOTE(JSON_EXTRACT(d.basis_snapshot, '$.rateName')) AS rate_name,
+               JSON_UNQUOTE(JSON_EXTRACT(d.basis_snapshot, '$.currencyCode')) AS currency_code,
+               JSON_UNQUOTE(JSON_EXTRACT(d.basis_snapshot, '$.periodPricing')) = 'true' AS period_pricing
+        FROM f_cost_rent_day d
+        JOIN f_cost_contract_rate c ON c.cost_contract_rate_id = d.cost_contract_rate_id
+        WHERE c.cost_contract_id = #{contractId} AND d.rent_date &gt;= #{start} AND d.rent_date &lt; #{end}
+        <if test="!history"><include refid="latest"/></if>
+        ORDER BY d.rent_date, d.cost_contract_rate_id, d.revision_no DESC
+    </select>
+
+    <select id="selectLatest" resultType="com.joeableframework.ecwms.modules.cost.domain.dto.result.RentRow">
+        SELECT <include refid="identity"/>
+        FROM f_cost_rent_day d
+        WHERE d.cost_contract_rate_id IN
+        <foreach collection="links" item="link" open="(" separator="," close=")">#{link}</foreach>
+        AND d.rent_date BETWEEN #{start} AND #{end}
+        <include refid="latest"/>
+    </select>
+
+    <select id="selectLastDate" resultType="java.time.LocalDate">
+        SELECT MAX(d.rent_date)
+        FROM f_cost_rent_day d
+        JOIN f_cost_contract_rate c ON c.cost_contract_rate_id = d.cost_contract_rate_id
+        WHERE c.cost_contract_id = #{contractId}
+    </select>
+</mapper>

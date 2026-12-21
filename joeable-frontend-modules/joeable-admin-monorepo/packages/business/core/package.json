@@ -1,0 +1,53 @@
+{
+  "name": "@joeable/core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./bootstrap": "./src/bootstrap.ts",
+    "./locales": "./src/locales/index.ts",
+    "./store": "./src/store/index.ts",
+    "./adapter/*": "./src/adapter/*.ts",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./utils/*": "./src/utils/*.ts",
+    "./api": "./src/api/index.ts",
+    "./api/request": "./src/api/request.ts",
+    "./api/system/login/model": "./src/api/system/login/model.ts",
+    "./services/sys-dict-source": "./src/services/sys-dict-source.ts",
+    "./router/access": "./src/router/access.ts",
+    "./router/menu": "./src/router/menu.ts",
+    "./router/routes": "./src/router/routes/index.ts"
+  },
+  "dependencies": {
+    "@joeable/ui": "workspace:*",
+    "@vben/access": "workspace:*",
+    "@vben/common-ui": "workspace:*",
+    "@vben/constants": "workspace:*",
+    "@vben/hooks": "workspace:*",
+    "@vben/icons": "workspace:*",
+    "@vben/layouts": "workspace:*",
+    "@vben/locales": "workspace:*",
+    "@vben/plugins": "workspace:*",
+    "@vben/preferences": "workspace:*",
+    "@vben/request": "workspace:*",
+    "@vben/stores": "workspace:*",
+    "@vben/styles": "workspace:*",
+    "@vben/types": "workspace:*",
+    "@vben/utils": "workspace:*",
+    "@vueuse/core": "catalog:",
+    "antdv-next": "catalog:",
+    "dayjs": "catalog:",
+    "pinia": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@vben/tsconfig": "workspace:*",
+    "@vue/compiler-sfc": "catalog:",
+    "vitest": "catalog:"
+  }
+}

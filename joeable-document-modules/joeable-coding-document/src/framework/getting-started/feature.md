@@ -36,15 +36,15 @@ public boolean updateEnabledById(SysUser sysUser, Boolean enabled) {
 
 ## 4. 接入列表与按钮
 
-在[用户接口](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/rights/sys-user/index.ts) 中声明请求，使用应用的 `requestClient` 处理标准响应。页面可以直接取得业务数据。
+在[用户接口](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/rights/sys-user/index.ts) 中声明请求，使用应用的 `requestClient` 处理标准响应。页面可以直接取得业务数据。
 
 ```ts
-import { getSysUserPage } from '#/api/rights/sys-user';
+import { getSysUserPage } from '../../../api/rights/sys-user';
 
 const result = await getSysUserPage({ page: 1, pageSize: 20, enabled: true });
 ```
 
-[用户列表](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/index.vue) 把 `result.items` 和 `result.total` 交给[分页表格](../frontend/components/vxe-table.md#连接服务端分页)。每行由 `actionsFor(row)` 返回两组操作，交给 [JoeTableAction](../frontend/components/joeable.md#joetableaction)。以「停用」为例，沿着操作入口检查一次请求。
+[用户列表](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/index.vue) 把 `result.items` 和 `result.total` 交给[分页表格](../frontend/components/vxe-table.md#连接服务端分页)。每行由 `actionsFor(row)` 返回两组操作，交给 [JoeTableAction](../frontend/components/joeable.md#joetableaction)。以「停用」为例，沿着操作入口检查一次请求。
 
 1. 从列表行的 `enabled` 判断显示「停用」还是「启用」。启停放在 `dropdownActions` 中，用户从「更多」打开。
 2. `useSysRights()` 提供 `hasPermission` 和 `canModifyAccount`。前者检查启停权限，后者检查账号管理资格并排除本人。符合条件才显示操作。
@@ -79,7 +79,7 @@ sysFileFacade.validateReference(fileId, SysFileUploadOptions.DEFAULT);
 
 ## 5. 注册资源并验收
 
-在[权限管理资源](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/resources/rights.json)中，用户管理菜单关联列表组件，操作按钮各有权限码。内置资源的发现和导入方式见[动态菜单与内置资源](../../ecwms/development/resources.md)。给测试角色分配菜单与操作，再用对应身份登录。
+在[权限管理资源](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/resources/rights.json)中，用户管理菜单关联列表组件，操作按钮各有权限码。内置资源的发现和导入方式见[动态菜单与内置资源](../../ecwms/development/resources.md)。给测试角色分配菜单与操作，再用对应身份登录。
 
 | 场景 | 应观察到的结果 |
 | --- | --- |

@@ -1,0 +1,139 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "经营分析",
+      "sysResType": "FOLDER",
+      "routeName": "Analysis",
+      "routePath": "/analysis",
+      "routeMeta": {
+        "icon": "lucide:chart-column"
+      },
+      "sortNo": 5,
+      "children": [
+        {
+          "sysResName": "作业分析",
+          "sysResType": "MENU",
+          "routeName": "AnalysisOperation",
+          "routePath": "/analysis/operation",
+          "component": "/analysis/operation/index",
+          "permission": "Ecwms:Analysis:Operation:Page",
+          "routeMeta": {
+            "icon": "lucide:chart-no-axes-combined"
+          },
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "作业概况",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Operation:Overview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "作业趋势",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Operation:Trend",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "库存分析",
+          "sysResType": "MENU",
+          "routeName": "AnalysisStock",
+          "routePath": "/analysis/stock",
+          "component": "/analysis/stock/index",
+          "permission": "Ecwms:Analysis:Stock:Page",
+          "routeMeta": {
+            "icon": "lucide:boxes"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "库存概况",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Stock:Overview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "库存趋势",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Stock:Trend",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "库存周转",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Stock:Turnover",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "库存库龄",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Stock:Aging",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "库存效期",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Stock:Expiry",
+              "sortNo": 50
+            }
+          ]
+        },
+        {
+          "sysResName": "库位分析",
+          "sysResType": "MENU",
+          "routeName": "AnalysisBin",
+          "routePath": "/analysis/bin",
+          "component": "/analysis/bin/index",
+          "permission": "Ecwms:Analysis:Bin:Page",
+          "routeMeta": {
+            "icon": "lucide:warehouse"
+          },
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "库位概况",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Bin:Overview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "库位明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Bin:Details",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "费用分析",
+          "sysResType": "MENU",
+          "routeName": "AnalysisCost",
+          "routePath": "/analysis/cost",
+          "component": "/analysis/cost/index",
+          "permission": "Ecwms:Analysis:Cost:Page",
+          "routeMeta": {
+            "icon": "lucide:wallet"
+          },
+          "sortNo": 30,
+          "children": [
+            {
+              "sysResName": "费用概况",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Cost:Overview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "费用趋势",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Analysis:Cost:Trend",
+              "sortNo": 20
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

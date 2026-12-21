@@ -1,0 +1,52 @@
+{
+  "collection": "lucide",
+  "package": "@iconify/json",
+  "packageVersion": "2.2.525",
+  "source": "https://github.com/lucide-icons/lucide",
+  "license": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+  "icons": [
+    "plus",
+    "pencil",
+    "printer",
+    "pause",
+    "play",
+    "trash-2",
+    "settings",
+    "power",
+    "refresh-cw",
+    "help-circle",
+    "search",
+    "check",
+    "x",
+    "clock",
+    "check-circle",
+    "alert-triangle",
+    "monitor"
+  ],
+  "files": {
+    "plus-white.png": "19dd81f313caa73a802cad555eb6b894ede548b4d4266ee1d83ef339f355fa2e",
+    "pencil.png": "c824a997cbc39bf79e20d88f6aeb79be0f0b7fa03940974445d16264acc63a7f",
+    "printer.png": "6f8a23a3b0afa0b58a40c9360577d57d1bd14bfafd154a84a87aa143ee5b8510",
+    "printer-active.png": "c0e94ca13047c4826c7c75c438a39fb20400e2f71f7d723da671dbde6578919b",
+    "pause.png": "ff9ee6d4cb99ee86395c02abddb0a56cdd8fa8b1e0386712f5eda4436d9f4050",
+    "play.png": "47e6c22734d9837f6b55700edd7acc4aa684596c8de777c3f16a1dca1f5641c7",
+    "trash-2.png": "d41d58ec4b53c6110a00fa955784354b6a5ac55cefc05012432780f215bcb22b",
+    "settings.png": "794edaacb940872902244d84da7b8df32b7684ffc314513164117046292f09cd",
+    "power.png": "987fc52c58ffb6f40f5aa94dd40da5cd4283a5391137a8d163a4e4a7cf309d99",
+    "refresh-cw.png": "7861e005d0e5d79792718fa6256adae236f8e7ce35330d44fbb11bc931fcb37f",
+    "help-circle.png": "74a42da864bfd69d5d49d04f508e775a4402038bb4c8014e9f4b55575defcea5",
+    "search.png": "7234028ba4f1aa6dfed70602ecbdd30f71aea617d041d7942e0773d3c1ba8a9e",
+    "check-white.png": "fcaf2bd509e72de2b751ec9ed9017f6cb3aa06fcf5c3d5d78af9ee4ff064a7ba",
+    "x.png": "23387a71308eec18216fc2a10f392963b14db2473eb8e3068b1106d81af72f06",
+    "clock-waiting.png": "a61f46d9314165dd595db829b9dde18fe1101fc843e9a3e0794a9e61dc650d69",
+    "check-circle-success.png": "01c3307e100991925c9a97d569ea270c7568c30df454023e85a72b6b9bbeeb84",
+    "alert-triangle-error.png": "a2682d359833a36b51405c983974e783334850f5b119379af25b409407bdd865",
+    "monitor.png": "d8b95ee52c5d2339f82f7ad6994987b6938ea3e2669c8ef80e5394d39af8c92c"
+  },
+  "sourceSha256": "d3fba6c147b912d7c02129fcb3184b66486fb247853b6a8c8958498989e4923c",
+  "pngSize": 48,
+  "brand": {
+    "source": "gwcloud-windows-modules/gwcloud-windows-manager/src/GwCloud.Windows.Manager/Assets/GwCloud.ico",
+    "sha256": "189b0d6511ae34ca756eb1a7833667e8e9ab3ebf579a65a13d994571f7604f32"
+  }
+}

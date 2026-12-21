@@ -34,12 +34,12 @@ public interface SysDictItemConvert {
 
     @BeanMapping(ignoreByDefault = true)
     @Mapping(target = "sysDictId", source = "sysDictId")
-    @Mapping(target = "sysDictItemCode", source = "item.code")
+    @Mapping(target = "sysDictItemCode", expression = "java(item.getCode().toString())")
     @Mapping(target = "sysDictItemName", source = "item.label")
     @Mapping(target = "color", source = "item.color")
     @Mapping(target = "sortNo", source = "sortNo")
     @Mapping(target = "enabled", constant = "true")
-    SysDictItem toEntity(String sysDictId, IBaseEnum item, int sortNo);
+    SysDictItem toEntity(String sysDictId, IBaseEnum<?> item, int sortNo);
 
     SysDictItemRow toRow(SysDictItem sysDictItem);
 }

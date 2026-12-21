@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum LoginReasonEnum implements IBaseEnum {
+public enum LoginReasonEnum implements IBaseEnum<String> {
 
     AUTHENTICATED("AUTHENTICATED", "登录成功"),
     SIGNED_OUT("SIGNED_OUT", "主动登出"),

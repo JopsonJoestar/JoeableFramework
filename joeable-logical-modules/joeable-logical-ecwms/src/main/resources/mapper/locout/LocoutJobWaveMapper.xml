@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutJobWaveMapper">
+    <select id="selectWaves" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.WaveRow">
+        SELECT w.*, c.customer_name AS entruster_name, h.customer_name AS carrier_name,
+               COUNT(j.locout_job_id) AS job_count
+        FROM w_locout_job_wave w
+        LEFT JOIN w_locout_job j ON j.locout_job_wave_id = w.locout_job_wave_id AND j.deleted = 0
+        LEFT JOIN b_customer c ON c.customer_id = w.entruster_id
+        LEFT JOIN b_customer h ON h.customer_id = w.carrier_id
+        WHERE w.warehouse_id = #{q.warehouseId} AND w.deleted = 0
+        <if test="q.status != null">AND w.wave_status = #{q.status}</if>
+        <if test="q.keyword != null and q.keyword != ''">AND w.locout_job_wave_no LIKE CONCAT('%',#{q.keyword},'%')</if>
+        GROUP BY w.locout_job_wave_id, c.customer_name, h.customer_name
+        ORDER BY w.create_time DESC, w.locout_job_wave_id
+    </select>
+
+    <select id="selectCandidates" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.WaveJobRow">
+        SELECT j.locout_job_id,j.locout_job_no,j.locout_order_no,j.warehouse_id,j.version,j.carrier_id,
+               j.entruster_id,j.platform_code,j.sending_time,j.bonded,c.customer_name AS entruster_name,h.customer_name AS carrier_name
+        FROM w_locout_job j
+        INNER JOIN w_locout_job_pick_item p ON p.locout_job_id = j.locout_job_id AND p.deleted = 0 AND p.locout_status != -100
+        LEFT JOIN w_stock_used u ON u.stock_used_id = p.source_stock_used_id AND u.deleted = 0
+            AND u.stock_item_id = p.stock_item_id AND u.locout_job_task_item_id = p.locout_job_task_item_id
+        LEFT JOIN b_customer c ON c.customer_id = j.entruster_id
+        LEFT JOIN b_customer h ON h.customer_id = j.carrier_id
+        WHERE j.warehouse_id = #{q.warehouseId} AND j.deleted = 0 AND j.locout_status = 20
+          AND j.locout_job_wave_id IS NULL
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (j.locout_job_no LIKE CONCAT('%',#{q.keyword},'%') OR j.locout_order_no LIKE CONCAT('%',#{q.keyword},'%'))
+        </if>
+        GROUP BY j.locout_job_id, c.customer_name, h.customer_name
+        HAVING COUNT(*) = SUM(CASE WHEN p.locout_status = 20 AND p.exception_reason IS NULL
+                                    AND u.used_qty &gt;= p.plan_qty THEN 1 ELSE 0 END)
+        ORDER BY j.sending_time, j.locout_job_no
+    </select>
+
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT locout_job_wave_no FROM w_locout_job_wave
+        WHERE LEFT(locout_job_wave_no, CHAR_LENGTH(#{prefix})) = #{prefix} AND CHAR_LENGTH(locout_job_wave_no) = CHAR_LENGTH(#{prefix}) + 6
+        ORDER BY locout_job_wave_no DESC LIMIT 1
+    </select>
+</mapper>

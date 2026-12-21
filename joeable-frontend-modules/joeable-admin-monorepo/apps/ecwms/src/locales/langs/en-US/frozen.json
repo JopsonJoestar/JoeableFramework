@@ -1,0 +1,18 @@
+{
+  "title": "Stock holds",
+  "no": "Hold no.",
+  "type": "Hold type",
+  "status": "Status",
+  "remark": "Hold reason",
+  "reason": "Release reason",
+  "create": "Hold stock",
+  "unfreeze": "Release",
+  "frozenQty": "Originally held",
+  "unfrozenQty": "Released",
+  "remaining": "Still held",
+  "qty": "Release now",
+  "unfrozenReason": "Last release reason",
+  "note": "This hold immediately restricts usable stock. Release against the original document.",
+  "count": "Count holds are released by the associated count.",
+  "restricted": "Select a manual hold type and enter a reason."
+}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.stock.mapper.StockOriginMapper">
+
+    <select id="selectOrigins" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.attributes"/>, <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.trace"/>, o.customs_record_no, o.record_code,
+               o.customs_ems_no, o.hs_code, COALESCE(a.act_qty, gain.delta_qty) AS act_qty, COALESCE(a.act_piece, gain.delta_piece) AS act_piece,
+               IFNULL(a.locin_status = -100, 0) AS cancelled,
+               COALESCE(a.ware_bin_code, ci.ware_bin_code) AS ware_bin_code, o.create_id, o.create_time
+        FROM w_stock_origin o
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.owners"/>
+        LEFT JOIN w_stock_event_item gain ON gain.stock_origin_id = o.stock_origin_id AND gain.change_type = 'GAIN'
+        WHERE 1 = 1
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.filters"/>
+        <if test="q.palletNo != null">AND LOCATE(#{q.palletNo}, COALESCE(a.pallet_no, ci.pallet_no)) &gt; 0</if>
+        <if test="q.wareBinCode != null">AND LOCATE(#{q.wareBinCode}, COALESCE(a.ware_bin_code, ci.ware_bin_code)) &gt; 0</if>
+        ORDER BY o.receive_time DESC, o.stock_origin_id
+    </select>
+</mapper>

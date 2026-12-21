@@ -221,6 +221,20 @@ class RightsManagementTest {
     }
 
     @Test
+    void businessReferenceBlocksDeletionOfAnOtherwiseUnusedOrganization() {
+        authenticate("001");
+        var org = new SysOrg();
+        org.setSysOrgId("org");
+        org.setSysOrgCode("001002");
+        when(sysOrgService.getOptById("org")).thenReturn(Optional.of(org));
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService,
+                List.of((id, code) -> "org".equals(id) && "001002".equals(code)));
+
+        assertThat(facade.doDeleteById("org").getCode()).isEqualTo(4104);
+        verify(sysOrgService, never()).deleteById("org");
+    }
+
+    @Test
     void orgTreeRejectsMalformedPathsButAdministratorCanInspectThem() {
         var valid = new SysOrg();
         valid.setSysOrgId("a");
@@ -228,7 +242,7 @@ class RightsManagementTest {
         var invalid = new SysOrg();
         invalid.setSysOrgId("b");
         invalid.setSysOrgCode("001000");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         when(sysOrgService.listOrdered(any())).thenReturn(List.of(valid, invalid));
         when(sysOrgService.getOptById("b")).thenReturn(Optional.of(invalid));
 
@@ -243,7 +257,7 @@ class RightsManagementTest {
     @Test
     void disablesOrganizationBeforeRevokingByItsStoredIdAndNeverRestoresGrants() throws NoSuchMethodException {
         authenticate("001001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var transaction = SysOrgFacade.class.getMethod("doEnabledById", SysOrgEnabledParam.class)
                 .getAnnotation(Transactional.class);
         assertThat(transaction.isolation()).isEqualTo(Isolation.SERIALIZABLE);
@@ -272,7 +286,7 @@ class RightsManagementTest {
     @Test
     void protectsCurrentOrganizationAndPropagatesRevocationFailureForRollback() {
         authenticate("001001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var org = new SysOrg();
         org.setSysOrgId("org");
         org.setSysOrgCode("001");
@@ -298,7 +312,7 @@ class RightsManagementTest {
     @Test
     void assignsCodesFromHistoryAndRejectsInvalidHierarchy() {
         authenticate("001001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgName("子部门");
         input.setSysOrgType(SysOrgTypeEnum.COMPANY);
@@ -331,7 +345,7 @@ class RightsManagementTest {
     @Test
     void separatesInvalidOrgCodesFromDepthAndRootConstraints() {
         authenticate("001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgType(SysOrgTypeEnum.DEPARTMENT);
         input.setParentId("missing");
@@ -357,7 +371,7 @@ class RightsManagementTest {
     @Test
     void rejectsInvalidHistoricalMaximumBeforeAllocatingAnOrgCode() {
         authenticate("001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgType(SysOrgTypeEnum.COMPANY);
         input.setParentId("org");
@@ -379,7 +393,7 @@ class RightsManagementTest {
     @CsvSource({"001,,001001", "001001,,001001001", "001,001003,001004", "001,001998,001999"})
     void allocatesChildCodesFromHistory(String parentCode, String maximum, String expected) {
         authenticate("001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgType(SysOrgTypeEnum.COMPANY);
         input.setParentId("org");
@@ -407,7 +421,7 @@ class RightsManagementTest {
     @CsvSource({"1,001001", "512,001512", "999,001999"})
     void reusesOnlyFreeChildNumberAfterReachingLimit(int released, String expected) {
         authenticate("001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgType(SysOrgTypeEnum.COMPANY);
         input.setParentId("org");
@@ -430,7 +444,7 @@ class RightsManagementTest {
     @Test
     void fillsSmallestGapUnderActualParentAndReportsConcurrentAllocation() {
         authenticate("001001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var parent = new SysOrg();
         parent.setSysOrgId("org");
         parent.setSysOrgCode("001");
@@ -468,7 +482,7 @@ class RightsManagementTest {
         when(sysOrgService.getMaxSysOrgCodeByParentId("old-parent")).thenReturn("001003987");
         when(sysOrgService.save(any())).thenReturn(true);
 
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         assertThat(facade.doCreate(input).getCode()).isZero();
         verify(sysOrgService).getMaxSysOrgCodeByParentId("new-parent");
         var inserted = ArgumentCaptor.forClass(SysOrg.class);
@@ -480,7 +494,7 @@ class RightsManagementTest {
     @Test
     void invalidLiveSiblingBlocksGapReuseEvenWhenEarlierNumbersAreFree() {
         authenticate("001");
-        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService);
+        var facade = new SysOrgFacade(sysOrgService, sysOrgConvert, sysRightsService, sysRightsExtraService, List.of());
         var input = new SysOrgCreateParam();
         input.setSysOrgType(SysOrgTypeEnum.COMPANY);
         input.setParentId("org");

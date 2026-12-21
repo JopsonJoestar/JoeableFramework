@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1136 386" role="img" aria-labelledby="title desc">
+  <title id="title">库存与占用关系图</title>
+  <desc id="desc">箭头由被引用表指向引用表，标注关联数量上限。完整关联列见图下对照表。</desc>
+  <style>
+    svg { --fg:#162e3e; --muted:#465d70; --bg:#f5f8fb; --line:#b6cad6; --accent:#005f51; --tint:#e5f6f1; --edge:#467467; --tag:#eff4f7 }
+    @media (prefers-color-scheme:dark) {
+      svg { --fg:#edf1f7; --muted:#bdccdb; --bg:#292f39; --line:#536375; --accent:#78e3c5; --tint:#123c36; --edge:#8bc8ba; --tag:#26343c }
+    }
+    text { text-anchor:middle; font:600 17px system-ui,'Microsoft YaHei',sans-serif; fill:var(--fg) }
+    .table,.pk { font:14px Consolas,'Liberation Mono',monospace }
+    .pk { font-size:13px; fill:var(--muted) }
+    rect { fill:var(--bg); stroke:var(--line); stroke-width:1.2 }
+    .key rect { fill:var(--tint); stroke:var(--accent) }
+    .key text:not(.pk) { fill:var(--accent) }
+    .join { fill:none; stroke:var(--edge); stroke-width:1.8; stroke-linejoin:round }
+    .ratio rect { stroke:none; fill:var(--tag) }
+    .ratio text { font:600 13px Consolas,monospace; fill:var(--edge) }
+  </style>
+  <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="var(--edge)"/></marker></defs>
+  <path class="join" d="M246 51L297 51" marker-end="url(#arrow)"/>
+  <g transform="translate(274 51)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:1</text></g>
+  <path class="join" d="M596 51L545 51" marker-end="url(#arrow)"/>
+  <g transform="translate(568 51)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:1</text></g>
+  <path class="join" d="M421 94L421 145" marker-end="url(#arrow)"/>
+  <g transform="translate(421 122)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M246 193L297 193" marker-end="url(#arrow)"/>
+  <g transform="translate(274 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M421 236L421 287" marker-end="url(#arrow)"/>
+  <g transform="translate(421 264)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M246 335L297 335" marker-end="url(#arrow)"/>
+  <g transform="translate(274 335)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M715 292L715 241" marker-end="url(#arrow)"/>
+  <g transform="translate(715 264)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 193L591 193" marker-end="url(#arrow)"/>
+  <g transform="translate(568 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <g transform="translate(127 51)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">入库作业登记明细</text>
+    <text class="table" y="4">w_locin_job_act_item</text>
+    <text class="pk" y="26">PK  locin_job_act_item_id</text>
+  </g>
+  <g transform="translate(421 51)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存来源</text>
+    <text class="table" y="4">w_stock_origin</text>
+    <text class="pk" y="26">PK  stock_origin_id</text>
+  </g>
+  <g transform="translate(715 51)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存盘点明细</text>
+    <text class="table" y="4">w_locner_count_item</text>
+    <text class="pk" y="26">PK  locner_count_item_id</text>
+  </g>
+  <g transform="translate(127 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库位</text>
+    <text class="table" y="4">b_ware_bin</text>
+    <text class="pk" y="26">PK  ware_bin_id</text>
+  </g>
+  <g transform="translate(421 193)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存明细</text>
+    <text class="table" y="4">w_stock_item</text>
+    <text class="pk" y="26">PK  stock_item_id</text>
+  </g>
+  <g transform="translate(715 193)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存占用</text>
+    <text class="table" y="4">w_stock_used</text>
+    <text class="pk" y="26">PK  stock_used_id</text>
+  </g>
+  <g transform="translate(127 335)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存变动记录</text>
+    <text class="table" y="4">w_stock_event</text>
+    <text class="pk" y="26">PK  stock_event_id</text>
+  </g>
+  <g transform="translate(421 335)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存变动明细</text>
+    <text class="table" y="4">w_stock_event_item</text>
+    <text class="pk" y="26">PK  stock_event_item_id</text>
+  </g>
+  <g transform="translate(715 335)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业任务明细</text>
+    <text class="table" y="4">w_locout_job_task_item</text>
+    <text class="pk" y="26">PK  locout_job_task_item_id</text>
+  </g>
+  <path class="join" d="M890 193L839 193" marker-end="url(#arrow)"/>
+  <g transform="translate(862 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <g transform="translate(1009 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存移仓明细</text>
+    <text class="table" y="4">w_locner_move_item</text>
+    <text class="pk" y="26">PK  locner_move_item_id</text>
+  </g>
+</svg>

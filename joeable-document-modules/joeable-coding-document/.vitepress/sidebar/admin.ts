@@ -10,6 +10,13 @@ export default [
     ],
   },
   {
+    text: '设计中心',
+    items: [
+      { text: '报表设计器接入', link: '/admin/designer/' },
+      { text: 'Windows 打印插件', link: '/admin/designer/print-plugin' },
+    ],
+  },
+  {
     text: '账号与登录',
     items: [
       { text: '系统登录与会话管理', link: '/admin/system/sys-login' },

@@ -33,6 +33,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ../../../joeable-logical-modules/joeable-logical-ecwms/_database/joeable-ecwms-schema.sql
+        target: /docker-entrypoint-initdb.d/03-ecwms-schema.sql
+        read_only: true
+        bind:
+          create_host_path: false
 
   redis:
     image: redis:7.4.12-alpine

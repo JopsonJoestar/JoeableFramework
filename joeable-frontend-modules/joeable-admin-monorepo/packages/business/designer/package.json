@@ -1,0 +1,42 @@
+{
+  "name": "@joeable/designer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./preview": "./src/use-report-preview.ts",
+    "./api": "./src/api/designer/sys-report/index.ts",
+    "./resources/*.json": "./src/resources/*.json"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/lint": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@joeable/core": "workspace:*",
+    "@joeable/ui": "workspace:*",
+    "@vben/common-ui": "workspace:*",
+    "@vben/icons": "workspace:*",
+    "@vben/preferences": "workspace:*",
+    "@vben/stores": "workspace:*",
+    "@vben/types": "workspace:*",
+    "@vben/utils": "workspace:*",
+    "antdv-next": "catalog:",
+    "echarts": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:",
+    "x-data-spreadsheet": "catalog:"
+  },
+  "devDependencies": {
+    "@vben/locales": "workspace:*",
+    "@vben/tsconfig": "workspace:*",
+    "@vue/compiler-sfc": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @SysDict(code = "DATA_SCOPE", label = "数据范围")
-public enum DataScopeEnum implements IBaseEnum {
+public enum DataScopeEnum implements IBaseEnum<String> {
 
     SELF("1", "仅本人"),
     DEPARTMENT("2", "仅本部门"),

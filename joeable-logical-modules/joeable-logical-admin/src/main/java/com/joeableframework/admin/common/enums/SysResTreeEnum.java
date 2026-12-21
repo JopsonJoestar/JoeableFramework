@@ -9,7 +9,7 @@ import com.joeableframework.core.enums.IBaseEnum;
 import lombok.Getter;
 
 @Getter
-public enum SysResTreeEnum implements IBaseEnum {
+public enum SysResTreeEnum implements IBaseEnum<String> {
 
     SYS_RES_WEB_TREE("SYS_RES_WEB_TREE", "网页后台"),
     SYS_RES_PDA_TREE("SYS_RES_PDA_TREE", "手持终端");

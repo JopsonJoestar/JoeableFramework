@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.SkuMapper">
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT t.sku_id AS `value`,
+               CONCAT_WS(' · ', t.sku_name, t.sku_code) AS label, (t.enabled = 1 AND c.enabled = 1) AS enabled
+        FROM b_sku t
+        INNER JOIN b_customer c ON c.customer_id = t.entruster_id AND c.deleted = 0
+        <if test="query.keyword != null">
+            LEFT JOIN b_sku_barcode b ON b.sku_id = t.sku_id AND b.entruster_id = t.entruster_id
+                AND b.deleted = 0 AND b.enabled = 1 AND b.barcode = #{query.keyword}
+        </if>
+        <if test="query.warehouseId != null">
+            INNER JOIN b_warehouse_entruster w ON w.entruster_id = t.entruster_id AND w.deleted = 0
+                AND w.enabled = 1 AND w.warehouse_id = #{query.warehouseId}
+        </if>
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND t.sku_id = #{query.value}</when>
+            <otherwise>AND t.enabled = 1 AND c.enabled = 1</otherwise>
+        </choose>
+        <if test="query.entrusterId != null">AND t.entruster_id = #{query.entrusterId}</if>
+        <if test="query.warehouseId != null">AND t.enabled = 1 AND c.enabled = 1</if>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.sku_name) > 0
+                 OR LOCATE(#{query.keyword}, t.sku_code) > 0
+                 OR LOCATE(#{query.keyword}, t.customer_sku_code) > 0
+                 OR b.barcode IS NOT NULL)
+        </if>
+        ORDER BY label, `value`
+    </select>
+
+    <select id="existsInboundReference" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND sku_id = #{skuId})
+            OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND sku_id = #{skuId})
+            OR EXISTS (SELECT 1 FROM w_stock_origin WHERE sku_id = #{skuId})
+    </select>
+
+    <!-- 由已验证的仓库服务关系授权跨组织读取，只返回作业字段。 -->
+    <select id="selectProducts" resultType="com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaProduct">
+        SELECT t.sku_id, t.sku_code, t.sku_name, t.customer_sku_code, t.sku_model, t.sku_spec,
+               t.qty_unit, t.entruster_id, c.customer_name AS entruster_name
+        FROM b_sku t
+        INNER JOIN b_warehouse_entruster w ON w.entruster_id = t.entruster_id AND w.enabled = 1 AND w.deleted = 0
+        INNER JOIN b_customer c ON c.customer_id = t.entruster_id AND c.enabled = 1 AND c.deleted = 0
+        INNER JOIN b_customer_role cr ON cr.customer_id = c.customer_id AND cr.customer_type = 'ENTRUSTER' AND cr.deleted = 0
+        WHERE w.warehouse_id = #{q.warehouseId} AND t.enabled = 1 AND t.deleted = 0
+        <if test="q.skuId != null">AND t.sku_id = #{q.skuId}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            <choose>
+                <when test="q.exact == true">
+                    AND (t.sku_code = #{q.keyword} OR t.customer_sku_code = #{q.keyword}
+                       OR EXISTS (SELECT 1 FROM b_sku_barcode bc WHERE bc.sku_id = t.sku_id AND bc.deleted = 0
+                                  AND bc.enabled = 1 AND bc.barcode = #{q.keyword}))
+                </when>
+                <otherwise>
+                    AND (LOCATE(#{q.keyword}, t.sku_code) &gt; 0 OR LOCATE(#{q.keyword}, t.customer_sku_code) &gt; 0
+                        OR LOCATE(#{q.keyword}, t.sku_name) &gt; 0
+                        OR EXISTS (SELECT 1 FROM b_sku_barcode bc WHERE bc.sku_id = t.sku_id AND bc.deleted = 0
+                                   AND bc.enabled = 1 AND LOCATE(#{q.keyword}, bc.barcode) &gt; 0))
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY t.sku_code, t.sku_id
+    </select>
+</mapper>

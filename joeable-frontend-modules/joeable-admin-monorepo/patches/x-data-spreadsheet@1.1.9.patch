@@ -1,0 +1,280 @@
+diff --git a/src/component/editor.js b/src/component/editor.js
+index 616824fc6810a9b539bcfac8e47ca54464bfe7fa..ccff84f9d2b4dbbc9e100a9b6d5a72726b87f0dd 100644
+--- a/src/component/editor.js
++++ b/src/component/editor.js
+@@ -41,7 +41,7 @@ function insertText({ target }, itxt) {
+   target.setSelectionRange(selectionEnd + 1, selectionEnd + 1);
+
+   this.inputText = ntxt;
+-  this.textlineEl.html(ntxt);
++  this.textlineEl.el.textContent = ntxt;
+   resetTextareaSize.call(this);
+ }
+
+@@ -77,7 +77,7 @@ function inputEventHandler(evt) {
+           suggest.hide();
+         }
+       }
+-      textlineEl.html(v);
++      textlineEl.el.textContent = v;
+       resetTextareaSize.call(this);
+       this.change('input', v);
+     } else {
+@@ -99,7 +99,7 @@ function inputEventHandler(evt) {
+         suggest.hide();
+       }
+     }
+-    textlineEl.html(v);
++    textlineEl.el.textContent = v;
+     resetTextareaSize.call(this);
+     this.change('input', v);
+   }
+@@ -119,7 +119,7 @@ function setText(text, position) {
+   textEl.el.blur();
+
+   textEl.val(text);
+-  textlineEl.html(text);
++  textlineEl.el.textContent = text;
+   setTextareaRange.call(this, position);
+ }
+
+diff --git a/src/component/event.js b/src/component/event.js
+index cdbc0fa2df835c2a100f6ad65c5296bacd76e6d9..2cbd542e190ddd9df665584da07dfaffe05eae36 100644
+--- a/src/component/event.js
++++ b/src/component/event.js
+@@ -1,31 +1,20 @@
+ /* global window */
+-export function bind(target, name, fn) {
+-  target.addEventListener(name, fn);
+-}
+-export function unbind(target, name, fn) {
+-  target.removeEventListener(name, fn);
+-}
++export function bind(target, name, fn) { target.addEventListener(name, fn); }
++export function unbind(target, name, fn) { target.removeEventListener(name, fn); }
+ export function unbindClickoutside(el) {
+-  if (el.xclickoutside) {
+-    unbind(window.document.body, 'click', el.xclickoutside);
+-    delete el.xclickoutside;
+-  }
++  const listener = el.xclickoutside || (el.el && el.el.xclickoutside);
++  if (listener) unbind(window.document.body, 'click', listener);
++  delete el.xclickoutside;
++  if (el.el) delete el.el.xclickoutside;
+ }
+-
+-// the left mouse button: mousedown → mouseup → click
+-// the right mouse button: mousedown → contenxtmenu → mouseup
+-// the right mouse button in firefox(>65.0): mousedown → contenxtmenu → mouseup → click on window
+ export function bindClickoutside(el, cb) {
++  unbindClickoutside(el);
+   el.xclickoutside = (evt) => {
+-    // ignore double click
+-    // console.log('evt:', evt);
+     if (evt.detail === 2 || el.contains(evt.target)) return;
+     if (cb) cb(el);
+-    else {
+-      el.hide();
+-      unbindClickoutside(el);
+-    }
++    else { el.hide(); unbindClickoutside(el); }
+   };
++  if (el.el) el.el.xclickoutside = el.xclickoutside;
+   bind(window.document.body, 'click', el.xclickoutside);
+ }
+ export function mouseMoveUp(target, movefunc, upfunc) {
+diff --git a/src/component/sheet.js b/src/component/sheet.js
+index 086b8c49fc98cd06936c3c5dd527ac25368d9f97..0d90af6e8c9a0c5ffeccd25daffdec5c97df5f28 100644
+--- a/src/component/sheet.js
++++ b/src/component/sheet.js
+@@ -571,6 +571,11 @@ function sortFilterChange(ci, order, operator, value) {
+ }
+
+ function sheetInitEvents() {
++  this.windowEvents = [];
++  const bindWindow = (name, handler) => {
++    bind(window, name, handler);
++    this.windowEvents.push(() => window.removeEventListener(name, handler));
++  };
+   const {
+     selector,
+     overlayerEl,
+@@ -690,22 +695,22 @@ function sheetInitEvents() {
+     }
+   };
+
+-  bind(window, 'resize', () => {
++  bindWindow('resize', () => {
+     this.reload();
+   });
+
+-  bind(window, 'click', (evt) => {
++  bindWindow('click', (evt) => {
+     this.focusing = overlayerEl.contains(evt.target);
+   });
+
+-  bind(window, 'paste', (evt) => {
++  bindWindow('paste', (evt) => {
+     if (!this.focusing) return;
+     paste.call(this, 'all', evt);
+     evt.preventDefault();
+   });
+
+   // for selector
+-  bind(window, 'keydown', (evt) => {
++  bindWindow('keydown', (evt) => {
+     if (!this.focusing) return;
+     const keyCode = evt.keyCode || evt.which;
+     const {
+@@ -958,6 +963,22 @@ export default class Sheet {
+     sheetReset.call(this);
+   }
+
++  destroy() {
++    this.toolbar.destroy();
++    this.focusing = false;
++    window.dispatchEvent(new MouseEvent('mouseup'));
++    (this.windowEvents || []).forEach(dispose => dispose());
++    this.windowEvents = [];
++    this.eventMap.removeAllListeners();
++    this.el.el.querySelectorAll('*').forEach((element) => {
++      if (element.xclickoutside) {
++        window.document.body.removeEventListener('click', element.xclickoutside);
++        delete element.xclickoutside;
++      }
++    });
++    this.el.el.remove();
++  }
++
+   reload() {
+     sheetReset.call(this);
+     return this;
+diff --git a/src/component/toolbar/index.js b/src/component/toolbar/index.js
+index e2feee1702ec38924db2e2478d051c7f15899b9d..bec38dda4b557aeee928ceea948f00dbfa2c37a3 100644
+--- a/src/component/toolbar/index.js
++++ b/src/component/toolbar/index.js
+@@ -154,16 +154,20 @@ export default class Toolbar {
+       this.el.hide();
+     } else {
+       this.reset();
+-      setTimeout(() => {
++      this.resizeTimer = setTimeout(() => {
+         initBtns2.call(this);
+         moreResize.call(this);
+       }, 0);
+-      bind(window, 'resize', () => {
+-        moreResize.call(this);
+-      });
++      this.resizeHandler = () => moreResize.call(this);
++      bind(window, 'resize', this.resizeHandler);
+     }
+   }
+
++  destroy() {
++    clearTimeout(this.resizeTimer);
++    if (this.resizeHandler) window.removeEventListener('resize', this.resizeHandler);
++  }
++
+   paintformatActive() {
+     return this.paintformatEl.active();
+   }
+diff --git a/src/core/data_proxy.js b/src/core/data_proxy.js
+index 0e2011adec845ccc0168611f143f95706cabed26..ed712e85f9d804e4ac5a2ebd2fb671ec666641f1 100644
+--- a/src/core/data_proxy.js
++++ b/src/core/data_proxy.js
+@@ -465,10 +465,22 @@ export default class DataProxy {
+   }
+
+   pasteFromText(txt) {
+-    const lines = txt.split('\r\n').map(it => it.replace(/"/g, '').split('\t'));
+-    if (lines.length > 0) lines.length -= 1;
++    if (!txt) return;
++    const lines = []; let row = []; let value = ''; let quoted = false;
++    const text = txt.replace(/\r\n?/g, '\n');
++    for (let i = 0; i < text.length; i += 1) {
++      const ch = text[i];
++      if (ch === '"' && quoted && text[i + 1] === '"') { value += '"'; i += 1; }
++      else if (ch === '"' && (quoted || value === '')) quoted = !quoted;
++      else if (ch === '\t' && !quoted) { row.push(value); value = ''; }
++      else if (ch === '\n' && !quoted) { row.push(value); lines.push(row); row = []; value = ''; }
++      else value += ch;
++    }
++    if (value !== '' || row.length || !text.endsWith('\n')) { row.push(value); lines.push(row); }
+     const { rows, selector } = this;
+     this.changeData(() => {
++      rows.len = Math.max(rows.len, selector.range.sri + lines.length);
++      this.cols.len = Math.max(this.cols.len, selector.range.sci + Math.max(...lines.map(row => row.length)));
+       rows.paste(lines, selector.range);
+     });
+   }
+@@ -836,7 +848,7 @@ export default class DataProxy {
+       } else if (type === 'column') {
+         rows.insertColumn(sci, n);
+         si = sci;
+-        cols.len += 1;
++        cols.len += n;
+       }
+       merges.shift(type, si, n, (ri, ci, rn, cn) => {
+         const cell = rows.getCell(ri, ci);
+@@ -865,7 +877,7 @@ export default class DataProxy {
+         rows.deleteColumn(sci, eci);
+         si = range.sci;
+         size = csize;
+-        cols.len -= 1;
++        cols.len -= csize;
+       }
+       // console.log('type:', type, ', si:', si, ', size:', size);
+       merges.shift(type, si, -size, (ri, ci, rn, cn) => {
+diff --git a/src/index.d.ts b/src/index.d.ts
+index 948a8e99c3ca724244c0d256bfec7ef634284290..b59485aebbc1c95b56b9f654d955b531ea18c39a 100644
+--- a/src/index.d.ts
++++ b/src/index.d.ts
+@@ -167,6 +167,8 @@ declare module 'x-data-spreadsheet' {
+      * remove current sheet
+      */
+     deleteSheet(): void;
++    destroy(): void;
++    reRender(): this;
+
+     /**s
+      * load data
+diff --git a/src/index.js b/src/index.js
+index 479a0b73903ae3958aee12bd81b5256f62030d70..712264c1ab968e829e41098ac84d9d309e4cdaa9 100644
+--- a/src/index.js
++++ b/src/index.js
+@@ -5,7 +5,7 @@ import Sheet from './component/sheet';
+ import Bottombar from './component/bottombar';
+ import { cssPrefix } from './config';
+ import { locale } from './locale/locale';
+-import './index.less';
++import '../dist/xspreadsheet.css';
+
+
+ class Spreadsheet {
+@@ -32,6 +32,7 @@ class Spreadsheet {
+     const rootEl = h('div', `${cssPrefix}`)
+       .on('contextmenu', evt => evt.preventDefault());
+     // create canvas element
++    this.rootEl = rootEl;
+     targetEl.appendChild(rootEl.el);
+     this.sheet = new Sheet(rootEl, this.data);
+     if (this.bottombar !== null) {
+@@ -110,6 +111,18 @@ class Spreadsheet {
+     return this;
+   }
+
++  destroy() {
++    this.sheet.destroy();
++    this.rootEl.el.querySelectorAll('*').forEach(element => {
++      if (element.xclickoutside) {
++        window.document.body.removeEventListener('click', element.xclickoutside);
++        delete element.xclickoutside;
++      }
++    });
++    this.rootEl.el.remove();
++    this.datas = [];
++  }
++
+   validate() {
+     const { validations } = this.data;
+     return validations.errors.size <= 0;

@@ -15,6 +15,7 @@ import com.joeableframework.admin.modules.rights.hierarchy.HierarchyCodeAllocato
 import com.joeableframework.admin.modules.rights.service.ISysOrgService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsExtraService;
 import com.joeableframework.admin.modules.rights.service.ISysRightsService;
+import com.joeableframework.admin.modules.rights.service.SysOrgReference;
 import com.joeableframework.core.domain.result.R;
 import com.joeableframework.core.domain.result.ResultCode;
 import com.joeableframework.datascope.authorization.SysOrgCodePath;
@@ -34,6 +35,7 @@ public class SysOrgFacade implements ISysOrgFacade {
     private final SysOrgConvert sysOrgConvert;
     private final ISysRightsService sysRightsService;
     private final ISysRightsExtraService sysRightsExtraService;
+    private final List<SysOrgReference> sysOrgReferences;
 
     @Override
     public R<List<SysOrgRow>> doGetTree() {
@@ -136,6 +138,10 @@ public class SysOrgFacade implements ISysOrgFacade {
         if (sysOrgService.existsByParentId(sysOrgId) || sysRightsService.existsBySysOrgId(sysOrgId)
                 || sysRightsExtraService.existsBySysOrgId(sysOrgId)) {
             return R.fail(ResultCode.RELATED_DATA_EXISTS, "请先处理下级组织、关联身份和额外组织");
+        }
+        if (sysOrgReferences.stream().anyMatch(reference ->
+                reference.existsByOrganization(sysOrg.getSysOrgId(), sysOrg.getSysOrgCode()))) {
+            return R.fail(ResultCode.RELATED_DATA_EXISTS, "该组织已被业务资料引用");
         }
         return sysOrgService.deleteById(sysOrgId) ? R.ok() : R.fail(ResultCode.RESOURCE_NOT_FOUND);
     }

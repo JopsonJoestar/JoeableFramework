@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutLoadMapper">
+    <select id="selectLoads" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.LoadRow">
+        SELECT l.* FROM w_locout_load l
+        WHERE l.warehouse_id = #{q.warehouseId} AND l.deleted = 0
+        <if test="q.status != null">AND l.locout_status = #{q.status}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (l.locout_load_no LIKE CONCAT('%',#{q.keyword},'%') OR l.vehicle_no LIKE CONCAT('%',#{q.keyword},'%'))
+        </if>
+        ORDER BY l.create_time DESC, l.locout_load_id
+    </select>
+
+    <select id="selectLoadItems" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.LoadItemRow">
+        SELECT i.*, j.locout_job_no, t.sku_code, t.sku_name,
+               r.review_piece - COALESCE(r.load_piece, 0) AS available_piece,
+               r.review_qty - COALESCE(r.load_qty, 0) AS available_qty,
+               CASE WHEN l.selection_mode = 'JOB' THEN j.version ELSE r.version END AS source_version
+        FROM w_locout_load l JOIN w_locout_load_item i ON l.locout_load_id = i.locout_load_id AND i.deleted = 0
+        JOIN w_locout_job j ON j.locout_job_id = i.locout_job_id
+        JOIN w_locout_job_task_item t ON t.locout_job_task_item_id = i.locout_job_task_item_id
+        JOIN w_locout_job_review_item r ON r.locout_job_review_item_id = i.locout_job_review_item_id
+        WHERE l.locout_load_id = #{id} AND l.deleted = 0
+        ORDER BY j.locout_job_no, i.locout_load_item_id
+    </select>
+
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT locout_load_no FROM w_locout_load
+        WHERE LEFT(locout_load_no, CHAR_LENGTH(#{prefix})) = #{prefix} AND CHAR_LENGTH(locout_load_no) = CHAR_LENGTH(#{prefix}) + 6
+        ORDER BY locout_load_no DESC LIMIT 1
+    </select>
+</mapper>

@@ -64,7 +64,7 @@
 
 ### 列表与行操作
 
-[前端模型](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/rights/sys-user/model.ts)中的 `SysUserRow` 继承 `@vben/types` 的 `AuditResult`，`SysUserDetail` 扩展 `SysUserRow`。请求客户端解包后，`getSysUserPage` 返回 `PageResult<SysUserRow>`，`getSysUserById` 返回 `SysUserDetail`。[用户列表](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/index.vue)用 [JoeTableAction](../../framework/frontend/components/joeable.md#joetableaction) 根据每行数据生成操作。
+[前端模型](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/rights/sys-user/model.ts)中的 `SysUserRow` 继承 `@vben/types` 的 `AuditResult`，`SysUserDetail` 扩展 `SysUserRow`。请求客户端解包后，`getSysUserPage` 返回 `PageResult<SysUserRow>`，`getSysUserById` 返回 `SysUserDetail`。[用户列表](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/index.vue)用 [JoeTableAction](../../framework/frontend/components/joeable.md#joetableaction) 根据每行数据生成操作。
 
 | 操作 | 显示条件 | 数据来源 |
 | --- | --- | --- |
@@ -79,7 +79,7 @@
 
 `canModifyAccount` 检查全局账号管理资格并排除本人。目标是否具有受保护的管理员身份、操作后是否仍有可用超级管理员，由后端校验。列宽不足时常用操作也会收入[更多菜单](../../framework/frontend/components/joeable.md#行内操作与更多菜单)。
 
-[用户抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/components/editor.vue)通过 `SysUserSave` 限定资料字段。新增时提交用户代码、密码和可选的启用状态，修改时携带用户主键。两种操作都保存用户名称、手机号、邮箱和备注。账号创建成功后，页面组合返回的主键、输入的用户代码和用户名称。只有同时具备身份列表和新增权限时，才提示立即分配身份。选择立即配置时，页面向身份抽屉传入 `assignOnOpen`。账号创建已经提交，后续身份请求失败只需重新加载或保存身份，不能重复创建账号。
+[用户抽屉](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/components/editor.vue)通过 `SysUserSave` 限定资料字段。新增时提交用户代码、密码和可选的启用状态，修改时携带用户主键。两种操作都保存用户名称、手机号、邮箱和备注。账号创建成功后，页面组合返回的主键、输入的用户代码和用户名称。只有同时具备身份列表和新增权限时，才提示立即分配身份。选择立即配置时，页面向身份抽屉传入 `assignOnOpen`。账号创建已经提交，后续身份请求失败只需重新加载或保存身份，不能重复创建账号。
 
 ## 账号维护
 

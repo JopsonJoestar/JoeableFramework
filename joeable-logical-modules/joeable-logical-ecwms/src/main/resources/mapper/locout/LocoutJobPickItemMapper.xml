@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutJobPickItemMapper">
+    <sql id="lines">
+        SELECT p.*, j.warehouse_id, j.locout_order_no, j.locout_job_no, j.entruster_id,
+               j.locout_job_wave_id, w.locout_job_wave_no, c.customer_name AS entruster_name,
+               o.sku_code, o.sku_name, o.batch_no, o.receive_time, h.customer_name AS shipper_name, b.pick_order
+        FROM w_locout_job j
+        JOIN w_locout_job_pick_item p ON j.locout_job_id = p.locout_job_id AND p.deleted = 0
+        JOIN w_stock_item s ON p.stock_item_id = s.stock_item_id
+        JOIN w_stock_origin o ON s.stock_origin_id = o.stock_origin_id
+        LEFT JOIN b_ware_bin b ON b.ware_bin_id = p.ware_bin_id
+        LEFT JOIN b_customer h ON h.customer_id = o.shipper_id
+        LEFT JOIN b_customer c ON c.customer_id = j.entruster_id
+        LEFT JOIN w_locout_job_wave w ON w.locout_job_wave_id = j.locout_job_wave_id
+        WHERE j.warehouse_id = #{q.warehouseId} AND j.deleted = 0
+        <if test="q.exceptionOnly == true">
+            AND p.exception_reason IS NOT NULL AND p.cancel_time IS NULL AND p.locout_status=20 AND j.locout_status>0
+        </if>
+        <if test="q.locoutJobId != null">AND j.locout_job_id = #{q.locoutJobId}</if>
+        <if test="q.locoutJobWaveId != null">AND j.locout_job_wave_id = #{q.locoutJobWaveId}</if>
+        <if test="q.status != null">AND p.locout_status = #{q.status}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (j.locout_job_no LIKE CONCAT('%',#{q.keyword},'%') OR w.locout_job_wave_no LIKE CONCAT('%',#{q.keyword},'%')
+                 OR o.sku_code LIKE CONCAT('%',#{q.keyword},'%') OR o.sku_name LIKE CONCAT('%',#{q.keyword},'%')
+                 OR p.ware_bin_code LIKE CONCAT('%',#{q.keyword},'%') OR p.pallet_no = #{q.keyword})
+        </if>
+        ORDER BY b.pick_order, p.ware_bin_code, j.wave_order, j.locout_job_no, p.locout_job_pick_item_id
+    </sql>
+
+    <select id="selectPicks" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.PickRow">
+        <include refid="lines"/>
+    </select>
+
+    <select id="selectJobPicks" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.PickRow">
+        <include refid="lines"/>
+    </select>
+    <select id="selectReviewCodes" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.ReviewCode">
+        SELECT p.locout_job_pick_item_id, b.barcode,
+               CASE b.pack_level WHEN 'INNER' THEN k.inner_qty WHEN 'OUTER' THEN k.outer_qty
+                   WHEN 'PALLET' THEN k.pallet_qty ELSE 1 END AS qty
+        FROM w_locout_job j
+        JOIN w_locout_job_pick_item p ON j.locout_job_id = p.locout_job_id AND p.deleted = 0
+        JOIN w_stock_item s ON p.stock_item_id = s.stock_item_id
+        JOIN w_stock_origin o ON s.stock_origin_id = o.stock_origin_id
+        JOIN b_sku_barcode b ON b.sku_id = o.sku_id AND b.entruster_id = j.entruster_id
+             AND b.enabled = 1 AND b.deleted = 0
+        LEFT JOIN b_sku_pack a ON b.sku_pack_id = a.sku_pack_id AND a.sku_id = o.sku_id
+             AND a.enabled = 1 AND a.deleted = 0
+        LEFT JOIN b_pack k ON k.pack_id = a.pack_id AND k.deleted = 0
+        WHERE j.locout_job_id = #{jobId} AND j.deleted = 0 AND p.locout_status IN (30,45)
+          AND (b.sku_pack_id IS NULL OR a.pack_id = o.pack_id)
+    </select>
+</mapper>

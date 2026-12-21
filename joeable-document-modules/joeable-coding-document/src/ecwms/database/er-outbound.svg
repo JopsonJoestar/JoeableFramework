@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 670" role="img" aria-labelledby="title desc">
+  <title id="title">出库与装车关系图</title>
+  <desc id="desc">箭头由被引用表指向引用表，标注关联数量上限。完整关联列见图下对照表。</desc>
+  <style>
+    svg { --fg:#162e3e; --muted:#465d70; --bg:#f5f8fb; --line:#b6cad6; --accent:#005f51; --tint:#e5f6f1; --edge:#467467; --tag:#eff4f7 }
+    @media (prefers-color-scheme:dark) {
+      svg { --fg:#edf1f7; --muted:#bdccdb; --bg:#292f39; --line:#536375; --accent:#78e3c5; --tint:#123c36; --edge:#8bc8ba; --tag:#26343c }
+    }
+    text { text-anchor:middle; font:600 17px system-ui,'Microsoft YaHei',sans-serif; fill:var(--fg) }
+    .table,.pk { font:14px Consolas,'Liberation Mono',monospace }
+    .pk { font-size:13px; fill:var(--muted) }
+    rect { fill:var(--bg); stroke:var(--line); stroke-width:1.2 }
+    .key rect { fill:var(--tint); stroke:var(--accent) }
+    .key text:not(.pk) { fill:var(--accent) }
+    .join { fill:none; stroke:var(--edge); stroke-width:1.8; stroke-linejoin:round }
+    .ratio rect { stroke:none; fill:var(--tag) }
+    .ratio text { font:600 13px Consolas,monospace; fill:var(--edge) }
+  </style>
+  <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="var(--edge)"/></marker></defs>
+  <path class="join" d="M421 94L421 145" marker-end="url(#arrow)"/>
+  <g transform="translate(421 122)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M302 193L251 193" marker-end="url(#arrow)"/>
+  <g transform="translate(274 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M596 193L545 193" marker-end="url(#arrow)"/>
+  <g transform="translate(568 193)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M421 236L421 287" marker-end="url(#arrow)"/>
+  <g transform="translate(421 264)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M715 236L715 287" marker-end="url(#arrow)"/>
+  <g transform="translate(715 264)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M596 335L545 335" marker-end="url(#arrow)"/>
+  <g transform="translate(568 335)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M421 378L421 429" marker-end="url(#arrow)"/>
+  <g transform="translate(421 406)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M246 477L297 477" marker-end="url(#arrow)"/>
+  <g transform="translate(274 477)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 477L591 477" marker-end="url(#arrow)"/>
+  <g transform="translate(568 477)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M715 520L715 571" marker-end="url(#arrow)"/>
+  <g transform="translate(715 548)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M540 619L591 619" marker-end="url(#arrow)"/>
+  <g transform="translate(568 619)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <path class="join" d="M246 619L297 619" marker-end="url(#arrow)"/>
+  <g transform="translate(274 619)" class="ratio"><rect x="-16" y="-10" width="32" height="20" rx="5"/><text y="4.5">1:N</text></g>
+  <g transform="translate(421 51)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业波次</text>
+    <text class="table" y="4">w_locout_job_wave</text>
+    <text class="pk" y="26">PK  locout_job_wave_id</text>
+  </g>
+  <g transform="translate(127 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业附件</text>
+    <text class="table" y="4">w_locout_job_attachment</text>
+    <text class="pk" y="26">PK  locout_job_attachment_id</text>
+  </g>
+  <g transform="translate(421 193)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业单</text>
+    <text class="table" y="4">w_locout_job</text>
+    <text class="pk" y="26">PK  locout_job_id</text>
+  </g>
+  <g transform="translate(715 193)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库订单</text>
+    <text class="table" y="4">w_locout_order</text>
+    <text class="pk" y="26">PK  locout_order_id</text>
+  </g>
+  <g transform="translate(421 335)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业任务明细</text>
+    <text class="table" y="4">w_locout_job_task_item</text>
+    <text class="pk" y="26">PK  locout_job_task_item_id</text>
+  </g>
+  <g transform="translate(715 335)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库订单明细</text>
+    <text class="table" y="4">w_locout_order_item</text>
+    <text class="pk" y="26">PK  locout_order_item_id</text>
+  </g>
+  <g transform="translate(127 477)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">库存占用</text>
+    <text class="table" y="4">w_stock_used</text>
+    <text class="pk" y="26">PK  stock_used_id</text>
+  </g>
+  <g transform="translate(421 477)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业拣货明细</text>
+    <text class="table" y="4">w_locout_job_pick_item</text>
+    <text class="pk" y="26">PK  locout_job_pick_item_id</text>
+  </g>
+  <g transform="translate(715 477)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库作业复核明细</text>
+    <text class="table" y="4">w_locout_job_review_item</text>
+    <text class="pk" y="26">PK  locout_job_review_item_id</text>
+  </g>
+  <g transform="translate(127 619)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">车辆</text>
+    <text class="table" y="4">b_vehicle</text>
+    <text class="pk" y="26">PK  vehicle_id</text>
+  </g>
+  <g transform="translate(421 619)">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库装车</text>
+    <text class="table" y="4">w_locout_load</text>
+    <text class="pk" y="26">PK  locout_load_id</text>
+  </g>
+  <g transform="translate(715 619)" class="key">
+    <rect x="-119" y="-43" width="238" height="86" rx="9"/>
+    <text y="-18">出库装车明细</text>
+    <text class="table" y="4">w_locout_load_item</text>
+    <text class="pk" y="26">PK  locout_load_item_id</text>
+  </g>
+</svg>

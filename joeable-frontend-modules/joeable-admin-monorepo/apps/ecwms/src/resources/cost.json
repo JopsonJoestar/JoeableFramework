@@ -1,0 +1,291 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "费用管理",
+      "sysResType": "FOLDER",
+      "routeName": "Cost",
+      "routePath": "/cost",
+      "routeMeta": {
+        "icon": "lucide:wallet"
+      },
+      "sortNo": 30,
+      "children": [
+        {
+          "sysResName": "费率管理",
+          "sysResType": "MENU",
+          "routeName": "CostRate",
+          "routePath": "/cost/rate",
+          "component": "/cost/rate/index",
+          "routeMeta": {
+            "icon": "lucide:badge-percent"
+          },
+          "permission": "Ecwms:Cost:Rate:Page",
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:Options",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:Create",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:UpdateById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "审核",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:Audit",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:Enabled",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "计价试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rate:Simulate",
+              "sortNo": 80
+            }
+          ]
+        },
+        {
+          "sysResName": "合同管理",
+          "sysResType": "MENU",
+          "routeName": "CostContract",
+          "routePath": "/cost/contract",
+          "component": "/cost/contract/index",
+          "routeMeta": {
+            "icon": "lucide:file-signature"
+          },
+          "permission": "Ecwms:Cost:Contract:Page",
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Options",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Create",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:UpdateById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:DeleteById",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "审核",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Audit",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Enabled",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "建立新版本",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Revise",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "查询账期",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Periods",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "合作方选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Contract:Partners",
+              "sortNo": 100
+            }
+          ]
+        },
+        {
+          "sysResName": "仓租核算",
+          "sysResType": "MENU",
+          "routeName": "CostRent",
+          "routePath": "/cost/rent",
+          "component": "/cost/rent/index",
+          "routeMeta": {
+            "icon": "lucide:warehouse"
+          },
+          "permission": "Ecwms:Cost:Rent:Page",
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "核算明细",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rent:Detail",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rent:Preview",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "重新核算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Rent:Recalculate",
+              "sortNo": 30
+            }
+          ]
+        },
+        {
+          "sysResName": "费用核算",
+          "sysResType": "MENU",
+          "routeName": "CostCalculate",
+          "routePath": "/cost/calculate",
+          "component": "/cost/calculate/index",
+          "routeMeta": {
+            "icon": "lucide:calculator"
+          },
+          "permission": "Ecwms:Cost:Calculate:Page",
+          "sortNo": 30,
+          "children": [
+            {
+              "sysResName": "试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Calculate:Preview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "确认出单",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Calculate:Generate",
+              "sortNo": 20
+            }
+          ]
+        },
+        {
+          "sysResName": "费用对账",
+          "sysResType": "MENU",
+          "routeName": "CostBill",
+          "routePath": "/cost/bill",
+          "component": "/cost/bill/index",
+          "routeMeta": {
+            "icon": "lucide:receipt-text"
+          },
+          "permission": "Ecwms:Cost:Bill:Page",
+          "sortNo": 40,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "计价溯源",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Trace",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "手工费用",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Manual",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "手工约定金额",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:ManualAmount",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "手工计费选项",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:ManualOptions",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "审核",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Audit",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "发起对账",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Reconcile",
+              "sortNo": 70
+            },
+            {
+              "sysResName": "客户异议",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Dispute",
+              "sortNo": 80
+            },
+            {
+              "sysResName": "客户确认",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Confirm",
+              "sortNo": 90
+            },
+            {
+              "sysResName": "差额调整",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Adjust",
+              "sortNo": 100
+            },
+            {
+              "sysResName": "作废",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Cost:Bill:Cancel",
+              "sortNo": 110
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

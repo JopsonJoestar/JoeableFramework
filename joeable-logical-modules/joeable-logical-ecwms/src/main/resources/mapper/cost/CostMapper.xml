@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.cost.mapper.CostMapper">
+    <sql id="bill">
+        SELECT b.cost_id, b.cost_no, b.cost_contract_id, b.warehouse_id, b.cost_type,
+               b.original_cost_id, b.ie_tag, b.cost_customer_id, b.cost_customer_name,
+               b.cost_status, b.currency_code, b.decimal_places, b.cost_start_time,
+               b.cost_end_time, b.income_amount, b.expense_amount, b.adjust_amount,
+               b.adjust_reason, b.audit_time, b.contact_name, b.confirm_time,
+               b.create_id, b.create_time, b.update_id, b.update_time, b.version,
+               c.contract_no, c.contract_name, c.revision_no, w.warehouse_name,
+               e.customer_name AS entruster_name, o.cost_no AS original_cost_no
+          FROM f_cost b
+          INNER JOIN f_cost_contract c ON c.cost_contract_id = b.cost_contract_id
+          INNER JOIN b_warehouse w ON w.warehouse_id = b.warehouse_id
+          LEFT JOIN b_customer e ON e.customer_id = b.entruster_id
+          LEFT JOIN f_cost o ON o.cost_id = b.original_cost_id
+         WHERE b.deleted = 0
+    </sql>
+
+    <select id="selectPageGrid" resultType="com.joeableframework.ecwms.modules.cost.domain.dto.result.BillRow">
+        <include refid="bill"/>
+        <if test="q.warehouseId != null and q.warehouseId != ''">AND b.warehouse_id = #{q.warehouseId}</if>
+        <if test="q.costContractId != null and q.costContractId != ''">AND b.cost_contract_id = #{q.costContractId}</if>
+        <if test="q.costStatus != null">AND b.cost_status = #{q.costStatus}</if>
+        <if test="q.ieTag != null">AND b.ie_tag = #{q.ieTag}</if>
+        <if test="q.costType != null and q.costType != ''">AND b.cost_type = #{q.costType}</if>
+        <if test="q.date != null">AND b.cost_start_time &lt;= #{q.date} AND b.cost_end_time &gt; #{q.date}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (b.cost_no LIKE CONCAT('%', #{q.keyword}, '%')
+              OR c.contract_no LIKE CONCAT('%', #{q.keyword}, '%')
+              OR b.cost_customer_name LIKE CONCAT('%', #{q.keyword}, '%'))
+        </if>
+        ORDER BY b.create_time DESC, b.cost_id
+    </select>
+
+    <select id="selectBillById" resultType="com.joeableframework.ecwms.modules.cost.domain.dto.result.BillRow">
+        <include refid="bill"/>
+        AND b.cost_id = #{id}
+    </select>
+
+    <select id="selectAdjustments" resultType="com.joeableframework.ecwms.modules.cost.domain.dto.result.BillRow">
+        <include refid="bill"/>
+        AND b.original_cost_id = #{id}
+        ORDER BY b.create_time DESC, b.cost_id
+    </select>
+
+    <!-- 初次生成由唯一键保证，暂存单后续重算或补录的执行键与账单一起保留。 -->
+    <select id="selectByExecution" resultType="com.joeableframework.ecwms.modules.cost.domain.entity.Cost">
+        SELECT * FROM f_cost
+         WHERE cost_contract_id = #{contractId} AND deleted = 0
+           AND (event_key = #{key} OR JSON_CONTAINS(reconcile_json, JSON_OBJECT('eventKey', #{key}), '$.requests'))
+    </select>
+
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT cost_no FROM f_cost
+         WHERE LEFT(cost_no, CHAR_LENGTH(#{prefix})) = #{prefix} AND CHAR_LENGTH(cost_no) = CHAR_LENGTH(#{prefix}) + 6
+         ORDER BY cost_no DESC LIMIT 1
+    </select>
+
+    <!-- 调整已经包含在收入/支出列。账期为左闭右开，按原账期的最后一天归属。 -->
+    <sql id="periodDay">DATE_SUB(COALESCE(o.cost_end_time,b.cost_end_time),INTERVAL 1 DAY)</sql>
+    <select id="selectRevenue" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        <bind name="dimension" value="r.view.name() == 'COST_TREND' ? 'MONTH' : (r.view.name() == 'COST_PAGE' and q.group != null ? q.group.name() : 'WAREHOUSE')"/>
+        SELECT b.currency_code AS unit,
+        <choose>
+            <when test="dimension == 'MONTH'">DATE_FORMAT(<include refid="periodDay"/>,'%Y-%m') AS label,</when>
+            <when test="dimension == 'CLIENT'">b.entruster_id,MAX(c.customer_name) AS label,</when>
+            <when test="dimension == 'CUSTOMER'">MAX(b.cost_customer_name) AS label,</when>
+            <when test="dimension == 'RATE'">i.cost_rate_code AS label,</when>
+            <when test="dimension == 'STATUS'">b.cost_status AS label,</when>
+            <otherwise>'ALL' AS label,</otherwise>
+        </choose>
+        <choose>
+            <when test="dimension == 'RATE'">
+                SUM(IF(i.ie_tag=1,i.amount,0)) AS income,SUM(IF(i.ie_tag=-1,i.amount,0)) AS expense,
+                SUM(i.ie_tag*i.amount) AS difference,
+                SUM(IF(b.cost_status=100,i.amount,0)) AS confirmed,
+                SUM(IF(b.cost_status!=100,i.amount,0)) AS pending,
+                SUM(IF(b.cost_status=30,i.amount,0)) AS disputed,
+                SUM(IF(b.original_cost_id IS NOT NULL,i.amount,0)) AS adjustment
+            </when>
+            <otherwise>
+                SUM(b.income_amount) AS income,SUM(b.expense_amount) AS expense,
+                SUM(b.income_amount-b.expense_amount) AS difference,
+                SUM(IF(b.cost_status=100,b.income_amount,0)) AS confirmed_income,
+                SUM(IF(b.cost_status=100,b.income_amount+b.expense_amount,0)) AS confirmed,
+                SUM(IF(b.cost_status!=100,b.income_amount+b.expense_amount,0)) AS pending,
+                SUM(IF(b.cost_status=30,b.income_amount+b.expense_amount,0)) AS disputed,
+                SUM(IF(b.original_cost_id IS NOT NULL,b.income_amount+b.expense_amount,0)) AS adjustment
+            </otherwise>
+        </choose>
+        FROM f_cost b LEFT JOIN f_cost o ON o.cost_id=b.original_cost_id AND o.warehouse_id=b.warehouse_id
+        <if test="dimension == 'CLIENT'">LEFT JOIN b_customer c ON c.customer_id=b.entruster_id</if>
+        <if test="dimension == 'RATE'">JOIN f_cost_item i ON i.cost_id=b.cost_id AND i.cancel_time IS NULL AND i.deleted=0</if>
+        WHERE b.deleted=0 AND b.cost_status IN (10,20,30,100) AND b.warehouse_id=#{q.warehouseId}
+          AND <include refid="periodDay"/> >= #{r.startDate}
+          AND <include refid="periodDay"/> &lt; DATE_ADD(#{r.endDate},INTERVAL 1 DAY)
+        <if test="q.entrusterId != null">AND b.entruster_id=#{q.entrusterId}</if>
+        <if test="q.currencyCode != null">AND b.currency_code=#{q.currencyCode}</if>
+        GROUP BY b.currency_code
+        <choose>
+            <when test="dimension == 'CUSTOMER'">,b.cost_customer_id</when>
+            <when test="dimension == 'CLIENT'">,b.entruster_id</when>
+            <otherwise>,label</otherwise>
+        </choose>
+        ORDER BY b.currency_code,<if test="dimension != 'MONTH'">income DESC,</if>label
+        <if test="dimension == 'CUSTOMER'">,b.cost_customer_id</if>
+        <if test="dimension == 'CLIENT'">,b.entruster_id</if>
+    </select>
+
+</mapper>

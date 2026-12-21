@@ -53,6 +53,12 @@ java -jar './joeable-ecwms-website-1.0.0.jar' --spring.profiles.active=prd --spr
 
 Website 仅对 `/`、`/index.html`、`/favicon.ico`、`/_app-config-*.js`、`/assets/**` 的 GET、HEAD 请求开放静态访问。`/assets/` 专用于带哈希的构建资源，可长期缓存。首页和运行配置禁止缓存。业务接口沿用 Admin 认证。
 
+## 仓储作业环境
+
+先按[本地部署](../deployment/docker.md)核对 24 张基础资料与规则表、13 张入库与库存表、6 张库内作业表和 10 张出库表。分别导入[网页和手持端资源](../development/resources.md)。业务日期依赖仓库时区，使用前检查仓库服务关系、有效货主、商品主单位、包装层级、条码和收货库位。出库另核对复核区库位、启用车辆和[出库权限](../development/resources.md)。
+
+[手持端](../mobile/index.md)在设备本地设置 Website 地址。后端复用现有 Admin 的身份认证和组织权限，单独授权手持端页面及操作。测试与正式服务应使用各自的账号及地址。
+
 ## 查询数据范围
 
 ECWMS 的 [DataScopeProvider](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-website-modules/joeable-ecwms-website/src/main/java/com/joeableframework/website/ecwms/config/EcwmsDataScopeConfiguration.java) 按当前请求的 `dataScopeCode` 解析四种范围，缺失或未知时返回 `null`，不为每条 SQL 查询身份。带组织归属的新业务查询应按需启用[数据范围过滤](../../framework/backend/data-scope/index.md)，写入由业务层检查目标归属。

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.WareBinMapper">
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT t.ware_bin_id AS `value`,
+               CONCAT_WS(' · ', t.ware_bin_name, t.ware_bin_code) AS label, (t.enabled = 1 AND w.enabled = 1 AND z.enabled = 1) AS enabled
+        FROM b_ware_bin t
+        INNER JOIN b_warehouse w ON t.warehouse_id = w.warehouse_id AND w.deleted = 0
+        INNER JOIN b_ware_zone z ON t.ware_zone_id = z.ware_zone_id AND z.warehouse_id = w.warehouse_id AND z.deleted = 0
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND t.ware_bin_id = #{query.value}</when>
+            <otherwise>AND t.enabled = 1 AND w.enabled = 1 AND z.enabled = 1</otherwise>
+        </choose>
+        <if test="query.warehouseId != null">AND t.warehouse_id = #{query.warehouseId}</if>
+        <if test="query.wareZoneId != null">AND t.ware_zone_id = #{query.wareZoneId}</if>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.ware_bin_code) > 0
+                 OR LOCATE(#{query.keyword}, t.ware_bin_name) > 0
+                 OR LOCATE(#{query.keyword}, t.ware_bin_barcode) > 0)
+        </if>
+        ORDER BY label, `value`
+    </select>
+
+    <select id="existsInboundReference" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND plan_ware_bin_id = #{wareBinId})
+            OR EXISTS (SELECT 1 FROM w_locin_job_plan_item WHERE deleted = 0 AND ware_bin_id = #{wareBinId})
+            OR EXISTS (SELECT 1 FROM w_locin_job_act_item WHERE deleted = 0 AND ware_bin_id = #{wareBinId})
+            OR EXISTS (SELECT 1 FROM w_stock_item WHERE deleted = 0 AND ware_bin_id = #{wareBinId})
+    </select>
+
+    <select id="selectPositions" resultType="com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPosition">
+        SELECT b.ware_bin_id, b.ware_bin_code, b.ware_bin_name, b.ware_bin_barcode AS barcode,
+               z.ware_zone_name, z.ware_zone_mode, z.ware_zone_type, (b.enabled AND z.enabled) AS enabled
+        FROM b_ware_bin b
+        INNER JOIN b_ware_zone z ON z.ware_zone_id = b.ware_zone_id AND z.deleted = 0
+        WHERE b.warehouse_id = #{q.warehouseId} AND b.deleted = 0
+        <if test="q.wareBinId != null">AND b.ware_bin_id = #{q.wareBinId}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            <choose>
+                <when test="q.exact == true">
+                    AND (b.ware_bin_code = #{q.keyword} OR b.ware_bin_barcode = #{q.keyword})
+                </when>
+                <otherwise>
+                    AND (LOCATE(#{q.keyword}, b.ware_bin_code) &gt; 0 OR LOCATE(#{q.keyword}, b.ware_bin_barcode) &gt; 0
+                        OR LOCATE(#{q.keyword}, b.ware_bin_name) &gt; 0)
+                </otherwise>
+            </choose>
+        </if>
+        ORDER BY b.ware_bin_code, b.ware_bin_id
+    </select>
+
+    <select id="selectUtilization" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        <bind name="detail" value="r.view.name() == 'BIN_DETAILS'"/>
+        <bind name="zones" value="r.view.name() == 'BIN_PAGE' and (q.group == null or q.group.name() == 'ZONE')"/>
+        <bind name="kind" value="q.occupancy == null ? null : q.occupancy.name()"/>
+        SELECT 'BIN' AS node,
+        <if test="zones or detail">
+            z.ware_zone_id AS zone_id, z.ware_zone_type AS zone_type,
+            CONCAT(z.ware_zone_code,' ',z.ware_zone_name) AS label,
+        </if>
+        <if test="detail">b.ware_bin_code AS bin_code,</if>
+        COUNT(DISTINCT b.ware_bin_id) AS bins,COUNT(DISTINCT i.ware_bin_id) AS occupied,
+        100*COUNT(DISTINCT i.ware_bin_id)/NULLIF(COUNT(DISTINCT b.ware_bin_id),0) AS share
+        FROM b_warehouse w JOIN b_ware_zone z ON z.warehouse_id=w.warehouse_id
+        JOIN b_ware_bin b ON b.ware_zone_id=z.ware_zone_id AND b.warehouse_id=w.warehouse_id
+        LEFT JOIN w_stock_item i ON i.ware_bin_id=b.ware_bin_id AND i.warehouse_id=w.warehouse_id AND i.deleted=0 AND i.stock_qty>0
+        WHERE w.warehouse_id=#{q.warehouseId} AND w.deleted=0 AND z.deleted=0 AND b.deleted=0
+        <choose>
+            <when test="detail and kind == 'DISABLED'">AND (b.enabled=0 OR z.enabled=0) AND i.stock_item_id IS NOT NULL</when>
+            <otherwise>AND b.enabled=1 AND z.enabled=1 AND z.ware_zone_type IN ('STORAGE','PICKING')</otherwise>
+        </choose>
+        <if test="q.wareZoneId != null">AND z.ware_zone_id=#{q.wareZoneId}</if>
+        <if test="q.wareZoneType != null">AND z.ware_zone_type=#{q.wareZoneType}</if>
+        <if test="detail and kind == 'USED'">AND i.stock_item_id IS NOT NULL</if>
+        <if test="detail and kind == 'EMPTY'">AND i.stock_item_id IS NULL</if>
+        <if test="zones or detail">
+            GROUP BY z.ware_zone_id,z.ware_zone_type,z.ware_zone_code,z.ware_zone_name
+            <if test="detail">,b.ware_bin_id,b.ware_bin_code</if>
+            ORDER BY z.ware_zone_code <if test="detail">,b.ware_bin_code</if>
+        </if>
+    </select>
+
+</mapper>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutJobTaskItemMapper">
+    <select id="selectPageGrid" resultType="com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJobTaskItem">
+        SELECT i.*
+        FROM w_locout_job_task_item i
+        INNER JOIN w_locout_job h ON h.locout_job_id = i.locout_job_id AND h.deleted = 0
+        WHERE i.deleted = 0
+        <if test="query.pending == 'ALLOCATE'">AND h.locout_status IN (10,15,20,25) AND COALESCE(i.plan_qty,0) &lt; i.task_qty</if>
+        <if test="query.warehouseId != null">AND h.warehouse_id = #{query.warehouseId}</if>
+        <if test="query.locoutJobId != null">AND i.locout_job_id = #{query.locoutJobId}</if>
+        <if test="query.locoutJobNo != null">AND h.locout_job_no LIKE CONCAT('%', #{query.locoutJobNo}, '%')</if>
+        <if test="query.entrusterId != null">AND i.entruster_id = #{query.entrusterId}</if>
+        <if test="query.shipperId != null">AND i.shipper_id = #{query.shipperId}</if>
+        <if test="query.locoutStatus != null">AND i.locout_status = #{query.locoutStatus}</if>
+        <if test="query.batchNo != null">AND i.batch_no = #{query.batchNo}</if>
+        <if test="query.palletNo != null">AND i.pallet_no = #{query.palletNo}</if>
+        <if test="query.skuKeyword != null">
+            AND (i.sku_code LIKE CONCAT('%', #{query.skuKeyword}, '%')
+                OR i.sku_name LIKE CONCAT('%', #{query.skuKeyword}, '%'))
+        </if>
+        ORDER BY h.create_time DESC, i.locout_job_id, i.line_no
+    </select>
+</mapper>

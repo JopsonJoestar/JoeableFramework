@@ -1,0 +1,2406 @@
+{
+  "version": "2026.12.17",
+  "verifiedOn": "2026-12-17",
+  "items": [
+    {
+      "countryCode": "101",
+      "countryName": "阿富汗",
+      "countryNameEn": "Afghanistan",
+      "isoAlpha2": "AF",
+      "isoAlpha3": "AFG",
+      "isoNumeric": "004",
+      "common": false
+    },
+    {
+      "countryCode": "102",
+      "countryName": "巴林",
+      "countryNameEn": "Bahrain",
+      "isoAlpha2": "BH",
+      "isoAlpha3": "BHR",
+      "isoNumeric": "048",
+      "common": false
+    },
+    {
+      "countryCode": "103",
+      "countryName": "孟加拉国",
+      "countryNameEn": "Bangladesh",
+      "isoAlpha2": "BD",
+      "isoAlpha3": "BGD",
+      "isoNumeric": "050",
+      "common": true
+    },
+    {
+      "countryCode": "104",
+      "countryName": "不丹",
+      "countryNameEn": "Bhutan",
+      "isoAlpha2": "BT",
+      "isoAlpha3": "BTN",
+      "isoNumeric": "064",
+      "common": false
+    },
+    {
+      "countryCode": "105",
+      "countryName": "文莱",
+      "countryNameEn": "Brunei",
+      "isoAlpha2": "BN",
+      "isoAlpha3": "BRN",
+      "isoNumeric": "096",
+      "common": false
+    },
+    {
+      "countryCode": "106",
+      "countryName": "缅甸",
+      "countryNameEn": "Myanmar",
+      "isoAlpha2": "MM",
+      "isoAlpha3": "MMR",
+      "isoNumeric": "104",
+      "common": false
+    },
+    {
+      "countryCode": "107",
+      "countryName": "柬埔寨",
+      "countryNameEn": "Cambodia",
+      "isoAlpha2": "KH",
+      "isoAlpha3": "KHM",
+      "isoNumeric": "116",
+      "common": true
+    },
+    {
+      "countryCode": "108",
+      "countryName": "塞浦路斯",
+      "countryNameEn": "Cyprus",
+      "isoAlpha2": "CY",
+      "isoAlpha3": "CYP",
+      "isoNumeric": "196",
+      "common": false
+    },
+    {
+      "countryCode": "109",
+      "countryName": "朝鲜",
+      "countryNameEn": "Democratic People's Republic of Korea",
+      "isoAlpha2": "KP",
+      "isoAlpha3": "PRK",
+      "isoNumeric": "408",
+      "common": false
+    },
+    {
+      "countryCode": "110",
+      "countryName": "中国香港",
+      "countryNameEn": "Hong Kong，China",
+      "isoAlpha2": "HK",
+      "isoAlpha3": "HKG",
+      "isoNumeric": "344",
+      "common": true
+    },
+    {
+      "countryCode": "111",
+      "countryName": "印度",
+      "countryNameEn": "India",
+      "isoAlpha2": "IN",
+      "isoAlpha3": "IND",
+      "isoNumeric": "356",
+      "common": true
+    },
+    {
+      "countryCode": "112",
+      "countryName": "印度尼西亚",
+      "countryNameEn": "Indonesia",
+      "isoAlpha2": "ID",
+      "isoAlpha3": "IDN",
+      "isoNumeric": "360",
+      "common": true
+    },
+    {
+      "countryCode": "113",
+      "countryName": "伊朗",
+      "countryNameEn": "Iran",
+      "isoAlpha2": "IR",
+      "isoAlpha3": "IRN",
+      "isoNumeric": "364",
+      "common": false
+    },
+    {
+      "countryCode": "114",
+      "countryName": "伊拉克",
+      "countryNameEn": "Iraq",
+      "isoAlpha2": "IQ",
+      "isoAlpha3": "IRQ",
+      "isoNumeric": "368",
+      "common": false
+    },
+    {
+      "countryCode": "115",
+      "countryName": "以色列",
+      "countryNameEn": "Israel",
+      "isoAlpha2": "IL",
+      "isoAlpha3": "ISR",
+      "isoNumeric": "376",
+      "common": false
+    },
+    {
+      "countryCode": "116",
+      "countryName": "日本",
+      "countryNameEn": "Japan",
+      "isoAlpha2": "JP",
+      "isoAlpha3": "JPN",
+      "isoNumeric": "392",
+      "common": true
+    },
+    {
+      "countryCode": "117",
+      "countryName": "约旦",
+      "countryNameEn": "Jordan",
+      "isoAlpha2": "JO",
+      "isoAlpha3": "JOR",
+      "isoNumeric": "400",
+      "common": false
+    },
+    {
+      "countryCode": "118",
+      "countryName": "科威特",
+      "countryNameEn": "Kuwait",
+      "isoAlpha2": "KW",
+      "isoAlpha3": "KWT",
+      "isoNumeric": "414",
+      "common": false
+    },
+    {
+      "countryCode": "119",
+      "countryName": "老挝",
+      "countryNameEn": "Lao",
+      "isoAlpha2": "LA",
+      "isoAlpha3": "LAO",
+      "isoNumeric": "418",
+      "common": false
+    },
+    {
+      "countryCode": "120",
+      "countryName": "黎巴嫩",
+      "countryNameEn": "Lebanon",
+      "isoAlpha2": "LB",
+      "isoAlpha3": "LBN",
+      "isoNumeric": "422",
+      "common": false
+    },
+    {
+      "countryCode": "121",
+      "countryName": "中国澳门",
+      "countryNameEn": "Macao,China",
+      "isoAlpha2": "MO",
+      "isoAlpha3": "MAC",
+      "isoNumeric": "446",
+      "common": true
+    },
+    {
+      "countryCode": "122",
+      "countryName": "马来西亚",
+      "countryNameEn": "Malaysia",
+      "isoAlpha2": "MY",
+      "isoAlpha3": "MYS",
+      "isoNumeric": "458",
+      "common": true
+    },
+    {
+      "countryCode": "123",
+      "countryName": "马尔代夫",
+      "countryNameEn": "Maldives",
+      "isoAlpha2": "MV",
+      "isoAlpha3": "MDV",
+      "isoNumeric": "462",
+      "common": false
+    },
+    {
+      "countryCode": "124",
+      "countryName": "蒙古",
+      "countryNameEn": "Mongolia",
+      "isoAlpha2": "MN",
+      "isoAlpha3": "MNG",
+      "isoNumeric": "496",
+      "common": false
+    },
+    {
+      "countryCode": "125",
+      "countryName": "尼泊尔",
+      "countryNameEn": "Nepal",
+      "isoAlpha2": "NP",
+      "isoAlpha3": "NPL",
+      "isoNumeric": "524",
+      "common": false
+    },
+    {
+      "countryCode": "126",
+      "countryName": "阿曼",
+      "countryNameEn": "Oman",
+      "isoAlpha2": "OM",
+      "isoAlpha3": "OMN",
+      "isoNumeric": "512",
+      "common": false
+    },
+    {
+      "countryCode": "127",
+      "countryName": "巴基斯坦",
+      "countryNameEn": "Pakistan",
+      "isoAlpha2": "PK",
+      "isoAlpha3": "PAK",
+      "isoNumeric": "586",
+      "common": false
+    },
+    {
+      "countryCode": "128",
+      "countryName": "巴勒斯坦",
+      "countryNameEn": "Palestine",
+      "isoAlpha2": "PS",
+      "isoAlpha3": "PSE",
+      "isoNumeric": "275",
+      "common": false
+    },
+    {
+      "countryCode": "129",
+      "countryName": "菲律宾",
+      "countryNameEn": "Philippines",
+      "isoAlpha2": "PH",
+      "isoAlpha3": "PHL",
+      "isoNumeric": "608",
+      "common": true
+    },
+    {
+      "countryCode": "130",
+      "countryName": "卡塔尔",
+      "countryNameEn": "Qatar",
+      "isoAlpha2": "QA",
+      "isoAlpha3": "QAT",
+      "isoNumeric": "634",
+      "common": false
+    },
+    {
+      "countryCode": "131",
+      "countryName": "沙特阿拉伯",
+      "countryNameEn": "Saudi Arabia",
+      "isoAlpha2": "SA",
+      "isoAlpha3": "SAU",
+      "isoNumeric": "682",
+      "common": true
+    },
+    {
+      "countryCode": "132",
+      "countryName": "新加坡",
+      "countryNameEn": "Singapore",
+      "isoAlpha2": "SG",
+      "isoAlpha3": "SGP",
+      "isoNumeric": "702",
+      "common": true
+    },
+    {
+      "countryCode": "133",
+      "countryName": "韩国",
+      "countryNameEn": "Republic of Korea",
+      "isoAlpha2": "KR",
+      "isoAlpha3": "KOR",
+      "isoNumeric": "410",
+      "common": true
+    },
+    {
+      "countryCode": "134",
+      "countryName": "斯里兰卡",
+      "countryNameEn": "Sri Lanka",
+      "isoAlpha2": "LK",
+      "isoAlpha3": "LKA",
+      "isoNumeric": "144",
+      "common": false
+    },
+    {
+      "countryCode": "135",
+      "countryName": "叙利亚",
+      "countryNameEn": "Syria",
+      "isoAlpha2": "SY",
+      "isoAlpha3": "SYR",
+      "isoNumeric": "760",
+      "common": false
+    },
+    {
+      "countryCode": "136",
+      "countryName": "泰国",
+      "countryNameEn": "Thailand",
+      "isoAlpha2": "TH",
+      "isoAlpha3": "THA",
+      "isoNumeric": "764",
+      "common": true
+    },
+    {
+      "countryCode": "137",
+      "countryName": "土耳其",
+      "countryNameEn": "Türkiye",
+      "isoAlpha2": "TR",
+      "isoAlpha3": "TUR",
+      "isoNumeric": "792",
+      "common": true
+    },
+    {
+      "countryCode": "138",
+      "countryName": "阿联酋",
+      "countryNameEn": "United Arab Emirates",
+      "isoAlpha2": "AE",
+      "isoAlpha3": "ARE",
+      "isoNumeric": "784",
+      "common": true
+    },
+    {
+      "countryCode": "139",
+      "countryName": "也门",
+      "countryNameEn": "Yemen",
+      "isoAlpha2": "YE",
+      "isoAlpha3": "YEM",
+      "isoNumeric": "887",
+      "common": false
+    },
+    {
+      "countryCode": "141",
+      "countryName": "越南",
+      "countryNameEn": "Viet Nam",
+      "isoAlpha2": "VN",
+      "isoAlpha3": "VNM",
+      "isoNumeric": "704",
+      "common": true
+    },
+    {
+      "countryCode": "142",
+      "countryName": "中国",
+      "countryNameEn": "China",
+      "isoAlpha2": "CN",
+      "isoAlpha3": "CHN",
+      "isoNumeric": "156",
+      "common": true
+    },
+    {
+      "countryCode": "143",
+      "countryName": "中国台湾",
+      "countryNameEn": "Taiwan，China",
+      "isoAlpha2": "TW",
+      "isoAlpha3": "TWN",
+      "isoNumeric": "158",
+      "common": true
+    },
+    {
+      "countryCode": "144",
+      "countryName": "东帝汶",
+      "countryNameEn": "Timor-Leste",
+      "isoAlpha2": "TL",
+      "isoAlpha3": "TLS",
+      "isoNumeric": "626",
+      "common": false
+    },
+    {
+      "countryCode": "145",
+      "countryName": "哈萨克斯坦",
+      "countryNameEn": "Kazakhstan",
+      "isoAlpha2": "KZ",
+      "isoAlpha3": "KAZ",
+      "isoNumeric": "398",
+      "common": false
+    },
+    {
+      "countryCode": "146",
+      "countryName": "吉尔吉斯斯坦",
+      "countryNameEn": "Kyrgyzstan",
+      "isoAlpha2": "KG",
+      "isoAlpha3": "KGZ",
+      "isoNumeric": "417",
+      "common": false
+    },
+    {
+      "countryCode": "147",
+      "countryName": "塔吉克斯坦",
+      "countryNameEn": "Tajikistan",
+      "isoAlpha2": "TJ",
+      "isoAlpha3": "TJK",
+      "isoNumeric": "762",
+      "common": false
+    },
+    {
+      "countryCode": "148",
+      "countryName": "土库曼斯坦",
+      "countryNameEn": "Turkmenistan",
+      "isoAlpha2": "TM",
+      "isoAlpha3": "TKM",
+      "isoNumeric": "795",
+      "common": false
+    },
+    {
+      "countryCode": "149",
+      "countryName": "乌兹别克斯坦",
+      "countryNameEn": "Uzbekistan",
+      "isoAlpha2": "UZ",
+      "isoAlpha3": "UZB",
+      "isoNumeric": "860",
+      "common": false
+    },
+    {
+      "countryCode": "150",
+      "countryName": "格鲁吉亚",
+      "countryNameEn": "Georgia",
+      "isoAlpha2": "GE",
+      "isoAlpha3": "GEO",
+      "isoNumeric": "268",
+      "common": false
+    },
+    {
+      "countryCode": "151",
+      "countryName": "亚美尼亚",
+      "countryNameEn": "Armenia",
+      "isoAlpha2": "AM",
+      "isoAlpha3": "ARM",
+      "isoNumeric": "051",
+      "common": false
+    },
+    {
+      "countryCode": "152",
+      "countryName": "阿塞拜疆",
+      "countryNameEn": "Azerbai jan",
+      "isoAlpha2": "AZ",
+      "isoAlpha3": "AZE",
+      "isoNumeric": "031",
+      "common": false
+    },
+    {
+      "countryCode": "199",
+      "countryName": "亚洲其他国家(地区)",
+      "countryNameEn": "Other Asian Territories",
+      "common": false
+    },
+    {
+      "countryCode": "201",
+      "countryName": "阿尔及利亚",
+      "countryNameEn": "Algeria",
+      "isoAlpha2": "DZ",
+      "isoAlpha3": "DZA",
+      "isoNumeric": "012",
+      "common": false
+    },
+    {
+      "countryCode": "202",
+      "countryName": "安哥拉",
+      "countryNameEn": "Angola",
+      "isoAlpha2": "AO",
+      "isoAlpha3": "AGO",
+      "isoNumeric": "024",
+      "common": false
+    },
+    {
+      "countryCode": "203",
+      "countryName": "贝宁",
+      "countryNameEn": "Benin",
+      "isoAlpha2": "BJ",
+      "isoAlpha3": "BEN",
+      "isoNumeric": "204",
+      "common": false
+    },
+    {
+      "countryCode": "204",
+      "countryName": "博茨瓦纳",
+      "countryNameEn": "Botswana",
+      "isoAlpha2": "BW",
+      "isoAlpha3": "BWA",
+      "isoNumeric": "072",
+      "common": false
+    },
+    {
+      "countryCode": "205",
+      "countryName": "布隆迪",
+      "countryNameEn": "Burundi",
+      "isoAlpha2": "BI",
+      "isoAlpha3": "BDI",
+      "isoNumeric": "108",
+      "common": false
+    },
+    {
+      "countryCode": "206",
+      "countryName": "喀麦隆",
+      "countryNameEn": "Cameroon",
+      "isoAlpha2": "CM",
+      "isoAlpha3": "CMR",
+      "isoNumeric": "120",
+      "common": false
+    },
+    {
+      "countryCode": "207",
+      "countryName": "加那利群岛",
+      "countryNameEn": "Canary Islands",
+      "common": false
+    },
+    {
+      "countryCode": "208",
+      "countryName": "佛得角",
+      "countryNameEn": "Cabo Verde",
+      "isoAlpha2": "CV",
+      "isoAlpha3": "CPV",
+      "isoNumeric": "132",
+      "common": false
+    },
+    {
+      "countryCode": "209",
+      "countryName": "中非",
+      "countryNameEn": "Central African Republic",
+      "isoAlpha2": "CF",
+      "isoAlpha3": "CAF",
+      "isoNumeric": "140",
+      "common": false
+    },
+    {
+      "countryCode": "210",
+      "countryName": "塞卜泰(休达)",
+      "countryNameEn": "Ceuta",
+      "common": false
+    },
+    {
+      "countryCode": "211",
+      "countryName": "乍得",
+      "countryNameEn": "Chad",
+      "isoAlpha2": "TD",
+      "isoAlpha3": "TCD",
+      "isoNumeric": "148",
+      "common": false
+    },
+    {
+      "countryCode": "212",
+      "countryName": "科摩罗",
+      "countryNameEn": "Comoros",
+      "isoAlpha2": "KM",
+      "isoAlpha3": "COM",
+      "isoNumeric": "174",
+      "common": false
+    },
+    {
+      "countryCode": "213",
+      "countryName": "刚果共和国",
+      "countryNameEn": "Congo",
+      "isoAlpha2": "CG",
+      "isoAlpha3": "COG",
+      "isoNumeric": "178",
+      "common": false
+    },
+    {
+      "countryCode": "214",
+      "countryName": "吉布提",
+      "countryNameEn": "Djibouti",
+      "isoAlpha2": "DJ",
+      "isoAlpha3": "DJI",
+      "isoNumeric": "262",
+      "common": false
+    },
+    {
+      "countryCode": "215",
+      "countryName": "埃及",
+      "countryNameEn": "Egypt",
+      "isoAlpha2": "EG",
+      "isoAlpha3": "EGY",
+      "isoNumeric": "818",
+      "common": false
+    },
+    {
+      "countryCode": "216",
+      "countryName": "赤道几内亚",
+      "countryNameEn": "Equatorial Guinea",
+      "isoAlpha2": "GQ",
+      "isoAlpha3": "GNQ",
+      "isoNumeric": "226",
+      "common": false
+    },
+    {
+      "countryCode": "217",
+      "countryName": "埃塞俄比亚",
+      "countryNameEn": "Ethiopia",
+      "isoAlpha2": "ET",
+      "isoAlpha3": "ETH",
+      "isoNumeric": "231",
+      "common": false
+    },
+    {
+      "countryCode": "218",
+      "countryName": "加蓬",
+      "countryNameEn": "Gabon",
+      "isoAlpha2": "GA",
+      "isoAlpha3": "GAB",
+      "isoNumeric": "266",
+      "common": false
+    },
+    {
+      "countryCode": "219",
+      "countryName": "冈比亚",
+      "countryNameEn": "Gambia",
+      "isoAlpha2": "GM",
+      "isoAlpha3": "GMB",
+      "isoNumeric": "270",
+      "common": false
+    },
+    {
+      "countryCode": "220",
+      "countryName": "加纳",
+      "countryNameEn": "Ghana",
+      "isoAlpha2": "GH",
+      "isoAlpha3": "GHA",
+      "isoNumeric": "288",
+      "common": false
+    },
+    {
+      "countryCode": "221",
+      "countryName": "几内亚",
+      "countryNameEn": "Guinea",
+      "isoAlpha2": "GN",
+      "isoAlpha3": "GIN",
+      "isoNumeric": "324",
+      "common": false
+    },
+    {
+      "countryCode": "222",
+      "countryName": "几内亚比绍",
+      "countryNameEn": "Guinea-Bissau",
+      "isoAlpha2": "GW",
+      "isoAlpha3": "GNB",
+      "isoNumeric": "624",
+      "common": false
+    },
+    {
+      "countryCode": "223",
+      "countryName": "科特迪瓦",
+      "countryNameEn": "Côte d'Ivoire",
+      "isoAlpha2": "CI",
+      "isoAlpha3": "CIV",
+      "isoNumeric": "384",
+      "common": false
+    },
+    {
+      "countryCode": "224",
+      "countryName": "肯尼亚",
+      "countryNameEn": "Kenya",
+      "isoAlpha2": "KE",
+      "isoAlpha3": "KEN",
+      "isoNumeric": "404",
+      "common": false
+    },
+    {
+      "countryCode": "225",
+      "countryName": "利比里亚",
+      "countryNameEn": "Liberia",
+      "isoAlpha2": "LR",
+      "isoAlpha3": "LBR",
+      "isoNumeric": "430",
+      "common": false
+    },
+    {
+      "countryCode": "226",
+      "countryName": "利比亚",
+      "countryNameEn": "Libya",
+      "isoAlpha2": "LY",
+      "isoAlpha3": "LBY",
+      "isoNumeric": "434",
+      "common": false
+    },
+    {
+      "countryCode": "227",
+      "countryName": "马达加斯加",
+      "countryNameEn": "Madagascar",
+      "isoAlpha2": "MG",
+      "isoAlpha3": "MDG",
+      "isoNumeric": "450",
+      "common": false
+    },
+    {
+      "countryCode": "228",
+      "countryName": "马拉维",
+      "countryNameEn": "Malawi",
+      "isoAlpha2": "MW",
+      "isoAlpha3": "MWI",
+      "isoNumeric": "454",
+      "common": false
+    },
+    {
+      "countryCode": "229",
+      "countryName": "马里",
+      "countryNameEn": "Mali",
+      "isoAlpha2": "ML",
+      "isoAlpha3": "MLI",
+      "isoNumeric": "466",
+      "common": false
+    },
+    {
+      "countryCode": "230",
+      "countryName": "毛里塔尼亚",
+      "countryNameEn": "Mauritania",
+      "isoAlpha2": "MR",
+      "isoAlpha3": "MRT",
+      "isoNumeric": "478",
+      "common": false
+    },
+    {
+      "countryCode": "231",
+      "countryName": "毛里求斯",
+      "countryNameEn": "Mauritius",
+      "isoAlpha2": "MU",
+      "isoAlpha3": "MUS",
+      "isoNumeric": "480",
+      "common": false
+    },
+    {
+      "countryCode": "232",
+      "countryName": "摩洛哥",
+      "countryNameEn": "Morocco",
+      "isoAlpha2": "MA",
+      "isoAlpha3": "MAR",
+      "isoNumeric": "504",
+      "common": false
+    },
+    {
+      "countryCode": "233",
+      "countryName": "莫桑比克",
+      "countryNameEn": "Mozambique",
+      "isoAlpha2": "MZ",
+      "isoAlpha3": "MOZ",
+      "isoNumeric": "508",
+      "common": false
+    },
+    {
+      "countryCode": "234",
+      "countryName": "纳米比亚",
+      "countryNameEn": "Namibia",
+      "isoAlpha2": "NA",
+      "isoAlpha3": "NAM",
+      "isoNumeric": "516",
+      "common": false
+    },
+    {
+      "countryCode": "235",
+      "countryName": "尼日尔",
+      "countryNameEn": "Niger",
+      "isoAlpha2": "NE",
+      "isoAlpha3": "NER",
+      "isoNumeric": "562",
+      "common": false
+    },
+    {
+      "countryCode": "236",
+      "countryName": "尼日利亚",
+      "countryNameEn": "Nigeria",
+      "isoAlpha2": "NG",
+      "isoAlpha3": "NGA",
+      "isoNumeric": "566",
+      "common": false
+    },
+    {
+      "countryCode": "237",
+      "countryName": "留尼汪",
+      "countryNameEn": "Réunion",
+      "isoAlpha2": "RE",
+      "isoAlpha3": "REU",
+      "isoNumeric": "638",
+      "common": false
+    },
+    {
+      "countryCode": "238",
+      "countryName": "卢旺达",
+      "countryNameEn": "Rwanda",
+      "isoAlpha2": "RW",
+      "isoAlpha3": "RWA",
+      "isoNumeric": "646",
+      "common": false
+    },
+    {
+      "countryCode": "239",
+      "countryName": "圣多美和普林西比",
+      "countryNameEn": "Sao Tome and Principe",
+      "isoAlpha2": "ST",
+      "isoAlpha3": "STP",
+      "isoNumeric": "678",
+      "common": false
+    },
+    {
+      "countryCode": "240",
+      "countryName": "塞内加尔",
+      "countryNameEn": "Senegal",
+      "isoAlpha2": "SN",
+      "isoAlpha3": "SEN",
+      "isoNumeric": "686",
+      "common": false
+    },
+    {
+      "countryCode": "241",
+      "countryName": "塞舌尔",
+      "countryNameEn": "Seychelles",
+      "isoAlpha2": "SC",
+      "isoAlpha3": "SYC",
+      "isoNumeric": "690",
+      "common": false
+    },
+    {
+      "countryCode": "242",
+      "countryName": "塞拉利昂",
+      "countryNameEn": "Sierra Leone",
+      "isoAlpha2": "SL",
+      "isoAlpha3": "SLE",
+      "isoNumeric": "694",
+      "common": false
+    },
+    {
+      "countryCode": "243",
+      "countryName": "索马里",
+      "countryNameEn": "Somalia",
+      "isoAlpha2": "SO",
+      "isoAlpha3": "SOM",
+      "isoNumeric": "706",
+      "common": false
+    },
+    {
+      "countryCode": "244",
+      "countryName": "南非",
+      "countryNameEn": "South Africa",
+      "isoAlpha2": "ZA",
+      "isoAlpha3": "ZAF",
+      "isoNumeric": "710",
+      "common": true
+    },
+    {
+      "countryCode": "245",
+      "countryName": "西撒哈拉",
+      "countryNameEn": "Western Sahara",
+      "isoAlpha2": "EH",
+      "isoAlpha3": "ESH",
+      "isoNumeric": "732",
+      "common": false
+    },
+    {
+      "countryCode": "246",
+      "countryName": "苏丹",
+      "countryNameEn": "Sudan",
+      "isoAlpha2": "SD",
+      "isoAlpha3": "SDN",
+      "isoNumeric": "729",
+      "common": false
+    },
+    {
+      "countryCode": "247",
+      "countryName": "坦桑尼亚",
+      "countryNameEn": "Tanzania",
+      "isoAlpha2": "TZ",
+      "isoAlpha3": "TZA",
+      "isoNumeric": "834",
+      "common": false
+    },
+    {
+      "countryCode": "248",
+      "countryName": "多哥",
+      "countryNameEn": "Togo",
+      "isoAlpha2": "TG",
+      "isoAlpha3": "TGO",
+      "isoNumeric": "768",
+      "common": false
+    },
+    {
+      "countryCode": "249",
+      "countryName": "突尼斯",
+      "countryNameEn": "Tunisia",
+      "isoAlpha2": "TN",
+      "isoAlpha3": "TUN",
+      "isoNumeric": "788",
+      "common": false
+    },
+    {
+      "countryCode": "250",
+      "countryName": "乌干达",
+      "countryNameEn": "Uganda",
+      "isoAlpha2": "UG",
+      "isoAlpha3": "UGA",
+      "isoNumeric": "800",
+      "common": false
+    },
+    {
+      "countryCode": "251",
+      "countryName": "布基纳法索",
+      "countryNameEn": "Burkina Faso",
+      "isoAlpha2": "BF",
+      "isoAlpha3": "BFA",
+      "isoNumeric": "854",
+      "common": false
+    },
+    {
+      "countryCode": "252",
+      "countryName": "刚果民主共和国",
+      "countryNameEn": "Democratic Republic of Congo",
+      "isoAlpha2": "CD",
+      "isoAlpha3": "COD",
+      "isoNumeric": "180",
+      "common": false
+    },
+    {
+      "countryCode": "253",
+      "countryName": "赞比亚",
+      "countryNameEn": "Zambia",
+      "isoAlpha2": "ZM",
+      "isoAlpha3": "ZMB",
+      "isoNumeric": "894",
+      "common": false
+    },
+    {
+      "countryCode": "254",
+      "countryName": "津巴布韦",
+      "countryNameEn": "Zimbabwe",
+      "isoAlpha2": "ZW",
+      "isoAlpha3": "ZWE",
+      "isoNumeric": "716",
+      "common": false
+    },
+    {
+      "countryCode": "255",
+      "countryName": "莱索托",
+      "countryNameEn": "Lesotho",
+      "isoAlpha2": "LS",
+      "isoAlpha3": "LSO",
+      "isoNumeric": "426",
+      "common": false
+    },
+    {
+      "countryCode": "256",
+      "countryName": "梅利利亚",
+      "countryNameEn": "Melilla",
+      "common": false
+    },
+    {
+      "countryCode": "257",
+      "countryName": "斯威士兰",
+      "countryNameEn": "Swaziland",
+      "isoAlpha2": "SZ",
+      "isoAlpha3": "SWZ",
+      "isoNumeric": "748",
+      "common": false
+    },
+    {
+      "countryCode": "258",
+      "countryName": "厄立特里亚",
+      "countryNameEn": "Eritrea",
+      "isoAlpha2": "ER",
+      "isoAlpha3": "ERI",
+      "isoNumeric": "232",
+      "common": false
+    },
+    {
+      "countryCode": "259",
+      "countryName": "马约特",
+      "countryNameEn": "Mayotte",
+      "isoAlpha2": "YT",
+      "isoAlpha3": "MYT",
+      "isoNumeric": "175",
+      "common": false
+    },
+    {
+      "countryCode": "260",
+      "countryName": "南苏丹",
+      "countryNameEn": "South Sudan",
+      "isoAlpha2": "SS",
+      "isoAlpha3": "SSD",
+      "isoNumeric": "728",
+      "common": false
+    },
+    {
+      "countryCode": "261",
+      "countryName": "法属南方领地",
+      "countryNameEn": "French Southern Territories",
+      "isoAlpha2": "TF",
+      "isoAlpha3": "ATF",
+      "isoNumeric": "260",
+      "common": false
+    },
+    {
+      "countryCode": "262",
+      "countryName": "英属印度洋领地",
+      "countryNameEn": "British Indian Ocean Territory",
+      "isoAlpha2": "IO",
+      "isoAlpha3": "IOT",
+      "isoNumeric": "086",
+      "common": false
+    },
+    {
+      "countryCode": "263",
+      "countryName": "圣赫勒拿",
+      "countryNameEn": "Saint Helena",
+      "isoAlpha2": "SH",
+      "isoAlpha3": "SHN",
+      "isoNumeric": "654",
+      "common": false
+    },
+    {
+      "countryCode": "299",
+      "countryName": "非洲其他国家(地区)",
+      "countryNameEn": "Other African Territories",
+      "common": false
+    },
+    {
+      "countryCode": "301",
+      "countryName": "比利时",
+      "countryNameEn": "Belgium",
+      "isoAlpha2": "BE",
+      "isoAlpha3": "BEL",
+      "isoNumeric": "056",
+      "common": true
+    },
+    {
+      "countryCode": "302",
+      "countryName": "丹麦",
+      "countryNameEn": "Denmark",
+      "isoAlpha2": "DK",
+      "isoAlpha3": "DNK",
+      "isoNumeric": "208",
+      "common": false
+    },
+    {
+      "countryCode": "303",
+      "countryName": "英国",
+      "countryNameEn": "United Kingdom",
+      "isoAlpha2": "GB",
+      "isoAlpha3": "GBR",
+      "isoNumeric": "826",
+      "common": true
+    },
+    {
+      "countryCode": "304",
+      "countryName": "德国",
+      "countryNameEn": "Germany",
+      "isoAlpha2": "DE",
+      "isoAlpha3": "DEU",
+      "isoNumeric": "276",
+      "common": true
+    },
+    {
+      "countryCode": "305",
+      "countryName": "法国",
+      "countryNameEn": "France",
+      "isoAlpha2": "FR",
+      "isoAlpha3": "FRA",
+      "isoNumeric": "250",
+      "common": true
+    },
+    {
+      "countryCode": "306",
+      "countryName": "爱尔兰",
+      "countryNameEn": "Ireland",
+      "isoAlpha2": "IE",
+      "isoAlpha3": "IRL",
+      "isoNumeric": "372",
+      "common": false
+    },
+    {
+      "countryCode": "307",
+      "countryName": "意大利",
+      "countryNameEn": "Italy",
+      "isoAlpha2": "IT",
+      "isoAlpha3": "ITA",
+      "isoNumeric": "380",
+      "common": true
+    },
+    {
+      "countryCode": "308",
+      "countryName": "卢森堡",
+      "countryNameEn": "Luxembourg",
+      "isoAlpha2": "LU",
+      "isoAlpha3": "LUX",
+      "isoNumeric": "442",
+      "common": false
+    },
+    {
+      "countryCode": "309",
+      "countryName": "荷兰",
+      "countryNameEn": "Netherlands",
+      "isoAlpha2": "NL",
+      "isoAlpha3": "NLD",
+      "isoNumeric": "528",
+      "common": true
+    },
+    {
+      "countryCode": "310",
+      "countryName": "希腊",
+      "countryNameEn": "Greece",
+      "isoAlpha2": "GR",
+      "isoAlpha3": "GRC",
+      "isoNumeric": "300",
+      "common": false
+    },
+    {
+      "countryCode": "311",
+      "countryName": "葡萄牙",
+      "countryNameEn": "Portugal",
+      "isoAlpha2": "PT",
+      "isoAlpha3": "PRT",
+      "isoNumeric": "620",
+      "common": false
+    },
+    {
+      "countryCode": "312",
+      "countryName": "西班牙",
+      "countryNameEn": "Spain",
+      "isoAlpha2": "ES",
+      "isoAlpha3": "ESP",
+      "isoNumeric": "724",
+      "common": true
+    },
+    {
+      "countryCode": "313",
+      "countryName": "阿尔巴尼亚",
+      "countryNameEn": "Albania",
+      "isoAlpha2": "AL",
+      "isoAlpha3": "ALB",
+      "isoNumeric": "008",
+      "common": false
+    },
+    {
+      "countryCode": "314",
+      "countryName": "安道尔",
+      "countryNameEn": "Andorra",
+      "isoAlpha2": "AD",
+      "isoAlpha3": "AND",
+      "isoNumeric": "020",
+      "common": false
+    },
+    {
+      "countryCode": "315",
+      "countryName": "奥地利",
+      "countryNameEn": "Austria",
+      "isoAlpha2": "AT",
+      "isoAlpha3": "AUT",
+      "isoNumeric": "040",
+      "common": false
+    },
+    {
+      "countryCode": "316",
+      "countryName": "保加利亚",
+      "countryNameEn": "Bulgaria",
+      "isoAlpha2": "BG",
+      "isoAlpha3": "BGR",
+      "isoNumeric": "100",
+      "common": false
+    },
+    {
+      "countryCode": "318",
+      "countryName": "芬兰",
+      "countryNameEn": "Finland",
+      "isoAlpha2": "FI",
+      "isoAlpha3": "FIN",
+      "isoNumeric": "246",
+      "common": false
+    },
+    {
+      "countryCode": "320",
+      "countryName": "直布罗陀",
+      "countryNameEn": "Gibraltar",
+      "isoAlpha2": "GI",
+      "isoAlpha3": "GIB",
+      "isoNumeric": "292",
+      "common": false
+    },
+    {
+      "countryCode": "321",
+      "countryName": "匈牙利",
+      "countryNameEn": "Hungary",
+      "isoAlpha2": "HU",
+      "isoAlpha3": "HUN",
+      "isoNumeric": "348",
+      "common": false
+    },
+    {
+      "countryCode": "322",
+      "countryName": "冰岛",
+      "countryNameEn": "Iceland",
+      "isoAlpha2": "IS",
+      "isoAlpha3": "ISL",
+      "isoNumeric": "352",
+      "common": false
+    },
+    {
+      "countryCode": "323",
+      "countryName": "列支敦士登",
+      "countryNameEn": "Liechtenstein",
+      "isoAlpha2": "LI",
+      "isoAlpha3": "LIE",
+      "isoNumeric": "438",
+      "common": false
+    },
+    {
+      "countryCode": "324",
+      "countryName": "马耳他",
+      "countryNameEn": "Malta",
+      "isoAlpha2": "MT",
+      "isoAlpha3": "MLT",
+      "isoNumeric": "470",
+      "common": false
+    },
+    {
+      "countryCode": "325",
+      "countryName": "摩纳哥",
+      "countryNameEn": "Monaco",
+      "isoAlpha2": "MC",
+      "isoAlpha3": "MCO",
+      "isoNumeric": "492",
+      "common": false
+    },
+    {
+      "countryCode": "326",
+      "countryName": "挪威",
+      "countryNameEn": "Norway",
+      "isoAlpha2": "NO",
+      "isoAlpha3": "NOR",
+      "isoNumeric": "578",
+      "common": false
+    },
+    {
+      "countryCode": "327",
+      "countryName": "波兰",
+      "countryNameEn": "Poland",
+      "isoAlpha2": "PL",
+      "isoAlpha3": "POL",
+      "isoNumeric": "616",
+      "common": true
+    },
+    {
+      "countryCode": "328",
+      "countryName": "罗马尼亚",
+      "countryNameEn": "Romania",
+      "isoAlpha2": "RO",
+      "isoAlpha3": "ROU",
+      "isoNumeric": "642",
+      "common": false
+    },
+    {
+      "countryCode": "329",
+      "countryName": "圣马力诺",
+      "countryNameEn": "San Marino",
+      "isoAlpha2": "SM",
+      "isoAlpha3": "SMR",
+      "isoNumeric": "674",
+      "common": false
+    },
+    {
+      "countryCode": "330",
+      "countryName": "瑞典",
+      "countryNameEn": "Sweden",
+      "isoAlpha2": "SE",
+      "isoAlpha3": "SWE",
+      "isoNumeric": "752",
+      "common": false
+    },
+    {
+      "countryCode": "331",
+      "countryName": "瑞士",
+      "countryNameEn": "Switzerland",
+      "isoAlpha2": "CH",
+      "isoAlpha3": "CHE",
+      "isoNumeric": "756",
+      "common": true
+    },
+    {
+      "countryCode": "334",
+      "countryName": "爱沙尼亚",
+      "countryNameEn": "Estonia",
+      "isoAlpha2": "EE",
+      "isoAlpha3": "EST",
+      "isoNumeric": "233",
+      "common": false
+    },
+    {
+      "countryCode": "335",
+      "countryName": "拉脱维亚",
+      "countryNameEn": "Latvia",
+      "isoAlpha2": "LV",
+      "isoAlpha3": "LVA",
+      "isoNumeric": "428",
+      "common": false
+    },
+    {
+      "countryCode": "336",
+      "countryName": "立陶宛",
+      "countryNameEn": "Lithuania",
+      "isoAlpha2": "LT",
+      "isoAlpha3": "LTU",
+      "isoNumeric": "440",
+      "common": false
+    },
+    {
+      "countryCode": "337",
+      "countryName": "格鲁吉亚",
+      "countryNameEn": "Georgia",
+      "isoAlpha2": "GE",
+      "isoAlpha3": "GEO",
+      "isoNumeric": "268",
+      "common": false
+    },
+    {
+      "countryCode": "338",
+      "countryName": "亚美尼亚",
+      "countryNameEn": "Armenia",
+      "isoAlpha2": "AM",
+      "isoAlpha3": "ARM",
+      "isoNumeric": "051",
+      "common": false
+    },
+    {
+      "countryCode": "339",
+      "countryName": "阿塞拜疆",
+      "countryNameEn": "Azerbai jan",
+      "isoAlpha2": "AZ",
+      "isoAlpha3": "AZE",
+      "isoNumeric": "031",
+      "common": false
+    },
+    {
+      "countryCode": "340",
+      "countryName": "白俄罗斯",
+      "countryNameEn": "Belarus",
+      "isoAlpha2": "BY",
+      "isoAlpha3": "BLR",
+      "isoNumeric": "112",
+      "common": false
+    },
+    {
+      "countryCode": "343",
+      "countryName": "摩尔多瓦",
+      "countryNameEn": "Moldova",
+      "isoAlpha2": "MD",
+      "isoAlpha3": "MDA",
+      "isoNumeric": "498",
+      "common": false
+    },
+    {
+      "countryCode": "344",
+      "countryName": "俄罗斯",
+      "countryNameEn": "Russia",
+      "isoAlpha2": "RU",
+      "isoAlpha3": "RUS",
+      "isoNumeric": "643",
+      "common": true
+    },
+    {
+      "countryCode": "347",
+      "countryName": "乌克兰",
+      "countryNameEn": "Ukraine",
+      "isoAlpha2": "UA",
+      "isoAlpha3": "UKR",
+      "isoNumeric": "804",
+      "common": false
+    },
+    {
+      "countryCode": "349",
+      "countryName": "塞尔维亚和黑山",
+      "common": false
+    },
+    {
+      "countryCode": "350",
+      "countryName": "斯洛文尼亚",
+      "countryNameEn": "Slovenia",
+      "isoAlpha2": "SI",
+      "isoAlpha3": "SVN",
+      "isoNumeric": "705",
+      "common": false
+    },
+    {
+      "countryCode": "351",
+      "countryName": "克罗地亚",
+      "countryNameEn": "Croatia",
+      "isoAlpha2": "HR",
+      "isoAlpha3": "HRV",
+      "isoNumeric": "191",
+      "common": false
+    },
+    {
+      "countryCode": "352",
+      "countryName": "捷克",
+      "countryNameEn": "Czechia（Czech Republic）",
+      "isoAlpha2": "CZ",
+      "isoAlpha3": "CZE",
+      "isoNumeric": "203",
+      "common": false
+    },
+    {
+      "countryCode": "353",
+      "countryName": "斯洛伐克",
+      "countryNameEn": "Slovakia",
+      "isoAlpha2": "SK",
+      "isoAlpha3": "SVK",
+      "isoNumeric": "703",
+      "common": false
+    },
+    {
+      "countryCode": "354",
+      "countryName": "北马其顿",
+      "countryNameEn": "North Macedonia",
+      "isoAlpha2": "MK",
+      "isoAlpha3": "MKD",
+      "isoNumeric": "807",
+      "common": false
+    },
+    {
+      "countryCode": "355",
+      "countryName": "波斯尼亚和黑塞哥维那",
+      "countryNameEn": "Bosnia and Herzegovina",
+      "isoAlpha2": "BA",
+      "isoAlpha3": "BIH",
+      "isoNumeric": "070",
+      "common": false
+    },
+    {
+      "countryCode": "356",
+      "countryName": "梵蒂冈",
+      "countryNameEn": "Holy See",
+      "isoAlpha2": "VA",
+      "isoAlpha3": "VAT",
+      "isoNumeric": "336",
+      "common": false
+    },
+    {
+      "countryCode": "357",
+      "countryName": "法罗群岛",
+      "countryNameEn": "Faroe Islands",
+      "isoAlpha2": "FO",
+      "isoAlpha3": "FRO",
+      "isoNumeric": "234",
+      "common": false
+    },
+    {
+      "countryCode": "358",
+      "countryName": "塞尔维亚",
+      "countryNameEn": "Serbia",
+      "isoAlpha2": "RS",
+      "isoAlpha3": "SRB",
+      "isoNumeric": "688",
+      "common": false
+    },
+    {
+      "countryCode": "359",
+      "countryName": "黑山",
+      "countryNameEn": "Montenegro",
+      "isoAlpha2": "ME",
+      "isoAlpha3": "MNE",
+      "isoNumeric": "499",
+      "common": false
+    },
+    {
+      "countryCode": "360",
+      "countryName": "奥兰群岛",
+      "countryNameEn": "Aland Islands",
+      "isoAlpha2": "AX",
+      "isoAlpha3": "ALA",
+      "isoNumeric": "248",
+      "common": false
+    },
+    {
+      "countryCode": "361",
+      "countryName": "格恩西",
+      "countryNameEn": "Guernsey",
+      "isoAlpha2": "GG",
+      "isoAlpha3": "GGY",
+      "isoNumeric": "831",
+      "common": false
+    },
+    {
+      "countryCode": "362",
+      "countryName": "马恩岛",
+      "countryNameEn": "Isle of Man",
+      "isoAlpha2": "IM",
+      "isoAlpha3": "IMN",
+      "isoNumeric": "833",
+      "common": false
+    },
+    {
+      "countryCode": "363",
+      "countryName": "泽西",
+      "countryNameEn": "Jersey",
+      "isoAlpha2": "JE",
+      "isoAlpha3": "JEY",
+      "isoNumeric": "832",
+      "common": false
+    },
+    {
+      "countryCode": "364",
+      "countryName": "斯瓦尔巴群岛和扬马延岛",
+      "countryNameEn": "Svalbard and Jan Mayen Islands",
+      "isoAlpha2": "SJ",
+      "isoAlpha3": "SJM",
+      "isoNumeric": "744",
+      "common": false
+    },
+    {
+      "countryCode": "399",
+      "countryName": "欧洲其他国家(地区)",
+      "countryNameEn": "Other European Territories",
+      "common": false
+    },
+    {
+      "countryCode": "401",
+      "countryName": "安提瓜和巴布达",
+      "countryNameEn": "Antigua & Barbuda",
+      "isoAlpha2": "AG",
+      "isoAlpha3": "ATG",
+      "isoNumeric": "028",
+      "common": false
+    },
+    {
+      "countryCode": "402",
+      "countryName": "阿根廷",
+      "countryNameEn": "Argentina",
+      "isoAlpha2": "AR",
+      "isoAlpha3": "ARG",
+      "isoNumeric": "032",
+      "common": false
+    },
+    {
+      "countryCode": "403",
+      "countryName": "阿鲁巴",
+      "countryNameEn": "Aruba",
+      "isoAlpha2": "AW",
+      "isoAlpha3": "ABW",
+      "isoNumeric": "533",
+      "common": false
+    },
+    {
+      "countryCode": "404",
+      "countryName": "巴哈马",
+      "countryNameEn": "Bahamas",
+      "isoAlpha2": "BS",
+      "isoAlpha3": "BHS",
+      "isoNumeric": "044",
+      "common": false
+    },
+    {
+      "countryCode": "405",
+      "countryName": "巴巴多斯",
+      "countryNameEn": "Barbados",
+      "isoAlpha2": "BB",
+      "isoAlpha3": "BRB",
+      "isoNumeric": "052",
+      "common": false
+    },
+    {
+      "countryCode": "406",
+      "countryName": "伯利兹",
+      "countryNameEn": "Belize",
+      "isoAlpha2": "BZ",
+      "isoAlpha3": "BLZ",
+      "isoNumeric": "084",
+      "common": false
+    },
+    {
+      "countryCode": "408",
+      "countryName": "玻利维亚",
+      "countryNameEn": "Bolivia",
+      "isoAlpha2": "BO",
+      "isoAlpha3": "BOL",
+      "isoNumeric": "068",
+      "common": false
+    },
+    {
+      "countryCode": "409",
+      "countryName": "博内尔",
+      "countryNameEn": "Bonaire",
+      "common": false
+    },
+    {
+      "countryCode": "410",
+      "countryName": "巴西",
+      "countryNameEn": "Brazil",
+      "isoAlpha2": "BR",
+      "isoAlpha3": "BRA",
+      "isoNumeric": "076",
+      "common": true
+    },
+    {
+      "countryCode": "411",
+      "countryName": "开曼群岛",
+      "countryNameEn": "Cayman Islands",
+      "isoAlpha2": "KY",
+      "isoAlpha3": "CYM",
+      "isoNumeric": "136",
+      "common": false
+    },
+    {
+      "countryCode": "412",
+      "countryName": "智利",
+      "countryNameEn": "Chile",
+      "isoAlpha2": "CL",
+      "isoAlpha3": "CHL",
+      "isoNumeric": "152",
+      "common": true
+    },
+    {
+      "countryCode": "413",
+      "countryName": "哥伦比亚",
+      "countryNameEn": "Colombia",
+      "isoAlpha2": "CO",
+      "isoAlpha3": "COL",
+      "isoNumeric": "170",
+      "common": false
+    },
+    {
+      "countryCode": "414",
+      "countryName": "多米尼克",
+      "countryNameEn": "Dominica",
+      "isoAlpha2": "DM",
+      "isoAlpha3": "DMA",
+      "isoNumeric": "212",
+      "common": false
+    },
+    {
+      "countryCode": "415",
+      "countryName": "哥斯达黎加",
+      "countryNameEn": "Costa Rica",
+      "isoAlpha2": "CR",
+      "isoAlpha3": "CRI",
+      "isoNumeric": "188",
+      "common": false
+    },
+    {
+      "countryCode": "416",
+      "countryName": "古巴",
+      "countryNameEn": "Cuba",
+      "isoAlpha2": "CU",
+      "isoAlpha3": "CUB",
+      "isoNumeric": "192",
+      "common": false
+    },
+    {
+      "countryCode": "417",
+      "countryName": "库拉索",
+      "countryNameEn": "Curacao",
+      "isoAlpha2": "CW",
+      "isoAlpha3": "CUW",
+      "isoNumeric": "531",
+      "common": false
+    },
+    {
+      "countryCode": "418",
+      "countryName": "多米尼加",
+      "countryNameEn": "Dominican Republic",
+      "isoAlpha2": "DO",
+      "isoAlpha3": "DOM",
+      "isoNumeric": "214",
+      "common": false
+    },
+    {
+      "countryCode": "419",
+      "countryName": "厄瓜多尔",
+      "countryNameEn": "Ecuador",
+      "isoAlpha2": "EC",
+      "isoAlpha3": "ECU",
+      "isoNumeric": "218",
+      "common": false
+    },
+    {
+      "countryCode": "420",
+      "countryName": "法属圭亚那",
+      "countryNameEn": "French Guiana",
+      "isoAlpha2": "GF",
+      "isoAlpha3": "GUF",
+      "isoNumeric": "254",
+      "common": false
+    },
+    {
+      "countryCode": "421",
+      "countryName": "格林纳达",
+      "countryNameEn": "Grenada",
+      "isoAlpha2": "GD",
+      "isoAlpha3": "GRD",
+      "isoNumeric": "308",
+      "common": false
+    },
+    {
+      "countryCode": "422",
+      "countryName": "瓜德罗普",
+      "countryNameEn": "Guadeloupe",
+      "isoAlpha2": "GP",
+      "isoAlpha3": "GLP",
+      "isoNumeric": "312",
+      "common": false
+    },
+    {
+      "countryCode": "423",
+      "countryName": "危地马拉",
+      "countryNameEn": "Guatemala",
+      "isoAlpha2": "GT",
+      "isoAlpha3": "GTM",
+      "isoNumeric": "320",
+      "common": false
+    },
+    {
+      "countryCode": "424",
+      "countryName": "圭亚那",
+      "countryNameEn": "Guyana",
+      "isoAlpha2": "GY",
+      "isoAlpha3": "GUY",
+      "isoNumeric": "328",
+      "common": false
+    },
+    {
+      "countryCode": "425",
+      "countryName": "海地",
+      "countryNameEn": "Haiti",
+      "isoAlpha2": "HT",
+      "isoAlpha3": "HTI",
+      "isoNumeric": "332",
+      "common": false
+    },
+    {
+      "countryCode": "426",
+      "countryName": "洪都拉斯",
+      "countryNameEn": "Honduras",
+      "isoAlpha2": "HN",
+      "isoAlpha3": "HND",
+      "isoNumeric": "340",
+      "common": false
+    },
+    {
+      "countryCode": "427",
+      "countryName": "牙买加",
+      "countryNameEn": "Jamaica",
+      "isoAlpha2": "JM",
+      "isoAlpha3": "JAM",
+      "isoNumeric": "388",
+      "common": false
+    },
+    {
+      "countryCode": "428",
+      "countryName": "马提尼克",
+      "countryNameEn": "Martinique",
+      "isoAlpha2": "MQ",
+      "isoAlpha3": "MTQ",
+      "isoNumeric": "474",
+      "common": false
+    },
+    {
+      "countryCode": "429",
+      "countryName": "墨西哥",
+      "countryNameEn": "Mexico",
+      "isoAlpha2": "MX",
+      "isoAlpha3": "MEX",
+      "isoNumeric": "484",
+      "common": true
+    },
+    {
+      "countryCode": "430",
+      "countryName": "蒙特塞拉特",
+      "countryNameEn": "Montserrat",
+      "isoAlpha2": "MS",
+      "isoAlpha3": "MSR",
+      "isoNumeric": "500",
+      "common": false
+    },
+    {
+      "countryCode": "431",
+      "countryName": "尼加拉瓜",
+      "countryNameEn": "Nicaragua",
+      "isoAlpha2": "NI",
+      "isoAlpha3": "NIC",
+      "isoNumeric": "558",
+      "common": false
+    },
+    {
+      "countryCode": "432",
+      "countryName": "巴拿马",
+      "countryNameEn": "Panama",
+      "isoAlpha2": "PA",
+      "isoAlpha3": "PAN",
+      "isoNumeric": "591",
+      "common": false
+    },
+    {
+      "countryCode": "433",
+      "countryName": "巴拉圭",
+      "countryNameEn": "Paraguay",
+      "isoAlpha2": "PY",
+      "isoAlpha3": "PRY",
+      "isoNumeric": "600",
+      "common": false
+    },
+    {
+      "countryCode": "434",
+      "countryName": "秘鲁",
+      "countryNameEn": "Peru",
+      "isoAlpha2": "PE",
+      "isoAlpha3": "PER",
+      "isoNumeric": "604",
+      "common": false
+    },
+    {
+      "countryCode": "435",
+      "countryName": "波多黎各",
+      "countryNameEn": "Puerto Rico",
+      "isoAlpha2": "PR",
+      "isoAlpha3": "PRI",
+      "isoNumeric": "630",
+      "common": false
+    },
+    {
+      "countryCode": "436",
+      "countryName": "萨巴",
+      "countryNameEn": "Saba",
+      "common": false
+    },
+    {
+      "countryCode": "437",
+      "countryName": "圣卢西亚",
+      "countryNameEn": "Saint Lucia",
+      "isoAlpha2": "LC",
+      "isoAlpha3": "LCA",
+      "isoNumeric": "662",
+      "common": false
+    },
+    {
+      "countryCode": "438",
+      "countryName": "法属圣马丁",
+      "countryNameEn": "Saint Martin (French Part)",
+      "isoAlpha2": "MF",
+      "isoAlpha3": "MAF",
+      "isoNumeric": "663",
+      "common": false
+    },
+    {
+      "countryCode": "439",
+      "countryName": "圣文森特和格林纳丁斯",
+      "countryNameEn": "Saint Vincent and the Grenadines",
+      "isoAlpha2": "VC",
+      "isoAlpha3": "VCT",
+      "isoNumeric": "670",
+      "common": false
+    },
+    {
+      "countryCode": "440",
+      "countryName": "萨尔瓦多",
+      "countryNameEn": "El Salvador",
+      "isoAlpha2": "SV",
+      "isoAlpha3": "SLV",
+      "isoNumeric": "222",
+      "common": false
+    },
+    {
+      "countryCode": "441",
+      "countryName": "苏里南",
+      "countryNameEn": "Suriname",
+      "isoAlpha2": "SR",
+      "isoAlpha3": "SUR",
+      "isoNumeric": "740",
+      "common": false
+    },
+    {
+      "countryCode": "442",
+      "countryName": "特立尼达和多巴哥",
+      "countryNameEn": "Trinidad and Tobago",
+      "isoAlpha2": "TT",
+      "isoAlpha3": "TTO",
+      "isoNumeric": "780",
+      "common": false
+    },
+    {
+      "countryCode": "443",
+      "countryName": "特克斯和凯科斯群岛",
+      "countryNameEn": "Turks and Caicos Islands",
+      "isoAlpha2": "TC",
+      "isoAlpha3": "TCA",
+      "isoNumeric": "796",
+      "common": false
+    },
+    {
+      "countryCode": "444",
+      "countryName": "乌拉圭",
+      "countryNameEn": "Uruguay",
+      "isoAlpha2": "UY",
+      "isoAlpha3": "URY",
+      "isoNumeric": "858",
+      "common": false
+    },
+    {
+      "countryCode": "445",
+      "countryName": "委内瑞拉",
+      "countryNameEn": "Venezuela",
+      "isoAlpha2": "VE",
+      "isoAlpha3": "VEN",
+      "isoNumeric": "862",
+      "common": false
+    },
+    {
+      "countryCode": "446",
+      "countryName": "英属维尔京群岛",
+      "countryNameEn": "British Virgin Islands",
+      "isoAlpha2": "VG",
+      "isoAlpha3": "VGB",
+      "isoNumeric": "092",
+      "common": false
+    },
+    {
+      "countryCode": "447",
+      "countryName": "圣基茨和尼维斯",
+      "countryNameEn": "Saint Kitts and Nevis",
+      "isoAlpha2": "KN",
+      "isoAlpha3": "KNA",
+      "isoNumeric": "659",
+      "common": false
+    },
+    {
+      "countryCode": "448",
+      "countryName": "圣皮埃尔和密克隆",
+      "countryNameEn": "Saint.Pierre and Miquelon",
+      "isoAlpha2": "PM",
+      "isoAlpha3": "SPM",
+      "isoNumeric": "666",
+      "common": false
+    },
+    {
+      "countryCode": "449",
+      "countryName": "博纳尔，圣俄斯塔休斯和萨巴",
+      "countryNameEn": "Bonaire, Sint Eustatius and Saba",
+      "isoAlpha2": "BQ",
+      "isoAlpha3": "BES",
+      "isoNumeric": "535",
+      "common": false
+    },
+    {
+      "countryCode": "450",
+      "countryName": "圣巴泰勒米",
+      "countryNameEn": "Saint Barthélemy",
+      "isoAlpha2": "BL",
+      "isoAlpha3": "BLM",
+      "isoNumeric": "652",
+      "common": false
+    },
+    {
+      "countryCode": "451",
+      "countryName": "布维岛",
+      "countryNameEn": "Bouvet Island",
+      "isoAlpha2": "BV",
+      "isoAlpha3": "BVT",
+      "isoNumeric": "074",
+      "common": false
+    },
+    {
+      "countryCode": "452",
+      "countryName": "福克兰群岛（马尔维纳斯）",
+      "countryNameEn": "Falkland Islands (Malvinas)",
+      "isoAlpha2": "FK",
+      "isoAlpha3": "FLK",
+      "isoNumeric": "238",
+      "common": false
+    },
+    {
+      "countryCode": "453",
+      "countryName": "南乔治亚岛和南桑德韦奇岛",
+      "countryNameEn": "South Georgia and the South Sandwich Islands",
+      "isoAlpha2": "GS",
+      "isoAlpha3": "SGS",
+      "isoNumeric": "239",
+      "common": false
+    },
+    {
+      "countryCode": "454",
+      "countryName": "荷属圣马丁",
+      "countryNameEn": "Sint Maarten (Dutch part)",
+      "isoAlpha2": "SX",
+      "isoAlpha3": "SXM",
+      "isoNumeric": "534",
+      "common": false
+    },
+    {
+      "countryCode": "455",
+      "countryName": "美属维尔京群岛",
+      "countryNameEn": "United States Virgin Islands",
+      "isoAlpha2": "VI",
+      "isoAlpha3": "VIR",
+      "isoNumeric": "850",
+      "common": false
+    },
+    {
+      "countryCode": "456",
+      "countryName": "安圭拉",
+      "countryNameEn": "Anguilla",
+      "isoAlpha2": "AI",
+      "isoAlpha3": "AIA",
+      "isoNumeric": "660",
+      "common": false
+    },
+    {
+      "countryCode": "499",
+      "countryName": "拉丁美洲其他国家(地区)",
+      "countryNameEn": "Other Latin American Territories",
+      "common": false
+    },
+    {
+      "countryCode": "501",
+      "countryName": "加拿大",
+      "countryNameEn": "Canada",
+      "isoAlpha2": "CA",
+      "isoAlpha3": "CAN",
+      "isoNumeric": "124",
+      "common": true
+    },
+    {
+      "countryCode": "502",
+      "countryName": "美国",
+      "countryNameEn": "United States",
+      "isoAlpha2": "US",
+      "isoAlpha3": "USA",
+      "isoNumeric": "840",
+      "common": true
+    },
+    {
+      "countryCode": "503",
+      "countryName": "格陵兰",
+      "countryNameEn": "Greenland",
+      "isoAlpha2": "GL",
+      "isoAlpha3": "GRL",
+      "isoNumeric": "304",
+      "common": false
+    },
+    {
+      "countryCode": "504",
+      "countryName": "百慕大",
+      "countryNameEn": "Bermuda",
+      "isoAlpha2": "BM",
+      "isoAlpha3": "BMU",
+      "isoNumeric": "060",
+      "common": false
+    },
+    {
+      "countryCode": "505",
+      "countryName": "圣皮埃尔和密克隆",
+      "countryNameEn": "Saint.Pierre and Miquelon",
+      "isoAlpha2": "PM",
+      "isoAlpha3": "SPM",
+      "isoNumeric": "666",
+      "common": false
+    },
+    {
+      "countryCode": "599",
+      "countryName": "北美洲其他国家(地区)",
+      "countryNameEn": "Other North American Territories",
+      "common": false
+    },
+    {
+      "countryCode": "601",
+      "countryName": "澳大利亚",
+      "countryNameEn": "Australia",
+      "isoAlpha2": "AU",
+      "isoAlpha3": "AUS",
+      "isoNumeric": "036",
+      "common": true
+    },
+    {
+      "countryCode": "602",
+      "countryName": "库克群岛",
+      "countryNameEn": "Cook Islands",
+      "isoAlpha2": "CK",
+      "isoAlpha3": "COK",
+      "isoNumeric": "184",
+      "common": false
+    },
+    {
+      "countryCode": "603",
+      "countryName": "斐济",
+      "countryNameEn": "Fiji",
+      "isoAlpha2": "FJ",
+      "isoAlpha3": "FJI",
+      "isoNumeric": "242",
+      "common": false
+    },
+    {
+      "countryCode": "604",
+      "countryName": "盖比群岛",
+      "countryNameEn": "Gambier Islands",
+      "common": false
+    },
+    {
+      "countryCode": "605",
+      "countryName": "马克萨斯群岛",
+      "countryNameEn": "Marquesas Islands",
+      "common": false
+    },
+    {
+      "countryCode": "606",
+      "countryName": "瑙鲁",
+      "countryNameEn": "Naoero",
+      "isoAlpha2": "NR",
+      "isoAlpha3": "NRU",
+      "isoNumeric": "520",
+      "common": false
+    },
+    {
+      "countryCode": "607",
+      "countryName": "新喀里多尼亚",
+      "countryNameEn": "New Caledonia",
+      "isoAlpha2": "NC",
+      "isoAlpha3": "NCL",
+      "isoNumeric": "540",
+      "common": false
+    },
+    {
+      "countryCode": "608",
+      "countryName": "瓦努阿图",
+      "countryNameEn": "Vanuatu",
+      "isoAlpha2": "VU",
+      "isoAlpha3": "VUT",
+      "isoNumeric": "548",
+      "common": false
+    },
+    {
+      "countryCode": "609",
+      "countryName": "新西兰",
+      "countryNameEn": "New Zealand",
+      "isoAlpha2": "NZ",
+      "isoAlpha3": "NZL",
+      "isoNumeric": "554",
+      "common": true
+    },
+    {
+      "countryCode": "610",
+      "countryName": "诺福克岛",
+      "countryNameEn": "Norfolk Island",
+      "isoAlpha2": "NF",
+      "isoAlpha3": "NFK",
+      "isoNumeric": "574",
+      "common": false
+    },
+    {
+      "countryCode": "611",
+      "countryName": "巴布亚新几内亚",
+      "countryNameEn": "Papua New Guinea",
+      "isoAlpha2": "PG",
+      "isoAlpha3": "PNG",
+      "isoNumeric": "598",
+      "common": false
+    },
+    {
+      "countryCode": "612",
+      "countryName": "社会群岛",
+      "countryNameEn": "Society Islands",
+      "common": false
+    },
+    {
+      "countryCode": "613",
+      "countryName": "所罗门群岛",
+      "countryNameEn": "Solomon Islands",
+      "isoAlpha2": "SB",
+      "isoAlpha3": "SLB",
+      "isoNumeric": "090",
+      "common": false
+    },
+    {
+      "countryCode": "614",
+      "countryName": "汤加",
+      "countryNameEn": "Tonga",
+      "isoAlpha2": "TO",
+      "isoAlpha3": "TON",
+      "isoNumeric": "776",
+      "common": false
+    },
+    {
+      "countryCode": "615",
+      "countryName": "土阿莫土群岛",
+      "countryNameEn": "Tuamotu Islands",
+      "common": false
+    },
+    {
+      "countryCode": "616",
+      "countryName": "土布艾群岛",
+      "countryNameEn": "Tubai Islands",
+      "common": false
+    },
+    {
+      "countryCode": "617",
+      "countryName": "萨摩亚",
+      "countryNameEn": "Samoa",
+      "isoAlpha2": "WS",
+      "isoAlpha3": "WSM",
+      "isoNumeric": "882",
+      "common": false
+    },
+    {
+      "countryCode": "618",
+      "countryName": "基里巴斯",
+      "countryNameEn": "Kiribati",
+      "isoAlpha2": "KI",
+      "isoAlpha3": "KIR",
+      "isoNumeric": "296",
+      "common": false
+    },
+    {
+      "countryCode": "619",
+      "countryName": "图瓦卢",
+      "countryNameEn": "Tuvalu",
+      "isoAlpha2": "TV",
+      "isoAlpha3": "TUV",
+      "isoNumeric": "798",
+      "common": false
+    },
+    {
+      "countryCode": "620",
+      "countryName": "密克罗尼西亚联邦",
+      "countryNameEn": "The Federated States of Micronesia",
+      "isoAlpha2": "FM",
+      "isoAlpha3": "FSM",
+      "isoNumeric": "583",
+      "common": false
+    },
+    {
+      "countryCode": "621",
+      "countryName": "马绍尔群岛",
+      "countryNameEn": "Marshall Islands",
+      "isoAlpha2": "MH",
+      "isoAlpha3": "MHL",
+      "isoNumeric": "584",
+      "common": false
+    },
+    {
+      "countryCode": "622",
+      "countryName": "帕劳",
+      "countryNameEn": "Palau",
+      "isoAlpha2": "PW",
+      "isoAlpha3": "PLW",
+      "isoNumeric": "585",
+      "common": false
+    },
+    {
+      "countryCode": "623",
+      "countryName": "法属波利尼西亚",
+      "countryNameEn": "French Polynesia",
+      "isoAlpha2": "PF",
+      "isoAlpha3": "PYF",
+      "isoNumeric": "258",
+      "common": false
+    },
+    {
+      "countryCode": "625",
+      "countryName": "瓦利斯和富图纳",
+      "countryNameEn": "Wallis and Futuna",
+      "isoAlpha2": "WF",
+      "isoAlpha3": "WLF",
+      "isoNumeric": "876",
+      "common": false
+    },
+    {
+      "countryCode": "626",
+      "countryName": "美属萨摩亚",
+      "countryNameEn": "American Samoa",
+      "isoAlpha2": "AS",
+      "isoAlpha3": "ASM",
+      "isoNumeric": "016",
+      "common": false
+    },
+    {
+      "countryCode": "627",
+      "countryName": "科科斯（基林）群岛",
+      "countryNameEn": "Cocos (Keeling) Islands",
+      "isoAlpha2": "CC",
+      "isoAlpha3": "CCK",
+      "isoNumeric": "166",
+      "common": false
+    },
+    {
+      "countryCode": "628",
+      "countryName": "圣诞岛",
+      "countryNameEn": "Christmas Island",
+      "isoAlpha2": "CX",
+      "isoAlpha3": "CXR",
+      "isoNumeric": "162",
+      "common": false
+    },
+    {
+      "countryCode": "629",
+      "countryName": "关岛",
+      "countryNameEn": "Guam",
+      "isoAlpha2": "GU",
+      "isoAlpha3": "GUM",
+      "isoNumeric": "316",
+      "common": false
+    },
+    {
+      "countryCode": "630",
+      "countryName": "赫德岛和麦克唐纳岛",
+      "countryNameEn": "Heard Island and McDonald Islands",
+      "isoAlpha2": "HM",
+      "isoAlpha3": "HMD",
+      "isoNumeric": "334",
+      "common": false
+    },
+    {
+      "countryCode": "631",
+      "countryName": "北马里亚纳群岛",
+      "countryNameEn": "Northern Mariana Islands",
+      "isoAlpha2": "MP",
+      "isoAlpha3": "MNP",
+      "isoNumeric": "580",
+      "common": false
+    },
+    {
+      "countryCode": "632",
+      "countryName": "纽埃",
+      "countryNameEn": "Niue",
+      "isoAlpha2": "NU",
+      "isoAlpha3": "NIU",
+      "isoNumeric": "570",
+      "common": false
+    },
+    {
+      "countryCode": "633",
+      "countryName": "皮特凯恩",
+      "countryNameEn": "Pitcairn",
+      "isoAlpha2": "PN",
+      "isoAlpha3": "PCN",
+      "isoNumeric": "612",
+      "common": false
+    },
+    {
+      "countryCode": "634",
+      "countryName": "托克劳",
+      "countryNameEn": "Tokelau",
+      "isoAlpha2": "TK",
+      "isoAlpha3": "TKL",
+      "isoNumeric": "772",
+      "common": false
+    },
+    {
+      "countryCode": "635",
+      "countryName": "美国本土外小岛屿",
+      "countryNameEn": "United States Minor Outlying Islands",
+      "isoAlpha2": "UM",
+      "isoAlpha3": "UMI",
+      "isoNumeric": "581",
+      "common": false
+    },
+    {
+      "countryCode": "699",
+      "countryName": "大洋洲其他国家(地区)",
+      "countryNameEn": "Other Oceanian Territories",
+      "common": false
+    },
+    {
+      "countryCode": "700",
+      "countryName": "南极洲",
+      "countryNameEn": "Antarctica",
+      "isoAlpha2": "AQ",
+      "isoAlpha3": "ATA",
+      "isoNumeric": "010",
+      "common": false
+    },
+    {
+      "countryCode": "701",
+      "countryName": "国家（地区）不明",
+      "countryNameEn": "Countries（Territories）Unknown",
+      "common": false
+    },
+    {
+      "countryCode": "702",
+      "countryName": "联合国及机构和国际组织",
+      "countryNameEn": "UN and oth. int'l  org.",
+      "common": false
+    },
+    {
+      "countryCode": "801",
+      "countryName": "原产地不明（按相关成员最高税率）",
+      "common": false
+    },
+    {
+      "countryCode": "802",
+      "countryName": "原产地不明（按所有成员最高税率）",
+      "common": false
+    }
+  ]
+}

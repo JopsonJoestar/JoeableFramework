@@ -12,9 +12,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ClassUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -44,18 +44,22 @@ public class SysDictEnumRegistry {
                 errors.add("无效的字典定义：" + dict.code());
                 continue;
             }
-            List<IBaseEnum> items = Arrays.stream(type.getEnumConstants()).map(IBaseEnum.class::cast).toList();
-            var codes = new HashSet<String>();
-            for (IBaseEnum item : items) {
-                if (StrUtil.isBlank(item.getCode()) || item.getCode().length() > 100
+            // 明细表按文本键判重，选项接口从枚举取得原始编码类型。
+            var items = new LinkedHashMap<String, IBaseEnum<?>>();
+            for (Object constant : type.getEnumConstants()) {
+                var item = (IBaseEnum<?>) constant;
+                Object code = item.getCode();
+                String key = code instanceof Integer || code instanceof String ? code.toString() : null;
+                if (StrUtil.isBlank(key) || key.length() > 100
                         || StrUtil.isBlank(item.getLabel()) || item.getLabel().length() > 100
                         || !DictColorValidator.isSupported(item.getColor())
-                        || !codes.add(item.getCode())) {
+                        || items.putIfAbsent(key, item) != null) {
                     invalid.add(dict.code());
-                    errors.add(dict.code() + " 存在无效或重复的明细：" + item.getCode());
+                    errors.add(dict.code() + " 存在无效或重复的明细：" + code);
                 }
             }
-            if (found.putIfAbsent(dict.code(), new SysDictDefinition(dict.label(), items)) != null) {
+            var definition = new SysDictDefinition(dict.label(), Collections.unmodifiableMap(items));
+            if (found.putIfAbsent(dict.code(), definition) != null) {
                 invalid.add(dict.code());
                 errors.add("重复的内置字典编码：" + dict.code());
             }

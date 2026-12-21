@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutJobMapper">
+    <!-- 锁定仓库后查询，包含已逻辑删除的历史单号。按固定前缀精确匹配，仓库代码允许包含通配符。 -->
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT locout_job_no
+        FROM w_locout_job
+        WHERE LEFT(locout_job_no, CHAR_LENGTH(#{prefix})) = #{prefix}
+          AND CHAR_LENGTH(locout_job_no) = CHAR_LENGTH(#{prefix}) + 6
+        ORDER BY locout_job_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPageGrid" resultType="com.joeableframework.ecwms.modules.locout.domain.entity.LocoutJob">
+        <bind name="filterItems" value="query.pending != null or query.shipperId != null or query.skuKeyword != null or query.palletNo != null or query.batchNo != null or query.supplierId != null or query.barcode != null"/>
+        SELECT <if test="filterItems">DISTINCT</if> h.*
+        FROM w_locout_job h
+        <if test="filterItems">
+            INNER JOIN w_locout_job_task_item i ON i.locout_job_id = h.locout_job_id AND i.deleted = 0
+            <if test="query.barcode != null">
+                LEFT JOIN b_sku_barcode b ON b.sku_id = i.sku_id AND b.deleted = 0 AND b.barcode = #{query.barcode}
+            </if>
+        </if>
+        WHERE h.deleted = 0
+        <if test="query.pending != null">
+            <choose>
+                <when test="query.pending == 'ALLOCATE'">AND h.locout_status IN (10,15,20,25) AND COALESCE(i.plan_qty,0) &lt; i.task_qty</when>
+                <when test="query.pending == 'PICK'">AND h.locout_status IN (15,20,25) AND i.plan_qty > COALESCE(i.pick_qty,0)</when>
+                <when test="query.pending == 'REVIEW'">AND h.locout_status IN (30,45) AND i.pick_qty > COALESCE(i.review_qty,0)</when>
+                <when test="query.pending == 'LOAD'">AND h.locout_status IN (50,65) AND i.review_qty > COALESCE(i.load_qty,0)</when>
+            </choose>
+        </if>
+        <if test="query.locoutOrderId != null">AND h.locout_order_id = #{query.locoutOrderId}</if>
+        <if test="query.locoutJobNo != null">AND LOCATE(#{query.locoutJobNo}, h.locout_job_no) > 0</if>
+        <if test="query.warehouseId != null">AND h.warehouse_id = #{query.warehouseId}</if>
+        <if test="query.entrusterId != null">AND h.entruster_id = #{query.entrusterId}</if>
+        <if test="query.locoutType != null">AND h.locout_type = #{query.locoutType}</if>
+        <if test="query.locoutStatus != null">AND h.locout_status = #{query.locoutStatus}</if>
+        <if test="query.bonded != null">AND h.bonded = #{query.bonded}</if>
+        <if test="query.locoutOrderNo != null">AND LOCATE(#{query.locoutOrderNo}, h.locout_order_no) > 0</if>
+        <if test="query.customerOrderNo != null">AND LOCATE(#{query.customerOrderNo}, h.customer_order_no) > 0</if>
+        <if test="query.vehicleNo != null">AND LOCATE(#{query.vehicleNo}, h.vehicle_no) > 0</if>
+        <if test="query.sendingTimeStart != null">AND h.sending_time &gt;= #{query.sendingTimeStart}</if>
+        <if test="query.sendingTimeEnd != null">AND h.sending_time &lt; DATE_ADD(#{query.sendingTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="query.createTimeStart != null">AND h.create_time &gt;= #{query.createTimeStart}</if>
+        <if test="query.createTimeEnd != null">AND h.create_time &lt; DATE_ADD(#{query.createTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="query.auditTimeStart != null">AND h.audit_time &gt;= #{query.auditTimeStart}</if>
+        <if test="query.auditTimeEnd != null">AND h.audit_time &lt; DATE_ADD(#{query.auditTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="query.carrierId != null">AND h.carrier_id = #{query.carrierId}</if>
+        <if test="query.platformCode != null">AND LOCATE(#{query.platformCode}, h.platform_code) > 0</if>
+        <if test="query.platformOrderNo != null">AND LOCATE(#{query.platformOrderNo}, h.platform_order_no) > 0</if>
+        <if test="query.expressCode != null">AND LOCATE(#{query.expressCode}, h.express_code) > 0</if>
+        <if test="query.expressNo != null">AND LOCATE(#{query.expressNo}, h.express_no) > 0</if>
+        <if test="query.consigneeName != null">AND LOCATE(#{query.consigneeName}, h.consignee_name) > 0</if>
+        <if test="query.consigneeAddress != null">AND LOCATE(#{query.consigneeAddress}, h.consignee_address) > 0</if>
+        <if test="filterItems">
+            <if test="query.supplierId != null">AND i.supplier_id = #{query.supplierId}</if>
+            <if test="query.barcode != null">AND (i.barcode = #{query.barcode} OR b.sku_id IS NOT NULL)</if>
+            <if test="query.shipperId != null">AND i.shipper_id = #{query.shipperId}</if>
+            <if test="query.skuKeyword != null">
+                AND (LOCATE(#{query.skuKeyword}, i.sku_code) > 0 OR LOCATE(#{query.skuKeyword}, i.sku_name) > 0)
+            </if>
+            <if test="query.palletNo != null">AND LOCATE(#{query.palletNo}, i.pallet_no) > 0</if>
+            <if test="query.batchNo != null">AND LOCATE(#{query.batchNo}, i.batch_no) > 0</if>
+        </if>
+        ORDER BY h.create_time DESC, h.locout_job_id DESC
+    </select>
+</mapper>

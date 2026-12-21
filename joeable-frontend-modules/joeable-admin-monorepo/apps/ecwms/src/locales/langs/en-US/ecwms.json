@@ -1,7 +1,8 @@
 {
   "app": {
-    "description": "Sign in to access your organization’s workspace",
-    "name": "ECWMS Warehouse Management"
+    "description": "Warehouse operations and inventory control",
+    "name": "ECWMS Warehouse Management",
+    "loginTitle": "Sign in to ECWMS"
   },
   "workspace": {
     "analytics": "Analytics",
@@ -14,5 +15,6 @@
     "overview": "Dashboard",
     "shortcuts": "Shortcuts",
     "title": "Workspace"
-  }
+  },
+  "queryWarehouse": "Run a successful search for the selected warehouse before adding a record"
 }

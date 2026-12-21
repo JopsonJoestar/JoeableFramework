@@ -2,6 +2,12 @@ import type { SetupContext } from 'vue';
 
 import { createApp, h, nextTick, shallowRef } from 'vue';
 
+import { SysDictCode } from '@joeable/admin/api/basedata/sys-dict/model';
+import logging from '@joeable/admin/resources/logging.json';
+import config from '@joeable/admin/resources/rights.json';
+import { applicationKey } from '@joeable/core';
+import { requestClient } from '@joeable/core/api/request';
+import designer from '@joeable/designer/resources/designer.json';
 import { joeDictKey } from '@joeable/ui';
 import { message } from 'antdv-next';
 import {
@@ -14,12 +20,16 @@ import {
   vi,
 } from 'vitest';
 
-import { SysDictCode } from '../src/api/basedata/sys-dict/model';
-import { requestClient } from '../src/api/request';
-import basedata from '../src/resources/basedata.json';
-import logging from '../src/resources/logging.json';
-import config from '../src/resources/rights.json';
-import SysResImportModal from '../src/views/rights/sys-res/components/import-modal.vue';
+import SysResImportModal from '../../../packages/business/admin/src/views/rights/sys-res/components/import-modal.vue';
+import { application, basedata } from '../src/application';
+import analysis from '../src/resources/analysis.json';
+import cost from '../src/resources/cost.json';
+import locin from '../src/resources/locin.json';
+import locner from '../src/resources/locner.json';
+import locout from '../src/resources/locout.json';
+import pda from '../src/resources/pda.json';
+import rule from '../src/resources/rule.json';
+import stock from '../src/resources/stock.json';
 
 const request = vi.fn();
 vi.mock('@vben/hooks', () => ({ useAppConfig: () => ({ apiURL: '/api' }) }));
@@ -34,9 +44,9 @@ vi.mock('@vben/stores', () => ({
   useAccessStore: () => ({ accessToken: 'admin', isAccessChecked: true }),
 }));
 const auth = vi.hoisted(() => ({ expire: vi.fn(), initialize: vi.fn() }));
-vi.mock('#/store', () => ({ useAuthStore: () => auth }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
-vi.mock('#/adapter/form', () => ({
+vi.mock('@joeable/core/store', () => ({ useAuthStore: () => auth }));
+vi.mock('@joeable/core/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@joeable/core/adapter/form', () => ({
   useVbenForm: () => [
     {
       setup(
@@ -48,7 +58,7 @@ vi.mock('#/adapter/form', () => ({
     },
   ],
 }));
-vi.mock('#/adapter/vxe-table', () => ({
+vi.mock('@joeable/core/adapter/vxe-table', () => ({
   useVbenVxeGrid: () => {
     type Row = { path: string; message?: string };
     const rows = shallowRef<Row[]>([]);
@@ -171,7 +181,19 @@ describe('资源 JSON 导入', () => {
   let app: ReturnType<typeof createApp>;
   const allConfigs = {
     treeCode: config.treeCode,
-    children: [...config.children, ...basedata.children, ...logging.children],
+    children: [
+      ...analysis.children,
+      ...config.children,
+      ...designer.children,
+      ...basedata.children,
+      ...rule.children,
+      ...locin.children,
+      ...locner.children,
+      ...locout.children,
+      ...stock.children,
+      ...cost.children,
+      ...logging.children,
+    ],
   };
 
   async function click(label: string) {
@@ -199,6 +221,7 @@ describe('资源 JSON 导入', () => {
       treeLabel: treeCode === config.treeCode ? '网页后台' : '手持终端',
       onSaved: saved,
     });
+    app.provide(applicationKey, application);
     app.provide(joeDictKey, {
       items: new Map([
         [
@@ -224,13 +247,13 @@ describe('资源 JSON 导入', () => {
   });
   afterEach(() => app.unmount());
 
-  it('默认全选网页后台的三份配置，重复确认只合并提交一次，关闭结果后才刷新', async () => {
+  it('默认全选网页后台的十一份配置，重复确认只合并提交一次，关闭结果后才刷新', async () => {
     await nextTick();
     expect(
       container.querySelectorAll(
         '[data-mode="multiple"] [aria-pressed="true"]',
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(11);
     expect(request).not.toHaveBeenCalled();
     respond(0, { created: 37, skipped: 0, conflicts: 0, items: [] });
     await Promise.all([dialog.onConfirm(), dialog.onConfirm()]);
@@ -250,6 +273,14 @@ describe('资源 JSON 导入', () => {
 
   it('只保留权限管理时仍提交原配置，切换来源保留内置选择', async () => {
     await click('admin.sysRes.importGroups.baseData');
+    await click('rule.title');
+    await click('stock.inbound');
+    await click('stock.internal');
+    await click('stock.outbound');
+    await click('analysis.title');
+    await click('designer.area');
+    await click('stock.title');
+    await click('stock.cost');
     await click('admin.sysRes.importGroups.logging');
     await click('local');
     await click('builtin');
@@ -311,11 +342,23 @@ describe('资源 JSON 导入', () => {
     }
   });
 
-  it('当前树没有内置配置时直接选择本地文件', async () => {
+  it('手持端只导入本树的作业操作，不导入网页菜单', async () => {
     app.unmount();
     mount('SYS_RES_PDA_TREE');
+    await nextTick();
+    expect(container.textContent).toContain('stock.handheld');
+    respond(0, { created: 11, skipped: 0, conflicts: 0, items: [] });
+    await dialog.onConfirm();
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ data: JSON.stringify(pda) }),
+    );
+  });
+
+  it('当前树没有内置配置时直接选择本地文件', async () => {
+    app.unmount();
+    mount('NO_BUILTINS');
     expect(container.querySelector('[data-mode]')).toBeNull();
-    const data = { ...config, treeCode: 'SYS_RES_PDA_TREE' };
+    const data = { ...config, treeCode: 'NO_BUILTINS' };
     beforeUpload(new File([JSON.stringify(data)], 'pda.json'));
     respond(0, { created: 27, skipped: 0, conflicts: 0, items: [] });
     await dialog.onConfirm();

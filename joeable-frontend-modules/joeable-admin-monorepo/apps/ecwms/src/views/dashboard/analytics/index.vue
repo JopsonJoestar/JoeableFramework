@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { $t } from '#/locales';
+import { $t } from '@joeable/core/locales';
 </script>
 
 <template>

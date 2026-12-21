@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.SkuPackMapper">
+    <select id="selectPacks" resultType="com.joeableframework.ecwms.modules.pda.domain.dto.result.PdaPack">
+        SELECT sp.sku_id, p.pack_id, p.pack_name, lv.pack_level, bc.barcode,
+               CASE lv.pack_level WHEN 'MAIN' THEN 1 WHEN 'INNER' THEN p.inner_qty
+                    WHEN 'OUTER' THEN p.outer_qty ELSE p.pallet_qty END AS ratio,
+               CASE lv.pack_level WHEN 'MAIN' THEN p.main_unit WHEN 'INNER' THEN p.inner_unit
+                    WHEN 'OUTER' THEN p.outer_unit ELSE p.pallet_unit END AS unit
+        FROM b_sku_pack sp
+        INNER JOIN b_pack p ON p.pack_id = sp.pack_id AND p.deleted = 0 AND p.enabled = 1
+        CROSS JOIN (SELECT 'MAIN' AS pack_level UNION ALL SELECT 'INNER' UNION ALL SELECT 'OUTER' UNION ALL SELECT 'PALLET') lv
+        LEFT JOIN b_sku_barcode bc ON bc.sku_pack_id = sp.sku_pack_id AND bc.pack_level = lv.pack_level
+            AND bc.enabled = 1 AND bc.deleted = 0
+        WHERE sp.deleted = 0 AND sp.enabled = 1 AND sp.sku_id IN
+        <foreach item="id" collection="ids" open="(" separator="," close=")">#{id}</foreach>
+          AND (lv.pack_level = 'MAIN' OR (lv.pack_level = 'INNER' AND p.inner_qty IS NOT NULL)
+            OR (lv.pack_level = 'OUTER' AND p.outer_qty IS NOT NULL) OR (lv.pack_level = 'PALLET' AND p.pallet_qty IS NOT NULL))
+        ORDER BY sp.sku_id, p.pack_id, FIELD(lv.pack_level,'MAIN','INNER','OUTER','PALLET'), bc.barcode
+    </select>
+</mapper>

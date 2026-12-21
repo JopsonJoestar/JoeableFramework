@@ -1,11 +1,8 @@
 import { expect, it } from 'vitest';
 
-const bundles = import.meta.glob('../src/locales/langs/*/*.json', {
-  eager: true,
-  import: 'default',
-});
+import { application } from '../src/application';
 
-function messageParameters(locale: string) {
+async function messageParameters(locale: string) {
   const result: Record<string, string[]> = {};
   function visit(path: string, value: unknown) {
     if (typeof value === 'string') {
@@ -20,12 +17,27 @@ function messageParameters(locale: string) {
     }
   }
 
-  for (const name of ['common', 'admin', 'ecwms']) {
-    visit(name, bundles[`../src/locales/langs/${locale}/${name}.json`]);
+  const prefix = `./locales/langs/${locale}/`;
+  for (const [file, load] of Object.entries(application.locales)) {
+    if (!file.startsWith(prefix)) continue;
+    const name = file.slice(prefix.length, -'.json'.length);
+    const bundle = (await load()) as { default: unknown };
+    visit(name, bundle.default);
   }
+  expect(Object.keys(result)).toEqual(
+    expect.arrayContaining([
+      'account.login.username',
+      'common.action.add',
+      'admin.sysUser.title',
+      'designer.title',
+      application.login.formTitle,
+    ]),
+  );
   return result;
 }
 
-it('中英文的翻译键和每条文案的插值参数一致', () => {
-  expect(messageParameters('en-US')).toEqual(messageParameters('zh-CN'));
+it('中英文的翻译键和每条文案的插值参数一致', async () => {
+  expect(await messageParameters('en-US')).toEqual(
+    await messageParameters('zh-CN'),
+  );
 });

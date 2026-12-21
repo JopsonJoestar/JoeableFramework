@@ -9,6 +9,7 @@
 | `@core/` | 基础 SDK 和 UI 组件，不引入业务代码或业务包 |
 | `@core/base/` | 基础共享层，不引入其他工作区依赖 |
 | `@core/composables/src/use-simple-locale/` | 轻量语言切换能力 |
+| `business/` | [公共业务包](../architecture/integration.md#组装公共业务包)，由各应用按需组合 |
 | `effects/` | 处理依赖框架、组件库或浏览器状态的功能 |
 
 `effects/` 适合放置 Pinia 异步处理、浏览器偏好设置、导航与路由逻辑，以及和组件库耦合的[插件](../components/plugins.md)。本地存储的使用方式见[浏览器存储](./cache.md)。

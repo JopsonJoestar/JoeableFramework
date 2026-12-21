@@ -1,0 +1,39 @@
+{
+  "name": "@joeable/admin",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./files": "./src/api/basedata/sys-file/index.ts",
+    "./api/basedata/sys-dict": "./src/api/basedata/sys-dict/index.ts",
+    "./api/basedata/sys-dict/model": "./src/api/basedata/sys-dict/model.ts",
+    "./resources/*.json": "./src/resources/*.json"
+  },
+  "dependencies": {
+    "@joeable/core": "workspace:*",
+    "@joeable/ui": "workspace:*",
+    "@vben/common-ui": "workspace:*",
+    "@vben/icons": "workspace:*",
+    "@vben/locales": "workspace:*",
+    "@vben/preferences": "workspace:*",
+    "@vben/stores": "workspace:*",
+    "@vben/types": "workspace:*",
+    "@vben/utils": "workspace:*",
+    "@vueuse/core": "catalog:",
+    "antdv-next": "catalog:",
+    "dayjs": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@vben/hooks": "workspace:*",
+    "@vben/tsconfig": "workspace:*",
+    "@vue/compiler-sfc": "catalog:",
+    "pinia": "catalog:",
+    "vitest": "catalog:"
+  }
+}

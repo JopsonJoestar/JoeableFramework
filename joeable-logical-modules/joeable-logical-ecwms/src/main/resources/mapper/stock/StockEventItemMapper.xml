@@ -1,0 +1,643 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper">
+
+    <select id="selectEvents" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockRow">
+        SELECT <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.attributes"/>, <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.trace"/>, e.event_time, e.biz_no, e.reversed_event_id,
+               i.stock_event_id, i.stock_event_item_id, i.stock_item_id, i.stock_stage, i.qc_status, i.pallet_no,
+               b.ware_bin_code, i.change_type, i.before_used_qty, i.delta_used_qty, i.after_used_qty,
+               i.before_frozen_qty, i.delta_frozen_qty, i.after_frozen_qty, i.before_qty, i.after_qty, i.delta_qty, i.delta_piece, i.delta_area,
+               i.delta_volume, i.delta_gross_weight, i.delta_net_weight, e.operator_id AS create_id, e.create_time
+        FROM w_stock_event_item i
+        INNER JOIN w_stock_event e ON e.stock_event_id = i.stock_event_id
+        INNER JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id
+        LEFT JOIN b_ware_bin b ON b.ware_bin_id = i.ware_bin_id
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.owners"/>
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.barcodes"/>
+        WHERE 1 = 1
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.filters"/>
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockItemMapper.position"/>
+        <if test="q.bizNo != null">AND LOCATE(#{q.bizNo}, e.biz_no) &gt; 0</if>
+        <if test="q.changeType != null">AND i.change_type = #{q.changeType}</if>
+        ORDER BY e.event_time DESC, i.stock_event_id, i.line_no
+    </select>
+
+    <!-- 每次过账只取一个方向，按执行键合并明细。合拣还原实际作业，移仓按每次执行量。 -->
+    <select id="selectChargeActivities" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockChargeActivity">
+        SELECT CASE i.change_type WHEN 'RECEIVE' THEN 'RECEIVING' WHEN 'PUTAWAY' THEN 'PUTAWAY'
+                                  WHEN 'PLACE' THEN 'MOVING' WHEN 'PICK' THEN 'PICKING' ELSE 'LOADING' END AS node,
+               CASE WHEN a.locin_job_id IS NOT NULL THEN 'INBOUND' WHEN m.locner_move_id IS NOT NULL THEN 'MOVE'
+                    ELSE 'OUTBOUND' END AS job_type,
+               COALESCE(a.locin_job_id, m.locner_move_id, j.locout_job_id) AS job_id,
+               COALESCE(a.locin_job_no, m.locner_move_no, j.locout_job_no) AS job_no,
+               COALESCE(a.locin_status, m.locner_move_status, j.locout_status) AS job_status,
+               e.stock_event_id AS event_id, i.stock_event_item_id AS event_item_id, i.biz_item_id,
+               li.locout_load_item_id AS load_item_id, l.locout_load_no AS load_no,
+               CASE i.change_type WHEN 'RECEIVE' THEN act.receive_time WHEN 'LOAD' THEN l.load_time
+                                  WHEN 'PUTAWAY' THEN put.put_time WHEN 'PICK' THEN p.pick_time ELSE e.event_time END AS business_time,
+               COALESCE(a.carrier_id, l.carrier_id, j.carrier_id) AS carrier_id,
+               COALESCE(a.loading_team_id, j.loading_team_id) AS loading_team_id,
+               COALESCE(a.forklift_team_id, j.forklift_team_id) AS forklift_team_id,
+               COALESCE(a.crane_provider_id, j.crane_provider_id) AS crane_provider_id,
+               COALESCE(a.tally_company_id, j.tally_company_id) AS tally_company_id,
+               COALESCE(a.job_mode, j.job_mode) AS job_mode,
+               COALESCE(a.handling_mode, j.handling_mode) AS handling_mode,
+               a.container_no, i.pallet_no, ABS(i.delta_piece) AS piece, ABS(i.delta_qty) AS qty,
+               ABS(i.delta_net_weight) AS net_weight, ABS(i.delta_gross_weight) AS gross_weight, ABS(i.delta_volume) AS volume,
+               o.stock_origin_id, o.shipper_id, o.sku_cost_type, o.bonded, o.sku_id, o.sku_code, o.batch_no,
+               o.pack_id, o.pack_snapshot, o.qty_unit, o.piece_unit, o.volume_unit, o.weight_unit
+        FROM b_warehouse w
+        JOIN w_stock_event e ON e.warehouse_id = w.warehouse_id AND e.sys_org_code = w.sys_org_code
+        JOIN w_stock_event_item i ON i.stock_event_id = e.stock_event_id
+        LEFT JOIN w_stock_event reversed ON reversed.reversed_event_id = e.stock_event_id
+        JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id AND o.warehouse_id = e.warehouse_id
+        LEFT JOIN w_locin_job a ON e.biz_table = 'w_locin_job' AND a.locin_job_id = e.biz_id AND a.deleted = 0
+        LEFT JOIN w_locin_job_act_item act ON i.change_type = 'RECEIVE' AND act.locin_job_act_item_id = i.biz_item_id
+            AND act.locin_job_id = a.locin_job_id AND act.deleted = 0
+        LEFT JOIN w_locin_job_put_item put ON i.change_type = 'PUTAWAY' AND put.locin_job_put_item_id = i.biz_item_id
+            AND put.locin_job_id = a.locin_job_id AND put.deleted = 0
+        LEFT JOIN w_locner_move m ON e.biz_table = 'w_locner_move' AND m.locner_move_id = e.biz_id AND m.deleted = 0
+        LEFT JOIN w_locout_job_pick_item p ON i.change_type = 'PICK' AND p.locout_job_pick_item_id = i.biz_item_id
+            AND p.stock_event_id = e.stock_event_id AND p.cancel_time IS NULL AND p.deleted = 0
+        LEFT JOIN w_locout_load l ON e.biz_table = 'w_locout_load' AND l.locout_load_id = e.biz_id
+            AND l.stock_event_id = e.stock_event_id AND l.locout_status = 70 AND l.deleted = 0
+        LEFT JOIN w_locout_load_item li ON li.locout_load_item_id = i.biz_item_id AND li.locout_load_id = l.locout_load_id AND li.deleted = 0
+        LEFT JOIN w_locout_job j ON j.locout_job_id = COALESCE(li.locout_job_id, p.locout_job_id) AND j.deleted = 0
+        WHERE w.warehouse_id = #{warehouseId} AND w.deleted = 0 AND o.entruster_id = #{entrusterId}
+          AND e.reversed_event_id IS NULL AND reversed.stock_event_id IS NULL
+          AND ((i.change_type = 'RECEIVE' AND act.locin_status &gt; 0) OR (i.change_type = 'PUTAWAY' AND i.delta_qty &gt; 0 AND put.locin_status &gt; 0)
+            OR (i.change_type = 'PLACE' AND m.locner_move_status &gt; 0) OR (i.change_type IN ('PICK', 'LOAD') AND j.locout_status &gt; 0))
+        ORDER BY business_time, event_id, event_item_id
+    </select>
+
+    <!-- 使用仓库自然日。装车时间本身是仓库当地时间，其余时间按系统时区存储。 -->
+    <sql id="receiptTime">
+        CONVERT_TZ(o.receive_time, #{r.systemZone}, #{r.timeZone})
+    </sql>
+    <sql id="occurred">
+        CASE i.change_type WHEN 'RECEIVE' THEN o.receive_time
+             WHEN 'LOAD' THEN CONVERT_TZ(l.load_time, #{r.timeZone}, #{r.systemZone})
+             ELSE e.event_time END
+    </sql>
+    <sql id="expiry">
+        COALESCE(o.expiry_date, CASE o.expiry_type
+            WHEN 'PRODUCTION' THEN TIMESTAMPADD(DAY, o.expiry_days, o.production_date)
+            WHEN 'RECEIPT' THEN TIMESTAMPADD(DAY, o.expiry_days, DATE(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/>))
+        END)
+    </sql>
+    <sql id="expiryState">
+        CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/> IS NULL THEN 'UNKNOWN'
+             WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/> &lt; #{r.today} THEN 'EXPIRED'
+             WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/> = #{r.today} THEN 'TODAY'
+             WHEN DATEDIFF(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>, #{r.today}) &lt;= COALESCE(#{q.warningDays}, sk.expiry_warning_days, 30)
+             THEN 'WARNING' ELSE 'NORMAL' END
+    </sql>
+    <sql id="ageDays">
+        DATEDIFF(#{r.endDate}, DATE(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/>))
+    </sql>
+    <sql id="ageGroup">
+        CASE
+        <foreach collection="r.limits" item="limitDays" index="idx">
+            WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> &lt;= #{limitDays} THEN #{idx}
+        </foreach>
+        ELSE 5 END
+    </sql>
+    <sql id="metric">
+        <choose>
+            <when test="r.metric.name() == 'PIECE'">i.delta_piece</when>
+            <when test="r.metric.name() == 'NET'">i.delta_net_weight</when>
+            <when test="r.metric.name() == 'GROSS'">i.delta_gross_weight</when>
+            <when test="r.metric.name() == 'VOLUME'">i.delta_volume</when>
+            <otherwise>i.delta_qty</otherwise>
+        </choose>
+    </sql>
+    <sql id="balanceColumns">
+        , CASE WHEN COUNT(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &lt; #{r.startTime} AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &lt; #{r.startTime} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS opening
+        , CASE WHEN COUNT(CASE WHEN i.change_type = 'RECEIVE' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN i.change_type = 'RECEIVE' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS inbound
+        , CASE WHEN COUNT(CASE WHEN i.change_type = 'LOAD' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN i.change_type = 'LOAD' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} THEN -<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS outbound
+        , CASE WHEN COUNT(CASE WHEN i.change_type = 'GAIN' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN i.change_type = 'GAIN' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS gain
+        , CASE WHEN COUNT(CASE WHEN i.change_type = 'LOSS' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN i.change_type = 'LOSS' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime} THEN -<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS loss
+        , CASE WHEN COUNT(CASE WHEN 1 = 1 AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> IS NULL THEN 1 END) = 0
+               THEN SUM(CASE WHEN 1 = 1 THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.metric"/> ELSE 0 END) END AS closing
+    </sql>
+    <sql id="physicalColumns">
+        <choose>
+            <when test="live">
+                , CASE WHEN COUNT(i.stock_qty) = COUNT(*) THEN SUM(i.stock_qty) END AS stock_qty
+                , CASE WHEN COUNT(i.stock_piece) = COUNT(*) THEN SUM(i.stock_piece) END AS stock_piece
+                , CASE WHEN COUNT(i.stock_net_weight) = COUNT(*) THEN SUM(i.stock_net_weight) END AS stock_net_weight
+                , CASE WHEN COUNT(i.stock_gross_weight) = COUNT(*) THEN SUM(i.stock_gross_weight) END AS stock_gross_weight
+                , CASE WHEN COUNT(i.stock_volume) = COUNT(*) THEN SUM(i.stock_volume) END AS stock_volume
+            </when>
+            <otherwise>
+                , CASE WHEN COUNT(i.delta_qty) = COUNT(*) THEN <if test="outbound or loss">-</if>SUM(i.delta_qty) END AS stock_qty
+                , CASE WHEN COUNT(i.delta_piece) = COUNT(*) THEN <if test="outbound or loss">-</if>SUM(i.delta_piece) END AS stock_piece
+                , CASE WHEN COUNT(i.delta_net_weight) = COUNT(*) THEN <if test="outbound or loss">-</if>SUM(i.delta_net_weight) END AS stock_net_weight
+                , CASE WHEN COUNT(i.delta_gross_weight) = COUNT(*) THEN <if test="outbound or loss">-</if>SUM(i.delta_gross_weight) END AS stock_gross_weight
+                , CASE WHEN COUNT(i.delta_volume) = COUNT(*) THEN <if test="outbound or loss">-</if>SUM(i.delta_volume) END AS stock_volume
+            </otherwise>
+        </choose>
+        <if test="inbound">
+            , SUM(CASE WHEN i.qc_status = 'NORMAL' THEN i.delta_qty ELSE 0 END) AS normal_qty
+            , SUM(CASE WHEN i.qc_status = 'DEFECTIVE' THEN i.delta_qty ELSE 0 END) AS defective_qty
+        </if>
+    </sql>
+    <sql id="reportTrace">
+        , i.stock_origin_id, i.stock_item_id, i.stock_stage, i.pallet_no, o.batch_no
+        , MAX(b.ware_bin_code) AS ware_bin_code, MAX(z.ware_zone_name) AS ware_zone_name
+        , MAX(sup.customer_name) AS supplier_name, MAX(o.production_date) AS production_date
+        , MAX(JSON_UNQUOTE(JSON_EXTRACT(o.pack_snapshot, '$.packName'))) AS pack_name
+        , MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/>) AS receive_time
+        , MAX(j.locin_job_id) AS locin_job_id, MAX(j.locin_job_no) AS locin_job_no
+        , MAX(j.locin_order_id) AS locin_order_id, MAX(j.locin_order_no) AS locin_order_no
+        , MAX(ct.locner_count_no) AS locner_count_no
+        <if test="!expiry">, MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>) AS expiry_date</if>
+        <if test="aging">, MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/>) AS age_days</if>
+        <if test="events">
+            , i.stock_event_item_id, MAX(i.stock_event_id) AS stock_event_id
+            , MAX(e.biz_no) AS biz_no, MAX(e.operator_id) AS create_id
+            , <choose>
+                <when test="outbound">MAX(l.load_time)</when>
+                <when test="inbound">MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/>)</when>
+                <otherwise>MAX(CONVERT_TZ(e.event_time, #{r.systemZone}, #{r.timeZone}))</otherwise>
+              </choose> AS business_time
+        </if>
+        <if test="outbound">
+            , MAX(oj.locout_job_id) AS locout_job_id, MAX(oj.locout_job_no) AS locout_job_no
+            , MAX(oj.locout_order_id) AS locout_order_id, MAX(oj.locout_order_no) AS locout_order_no
+            , MAX(oj.customer_order_no) AS customer_order_no, MAX(oj.platform_code) AS platform_code
+            , MAX(oj.express_no) AS express_no, MAX(l.vehicle_no) AS vehicle_no
+            , MAX(carrier.customer_name) AS carrier_name, MAX(wv.locout_job_wave_no) AS locout_job_wave_no
+            , MAX(li.locout_job_pick_item_id) AS locout_job_pick_item_id
+            , MAX(li.locout_job_review_item_id) AS locout_job_review_item_id
+            , MAX(l.locout_load_no) AS locout_load_no
+        </if>
+    </sql>
+    <sql id="reportFrom">
+        <choose>
+            <when test="live">
+                FROM w_stock_item i
+                INNER JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id AND o.warehouse_id = i.warehouse_id
+            </when>
+            <otherwise>
+                FROM w_stock_event_item i
+                INNER JOIN w_stock_event e ON e.stock_event_id = i.stock_event_id
+                LEFT JOIN w_stock_origin o ON o.stock_origin_id = i.stock_origin_id AND o.warehouse_id = e.warehouse_id
+                LEFT JOIN w_stock_event rev ON rev.reversed_event_id = e.stock_event_id AND rev.event_time &lt;= #{r.cutoff}
+                LEFT JOIN w_locout_load l ON e.biz_table = 'w_locout_load' AND l.locout_load_id = e.biz_id
+                    AND l.stock_event_id = e.stock_event_id AND l.locout_status = 70 AND l.deleted = 0
+                LEFT JOIN w_stock_item pos ON pos.stock_item_id = i.stock_item_id
+            </otherwise>
+        </choose>
+        <!-- 历史流水以事件仓库隔离，来源或位置缺失时保留流水主键用于排查。 -->
+        INNER JOIN b_warehouse w ON w.warehouse_id = <choose><when test="live">i.warehouse_id</when><otherwise>e.warehouse_id</otherwise></choose>
+        LEFT JOIN b_customer c ON c.customer_id = o.entruster_id
+        LEFT JOIN b_customer s ON s.customer_id = o.shipper_id
+        LEFT JOIN b_unit u ON u.unit_code = o.qty_unit AND u.deleted = 0
+        LEFT JOIN b_unit p ON p.unit_code = o.piece_unit AND p.deleted = 0
+        LEFT JOIN w_locin_job_act_item a ON a.locin_job_act_item_id = o.locin_job_act_item_id
+        LEFT JOIN w_locin_job j ON j.locin_job_id = a.locin_job_id AND j.warehouse_id = w.warehouse_id
+        LEFT JOIN w_locner_count_item ci ON ci.locner_count_item_id = o.locner_count_item_id
+        LEFT JOIN w_locner_count ct ON ct.locner_count_id = ci.locner_count_id AND ct.warehouse_id = w.warehouse_id
+        LEFT JOIN b_customer sup ON sup.customer_id = o.supplier_id
+        LEFT JOIN b_unit wt ON wt.unit_code = o.weight_unit AND wt.deleted = 0
+        LEFT JOIN b_unit vu ON vu.unit_code = o.volume_unit AND vu.deleted = 0
+        LEFT JOIN b_ware_bin b ON b.ware_bin_id = i.ware_bin_id AND b.warehouse_id = o.warehouse_id
+        LEFT JOIN b_ware_zone z ON z.ware_zone_id = b.ware_zone_id
+        <if test="expiry">LEFT JOIN b_sku sk ON sk.sku_id = o.sku_id</if>
+        <if test="outbound">
+            LEFT JOIN w_locout_load_item li ON li.locout_load_item_id = i.biz_item_id AND li.locout_load_id = l.locout_load_id
+            LEFT JOIN w_locout_job oj ON oj.locout_job_id = li.locout_job_id AND oj.warehouse_id = o.warehouse_id
+            LEFT JOIN w_locout_job_wave wv ON wv.locout_job_wave_id = oj.locout_job_wave_id
+            LEFT JOIN b_customer carrier ON carrier.customer_id = COALESCE(l.carrier_id, oj.carrier_id)
+        </if>
+        WHERE w.warehouse_id = #{q.warehouseId}
+        <choose>
+            <when test="live">AND i.deleted = 0 AND i.stock_qty &gt; 0</when>
+            <otherwise>
+                AND e.warehouse_id = #{q.warehouseId} AND e.event_time &lt;= #{r.cutoff}
+                AND e.reversed_event_id IS NULL AND rev.stock_event_id IS NULL AND i.delta_qty != 0
+                <choose>
+                    <when test="inbound">
+                        AND i.change_type = 'RECEIVE' AND o.receive_time &gt;= #{r.startTime} AND o.receive_time &lt; #{r.endTime}
+                    </when>
+                    <when test="outbound">
+                        AND i.change_type = 'LOAD' AND l.load_time &gt;= #{r.loadStart} AND l.load_time &lt; #{r.loadEnd}
+                    </when>
+                    <when test="adjusting">
+                        AND i.change_type = #{q.adjustment} AND e.event_time &gt;= #{r.startTime} AND e.event_time &lt; #{r.endTime}
+                    </when>
+                    <otherwise>
+                        <if test="balance">AND i.change_type IN ('RECEIVE', 'LOAD', 'GAIN', 'LOSS')</if>
+                        AND ((<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/>) &lt; #{r.endTime} OR (<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/>) IS NULL)
+                    </otherwise>
+                </choose>
+            </otherwise>
+        </choose>
+        <if test="q.entrusterId != null">AND o.entruster_id = #{q.entrusterId}</if>
+        <if test="q.shipperId != null">AND o.shipper_id = #{q.shipperId}</if>
+        <if test="q.skuId != null">AND o.sku_id = #{q.skuId}</if>
+        <if test="q.stockOriginId != null">AND o.stock_origin_id = #{q.stockOriginId}</if>
+        <if test="q.qcStatus != null">AND i.qc_status = #{q.qcStatus}</if>
+        <if test="q.weightUnit != null">AND COALESCE(o.weight_unit, '') = #{q.weightUnit}</if>
+        <if test="q.volumeUnit != null">AND COALESCE(o.volume_unit, '') = #{q.volumeUnit}</if>
+        <if test="q.pieceUnit != null">AND COALESCE(o.piece_unit, '') = #{q.pieceUnit}</if>
+        <if test="q.qtyUnit != null">AND COALESCE(o.qty_unit, '') = #{q.qtyUnit}</if>
+        <if test="q.sku != null">AND (LOCATE(#{q.sku}, o.sku_code) &gt; 0 OR LOCATE(#{q.sku}, o.sku_name) &gt; 0)</if>
+        <if test="q.owner != null">AND (LOCATE(#{q.owner}, s.customer_code) &gt; 0 OR LOCATE(#{q.owner}, s.customer_name) &gt; 0)</if>
+        <if test="q.client != null">AND (LOCATE(#{q.client}, c.customer_code) &gt; 0 OR LOCATE(#{q.client}, c.customer_name) &gt; 0)</if>
+        <if test="q.supplier != null">AND (LOCATE(#{q.supplier}, sup.customer_code) &gt; 0 OR LOCATE(#{q.supplier}, sup.customer_name) &gt; 0)</if>
+        <if test="q.packName != null">AND (LOCATE(#{q.packName}, JSON_UNQUOTE(JSON_EXTRACT(o.pack_snapshot, '$.packName'))) &gt; 0)</if>
+        <choose>
+            <when test="q.exactBatch == true">AND COALESCE(o.batch_no, '') = COALESCE(#{q.batchNo}, '')</when>
+            <when test="q.batchNo != null">AND LOCATE(#{q.batchNo}, o.batch_no) &gt; 0</when>
+        </choose>
+        <if test="!balance">
+            <if test="q.palletNo != null">AND (LOCATE(#{q.palletNo}, i.pallet_no) &gt; 0)</if>
+            <if test="q.wareBinCode != null">AND (LOCATE(#{q.wareBinCode}, b.ware_bin_code) &gt; 0)</if>
+        </if>
+        <if test="inbound">
+            <if test="q.orderNo != null">AND (LOCATE(#{q.orderNo}, j.locin_order_no) &gt; 0)</if>
+            <if test="q.jobNo != null">AND (LOCATE(#{q.jobNo}, j.locin_job_no) &gt; 0)</if>
+        </if>
+        <if test="outbound">
+            <if test="q.orderNo != null">AND (LOCATE(#{q.orderNo}, oj.locout_order_no) &gt; 0)</if>
+            <if test="q.jobNo != null">AND (LOCATE(#{q.jobNo}, oj.locout_job_no) &gt; 0)</if>
+            <if test="q.customerOrderNo != null">AND (LOCATE(#{q.customerOrderNo}, oj.customer_order_no) &gt; 0)</if>
+            <if test="q.platformCode != null">AND (LOCATE(#{q.platformCode}, oj.platform_code) &gt; 0 OR LOCATE(#{q.platformCode}, oj.platform_name) &gt; 0)</if>
+            <if test="q.expressNo != null">AND (LOCATE(#{q.expressNo}, oj.express_no) &gt; 0)</if>
+            <if test="q.waveNo != null">AND (LOCATE(#{q.waveNo}, wv.locout_job_wave_no) &gt; 0)</if>
+            <if test="q.loadNo != null">AND (LOCATE(#{q.loadNo}, l.locout_load_no) &gt; 0)</if>
+            <if test="q.vehicleNo != null">AND (LOCATE(#{q.vehicleNo}, l.vehicle_no) &gt; 0)</if>
+            <if test="q.carrier != null">AND (LOCATE(#{q.carrier}, carrier.customer_name) &gt; 0 OR LOCATE(#{q.carrier}, carrier.customer_code) &gt; 0)</if>
+        </if>
+        <if test="aging and q.bucket != null">AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageGroup"/> = #{q.bucket}</if>
+        <if test="expiry and q.exactExpiry != null">AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/> = #{q.exactExpiry}</if>
+        <if test="expiry and q.matchProduction == true">
+            <choose>
+                <when test="q.exactProduction != null">AND o.production_date = #{q.exactProduction}</when>
+                <otherwise>AND o.production_date IS NULL</otherwise>
+            </choose>
+        </if>
+        <if test="expiry and q.expiryStatus != null">AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiryState"/> = #{q.expiryStatus}</if>
+    </sql>
+    <!-- 汇总、逐笔、单位小计以及库龄分布共用筛选条件和过账截止时间。 -->
+    <sql id="report">
+        <bind name="inbound" value="r.report.name() == 'INBOUND'"/>
+        <bind name="outbound" value="r.report.name() == 'OUTBOUND'"/>
+        <bind name="distribution" value="r.view.name() == 'DISTRIBUTION'"/>
+        <bind name="balance" value="r.report.name() == 'BALANCE'"/>
+        <bind name="aging" value="r.report.name() == 'AGING'"/>
+        <bind name="expiry" value="r.report.name() == 'EXPIRY'"/>
+        <bind name="details" value="r.view.name() == 'DETAILS'"/>
+        <bind name="totals" value="r.view.name() == 'TOTALS' or r.view.name() == 'DISTRIBUTION'"/>
+        <bind name="adjusting" value="balance and q.adjustment != null"/>
+        <bind name="loss" value="adjusting and q.adjustment.name() == 'LOSS'"/>
+        <bind name="events" value="inbound or outbound or adjusting"/>
+        <bind name="batch" value="balance and details and !adjusting"/>
+        SELECT o.qty_unit, MAX(u.unit_name) AS qty_unit_name
+        <if test="!distribution">
+            , o.piece_unit, o.weight_unit, o.volume_unit, MAX(p.unit_name) AS piece_unit_name
+            , MAX(wt.unit_name) AS weight_unit_name, MAX(vu.unit_name) AS volume_unit_name
+        </if>
+        <if test="!totals">
+            , w.warehouse_id, o.entruster_id, o.shipper_id, o.sku_id
+            , MAX(w.warehouse_name) AS warehouse_name, MAX(c.customer_name) AS entruster_name
+            , MAX(s.customer_name) AS shipper_name, MAX(o.sku_code) AS sku_code, MAX(o.sku_name) AS sku_name
+            <if test="!inbound or details">, i.qc_status</if>
+            <if test="batch">, o.batch_no</if>
+            <if test="details and !batch"><include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.reportTrace"/></if>
+        </if>
+        <choose>
+            <when test="distribution">, SUM(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/>) AS stock_qty</when>
+            <when test="balance and !adjusting"><include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.balanceColumns"/></when>
+            <otherwise><include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.physicalColumns"/></otherwise>
+        </choose>
+        <if test="aging and !details and (!totals or distribution)">
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> &lt;= #{r.limits[0]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket0
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> BETWEEN #{r.limits[0]} + 1 AND #{r.limits[1]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket1
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> BETWEEN #{r.limits[1]} + 1 AND #{r.limits[2]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket2
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> BETWEEN #{r.limits[2]} + 1 AND #{r.limits[3]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket3
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> BETWEEN #{r.limits[3]} + 1 AND #{r.limits[4]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket4
+            , SUM(CASE WHEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.ageDays"/> &gt; #{r.limits[4]} THEN <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.quantity"/> ELSE 0 END) AS bucket5
+        </if>
+        <if test="expiry">
+            , <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiryState"/> AS expiry_status
+            <if test="!totals">
+                , MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>) AS expiry_date
+                , MAX(DATEDIFF(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>, #{r.today})) AS remaining_days
+                , MAX(COALESCE(#{q.warningDays}, sk.expiry_warning_days, 30)) AS warning_days
+                <if test="!details">, o.batch_no, o.production_date</if>
+            </if>
+        </if>
+        <choose>
+            <when test="live">
+                , MAX(i.stock_piece IS NULL OR i.stock_gross_weight IS NULL OR i.stock_net_weight IS NULL OR i.stock_volume IS NULL) AS missing_measure
+                , MAX(b.ware_bin_id IS NULL OR <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/> IS NULL) AS inconsistent
+            </when>
+            <otherwise>
+                , MAX(i.delta_piece IS NULL OR i.delta_gross_weight IS NULL OR i.delta_net_weight IS NULL OR i.delta_volume IS NULL) AS missing_measure
+                , (<if test="!outbound and !loss">SUM(i.delta_qty) &lt; 0 OR </if>MAX(b.ware_bin_id IS NULL OR pos.stock_item_id IS NULL OR <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.receiptTime"/> IS NULL
+                   OR <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> IS NULL
+                   <!-- 装车时间只精确到秒，忽略同秒内库存行创建时间的毫秒部分。 -->
+                   OR (i.change_type = 'LOAD' AND <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/>
+                       &lt; TIMESTAMPADD(MICROSECOND, -MICROSECOND(pos.create_time), pos.create_time))
+                   <if test="outbound">OR oj.locout_job_id IS NULL</if>
+                   <if test="inbound">OR j.locin_job_id IS NULL</if>
+                   ) = 1) AS inconsistent
+            </otherwise>
+        </choose>
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.reportFrom"/>
+        GROUP BY o.qty_unit
+        <if test="!distribution">, o.piece_unit, o.weight_unit, o.volume_unit</if>
+        <if test="expiry">, expiry_status</if>
+        <if test="!totals">
+            , w.warehouse_id, o.entruster_id, o.shipper_id, o.sku_id
+            <if test="!inbound or details">, i.qc_status</if>
+            <if test="batch">, o.batch_no</if>
+            <if test="expiry">, o.batch_no, o.production_date, <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/></if>
+            <if test="details and !batch">
+                , i.stock_origin_id, i.stock_item_id, i.stock_stage, i.ware_bin_id, i.pallet_no
+                <if test="!expiry">, o.batch_no</if>
+                <if test="events">, i.stock_event_item_id</if>
+            </if>
+        </if>
+        <if test="!live and expiry">HAVING SUM(i.delta_qty) &gt; 0</if>
+        <if test="!live and !events and !expiry">
+            HAVING SUM(i.delta_qty) != 0 OR inconsistent = 1
+            <if test="balance">OR MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.occurred"/> &gt;= #{r.startTime}) = 1</if>
+        </if>
+        ORDER BY
+        <if test="expiry and !totals">MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>) IS NULL, MAX(<include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.expiry"/>), o.production_date,</if>
+        <if test="details and events">business_time DESC, i.stock_event_item_id,</if>
+        <if test="!totals">
+            sku_code, o.sku_id, o.entruster_id, o.shipper_id,
+            <if test="!inbound or details">i.qc_status,</if>
+            <if test="batch or expiry">o.batch_no,</if>
+            <if test="details and !batch">i.stock_origin_id, i.stock_item_id, i.ware_bin_id, i.pallet_no, i.stock_stage,</if>
+        </if>
+        o.qty_unit <if test="!distribution">, o.piece_unit, o.weight_unit, o.volume_unit</if>
+    </sql>
+    <sql id="quantity">
+        <choose><when test="live">i.stock_qty</when><otherwise>i.delta_qty</otherwise></choose>
+    </sql>
+
+    <select id="selectReport" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockReportRow">
+        <bind name="live" value="false"/>
+        <include refid="com.joeableframework.ecwms.modules.stock.mapper.StockEventItemMapper.report"/>
+    </select>
+
+    <!-- 期前记录折叠为一笔期初。仅保留实物进出，冲销与原单在同一截止点剔除。 -->
+    <sql id="analysisLoad">
+        LEFT JOIN w_locout_load l ON e.biz_table='w_locout_load' AND l.locout_load_id=e.biz_id
+             AND l.warehouse_id=e.warehouse_id AND l.stock_event_id=e.stock_event_id
+             AND l.locout_status=70 AND l.deleted=0
+    </sql>
+
+    <sql id="dailyChanges">
+        <bind name="turnover" value="r.view.name() == 'STOCK_TURNOVER'"/>
+        SELECT
+        <if test="turnover">
+               o.entruster_id, o.shipper_id, o.sku_id, i.qc_status,
+               MAX(o.sku_name) AS sku_name, MAX(o.sku_code) AS sku_code,
+        </if>
+               o.qty_unit AS unit,
+               GREATEST(DATE_SUB(#{r.startDate}, INTERVAL 1 DAY),
+                        DATE(CONVERT_TZ(<include refid="occurred"/>, #{r.systemZone}, #{r.timeZone}))) AS dt,
+               SUM(i.delta_qty) AS delta,
+               SUM(IF(i.change_type='RECEIVE', i.delta_qty, 0)) AS inbound,
+               SUM(IF(i.change_type='LOAD', -i.delta_qty, 0)) AS outbound,
+               SUM(IF(i.change_type='GAIN', i.delta_qty, 0)) AS gain,
+               SUM(IF(i.change_type='LOSS', -i.delta_qty, 0)) AS loss
+        FROM w_stock_event e
+        JOIN w_stock_event_item i ON i.stock_event_id=e.stock_event_id
+        JOIN w_stock_origin o ON o.stock_origin_id=i.stock_origin_id AND o.warehouse_id=e.warehouse_id
+        <include refid="analysisLoad"/>
+        LEFT JOIN w_stock_event rev ON rev.reversed_event_id=e.stock_event_id AND rev.event_time &lt;= #{r.cutoff}
+        WHERE e.warehouse_id=#{q.warehouseId} AND e.reversed_event_id IS NULL AND rev.stock_event_id IS NULL
+          AND i.change_type IN ('RECEIVE','LOAD','GAIN','LOSS') AND e.event_time &lt;= #{r.cutoff}
+          AND <include refid="occurred"/> &lt; CONVERT_TZ(DATE_ADD(#{r.endDate}, INTERVAL 1 DAY), #{r.timeZone}, #{r.systemZone})
+        <if test="q.entrusterId != null">AND o.entruster_id=#{q.entrusterId}</if>
+        <if test="q.shipperId != null">AND o.shipper_id=#{q.shipperId}</if>
+        <if test="q.skuId != null">AND o.sku_id=#{q.skuId}</if>
+        <if test="q.sku != null">AND (LOCATE(#{q.sku}, o.sku_code)>0 OR LOCATE(#{q.sku}, o.sku_name)>0)</if>
+        <if test="q.qcStatus != null">AND i.qc_status=#{q.qcStatus}</if>
+        <if test="q.unit != null">AND o.qty_unit=#{q.unit}</if>
+        GROUP BY
+        <if test="turnover">o.entruster_id, o.shipper_id, o.sku_id, i.qc_status,</if>
+        o.qty_unit, dt
+    </sql>
+
+    <select id="selectMovement" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        SELECT DATE_FORMAT(dt,'%Y-%m-%d') AS label, unit, delta AS amount, inbound, outbound, gain, loss
+        FROM (<include refid="dailyChanges"/>) d ORDER BY unit,dt
+    </select>
+
+    <!-- 每笔变动按其影响期内日末库存的天数加权，累计余额用于发现异常，无需展开商品与自然日的笛卡尔积。 -->
+    <select id="selectTurnover" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        WITH changes AS (<include refid="dailyChanges"/>),
+        balances AS (
+            SELECT changes.*, SUM(delta) OVER w AS balance
+            FROM changes
+            WINDOW w AS (PARTITION BY entruster_id,shipper_id,sku_id,qc_status,unit ORDER BY dt
+                         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+        ), periods AS (
+            SELECT entruster_id,shipper_id,sku_id,qc_status AS quality,unit,
+                   MAX(sku_code) AS sku_code,MAX(sku_name) AS sku_name,
+                   SUM(IF(dt &lt; #{r.startDate},delta,0)) AS opening,
+                   SUM(IF(dt >= #{r.startDate},inbound,0)) AS inbound,
+                   SUM(IF(dt >= #{r.startDate},outbound,0)) AS outbound,
+                   SUM(IF(dt >= #{r.startDate},gain,0)) AS gain,
+                   SUM(IF(dt >= #{r.startDate},loss,0)) AS loss,
+                   SUM(delta) AS closing, MIN(balance) &lt; 0 AS inconsistent,
+                   SUM(delta * (DATEDIFF(#{r.endDate},GREATEST(dt,#{r.startDate}))+1)) AS stock_days,
+                   DATEDIFF(#{r.endDate}, #{r.startDate}) + 1 AS span_days
+            FROM balances GROUP BY entruster_id,shipper_id,sku_id,qc_status,unit
+        )
+        SELECT p.*, COUNT(*) OVER() AS matching_rows, c.customer_name AS entruster_name,s.customer_name AS shipper_name,
+               IF(NOT inconsistent, stock_days / span_days, NULL) AS average,
+               IF(NOT inconsistent, ROUND(outbound * span_days / NULLIF(stock_days,0),4), NULL) AS turnover,
+               IF(NOT inconsistent AND stock_days>0, ROUND(stock_days / NULLIF(outbound,0),2), NULL) AS days
+        FROM periods p LEFT JOIN b_customer c ON c.customer_id=p.entruster_id
+        LEFT JOIN b_customer s ON s.customer_id=p.shipper_id
+        WHERE (inconsistent OR stock_days!=0 OR outbound!=0)
+        <if test="q.unsold == true">AND outbound=0</if>
+        <if test="q.minDays != null">AND NOT inconsistent AND outbound>0 AND stock_days>#{q.minDays}*outbound</if>
+        <if test="q.maxDays != null">AND NOT inconsistent AND outbound>0 AND stock_days>0 AND stock_days &lt;= #{q.maxDays}*outbound</if>
+        ORDER BY inconsistent DESC, days DESC,p.entruster_id,p.shipper_id,p.sku_id,quality,unit
+    </select>
+
+
+    <sql id="analysisUnit">
+        <choose>
+            <when test="r.metric.name() == 'PIECE'">o.piece_unit</when>
+            <when test="r.metric.name() == 'VOLUME'">o.volume_unit</when>
+            <when test="r.metric.name() == 'QUANTITY'">o.qty_unit</when>
+            <otherwise>o.weight_unit</otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectOperations" resultType="com.joeableframework.ecwms.modules.analysis.domain.dto.result.AnalysisRow">
+        <bind name="trend" value="r.view.name().endsWith('TREND')"/>
+        <bind name="ranking" value="r.view.name() == 'OPERATION_PAGE'"/>
+        <bind name="full" value="r.view.name().startsWith('OPERATION')"/>
+        <bind name="dimension" value="q.group == null ? null : q.group.name()"/>
+        <bind name="workspace" value="r.view.name() == 'WORKSPACE_OVERVIEW'"/>
+        <bind name="comparison" value="r.view.name() == 'OPERATION_OVERVIEW'"/>
+        <bind name="nodes" value="full and !trend"/>
+        WITH executions AS (
+            SELECT i.change_type AS node, o.entruster_id, o.sku_id,
+                   <if test="ranking and dimension == 'PRODUCT'">o.sku_code, o.sku_name,</if>
+                   COALESCE(li.locout_job_id,<if test="nodes">p.locout_job_id,</if>e.biz_id) AS job_id,
+                   e.stock_event_id AS action_id, l.locout_load_id AS load_id,
+                   COALESCE(i.biz_item_id,i.stock_event_item_id) AS line_id,
+                   <choose>
+                       <when test="workspace">
+                           o.qty_unit, o.piece_unit, o.weight_unit, i.delta_qty, i.delta_piece, i.delta_gross_weight,
+                       </when>
+                       <otherwise><include refid="analysisUnit"/> AS unit, ABS(<include refid="metric"/>) AS amount,</otherwise>
+                   </choose>
+                   DATE(CASE WHEN i.change_type='LOAD' THEN l.load_time ELSE
+                       CONVERT_TZ(CASE i.change_type WHEN 'RECEIVE' THEN o.receive_time
+                           <if test="nodes">
+                               WHEN 'PICK' THEN COALESCE(p.pick_time,e.event_time)
+                               WHEN 'PUTAWAY' THEN COALESCE(put.put_time,e.event_time)
+                           </if>
+                           ELSE e.event_time END,#{r.systemZone},#{r.timeZone}) END) AS dt
+            FROM w_stock_event e JOIN w_stock_event_item i ON i.stock_event_id=e.stock_event_id
+            JOIN w_stock_origin o ON o.stock_origin_id=i.stock_origin_id AND o.warehouse_id=e.warehouse_id
+            LEFT JOIN w_stock_event rev ON rev.reversed_event_id=e.stock_event_id AND rev.event_time &lt;= #{r.cutoff}
+            <include refid="analysisLoad"/>
+            LEFT JOIN w_locout_load_item li ON li.locout_load_id=l.locout_load_id AND li.locout_load_item_id=i.biz_item_id AND li.deleted=0
+            <if test="nodes">
+                LEFT JOIN w_locout_job_pick_item p ON p.stock_event_id=e.stock_event_id AND p.locout_job_pick_item_id=i.biz_item_id AND p.deleted=0
+                LEFT JOIN w_locin_job_put_item put ON put.locin_job_put_item_id=i.biz_item_id AND put.deleted=0
+            </if>
+            WHERE e.warehouse_id=#{q.warehouseId} AND e.event_time &lt;= #{r.cutoff}
+              AND e.reversed_event_id IS NULL AND rev.stock_event_id IS NULL
+              AND (FALSE
+                  <if test="r.inbound">OR i.change_type='RECEIVE'</if>
+                  <if test="r.outbound">OR (i.change_type='LOAD' AND li.locout_job_id IS NOT NULL)</if>
+                  <if test="nodes">OR (i.change_type IN ('PLACE','PUTAWAY') AND i.delta_qty>0) OR (i.change_type='PICK' AND i.delta_qty &lt; 0)</if>
+              )
+            <if test="nodes">
+                UNION ALL
+                SELECT 'REVIEW',o.entruster_id,o.sku_id,
+                       <if test="ranking and dimension == 'PRODUCT'">o.sku_code,o.sku_name,</if>
+                       j.locout_job_id,v.event_key,NULL,v.locout_job_review_item_id,<include refid="analysisUnit"/>,
+                       <choose>
+                           <when test="r.metric.name() == 'PIECE'">v.review_piece</when>
+                           <when test="r.metric.name() == 'VOLUME'">v.review_volume</when>
+                           <when test="r.metric.name() == 'NET'">v.review_net_weight</when>
+                           <when test="r.metric.name() == 'GROSS'">v.review_gross_weight</when>
+                           <otherwise>v.review_qty</otherwise>
+                       </choose>,
+                       DATE(CONVERT_TZ(v.review_time,#{r.systemZone},#{r.timeZone}))
+                FROM w_locout_job j JOIN w_locout_job_review_item v ON j.locout_job_id=v.locout_job_id
+                JOIN w_stock_item s ON s.stock_item_id=v.stock_item_id
+                JOIN w_stock_origin o ON o.stock_origin_id=s.stock_origin_id AND o.warehouse_id=j.warehouse_id
+                WHERE j.warehouse_id=#{q.warehouseId} AND j.deleted=0 AND v.deleted=0
+                  AND v.review_time &lt;= #{r.cutoff} AND (v.cancel_time IS NULL OR v.cancel_time>#{r.cutoff})
+            </if>
+        ), activity AS (
+            SELECT x.*
+            <if test="comparison">, x.dt &lt; #{r.startDate} AS prior_period</if>
+            <if test="workspace">
+                , m.metric,
+                CASE m.metric WHEN 'QUANTITY' THEN x.qty_unit WHEN 'PIECE' THEN x.piece_unit ELSE x.weight_unit END AS unit,
+                ABS(CASE m.metric WHEN 'QUANTITY' THEN x.delta_qty WHEN 'PIECE' THEN x.delta_piece ELSE x.delta_gross_weight END) AS amount
+            </if>
+            FROM executions x
+            <if test="workspace">
+                <!-- 先筛选有效执行行，再展开三种计量。每种计量分别按自身单位统计。 -->
+                STRAIGHT_JOIN (SELECT 'QUANTITY' AS metric UNION ALL SELECT 'PIECE' UNION ALL SELECT 'GROSS') m ON TRUE
+            </if>
+            WHERE x.dt BETWEEN
+                <choose>
+                    <when test="comparison">#{r.previousStart}</when>
+                    <otherwise>#{r.startDate}</otherwise>
+                </choose>
+                AND #{r.endDate}
+            <if test="q.entrusterId != null">AND x.entruster_id=#{q.entrusterId}</if>
+        )
+        <!-- 概况中的分单位统计及跨单位去重共用一次取数。 -->
+        SELECT <if test="workspace or comparison">/*+ NO_MERGE(a) */</if> a.unit,
+        <if test="workspace">a.metric,</if>
+        <if test="comparison">NULLIF(a.prior_period,0) AS previous,</if>
+        <if test="!ranking and !trend">
+            MAX(t.total_jobs) AS total_jobs, MAX(t.total_products) AS total_products,
+        </if>
+        <choose>
+            <when test="ranking and dimension == 'CLIENT'">a.entruster_id, MAX(c.customer_name) AS label,</when>
+            <when test="ranking and dimension == 'PRODUCT'">
+                a.entruster_id, MAX(c.customer_name) AS entruster_name,a.sku_id, MAX(a.sku_code) AS sku_code, MAX(a.sku_name) AS label,
+            </when>
+            <when test="ranking and dimension != 'DAY'">'ALL' AS label,</when>
+            <when test="dimension == 'WEEK' and trend">DATE_FORMAT(a.dt,'%x-W%v') AS label,</when>
+            <when test="dimension == 'MONTH' and trend">DATE_FORMAT(a.dt,'%Y-%m') AS label,</when>
+            <when test="trend or ranking">DATE_FORMAT(a.dt,'%Y-%m-%d') AS label,</when>
+            <otherwise>a.node,</otherwise>
+        </choose>
+        COUNT(DISTINCT a.job_id) AS jobs,COUNT(DISTINCT a.sku_id) AS products,COUNT(DISTINCT a.action_id) AS actions,
+        COUNT(DISTINCT a.line_id) AS `lines`,COUNT(DISTINCT a.load_id) AS loads,
+        COUNT(DISTINCT IF(a.node='RECEIVE',a.job_id,NULL)) AS receipts,
+        COUNT(DISTINCT IF(a.node='LOAD',a.job_id,NULL)) AS shipments,
+        SUM(a.amount) AS amount, MAX(a.amount IS NULL OR a.unit IS NULL) AS missing_measure,
+        SUM(IF(a.node='RECEIVE',a.amount,0)) AS inbound,SUM(IF(a.node='LOAD',a.amount,0)) AS outbound,
+        COUNT(DISTINCT IF(a.node='PLACE',a.action_id,NULL)) AS moves,
+        COUNT(DISTINCT IF(a.node='REVIEW',a.job_id,NULL)) AS reviews
+        FROM activity a
+        <if test="!ranking and !trend">
+            JOIN (
+                SELECT /*+ NO_MERGE(activity) */ node,
+                    <if test="comparison">prior_period,</if>
+                    <if test="workspace">metric,</if>
+                    COUNT(DISTINCT job_id) AS total_jobs, COUNT(DISTINCT sku_id) AS total_products
+                FROM activity
+                <if test="q.unit != null">WHERE unit=#{q.unit}</if>
+                GROUP BY node
+                <if test="comparison">,prior_period</if>
+                <if test="workspace">,metric</if>
+            ) t ON t.node=a.node
+            <if test="comparison">AND t.prior_period=a.prior_period</if>
+            <if test="workspace">AND t.metric=a.metric</if>
+        </if>
+        <if test="ranking and (dimension == 'CLIENT' or dimension == 'PRODUCT')">
+            LEFT JOIN b_customer c ON c.customer_id=a.entruster_id
+        </if>
+        <if test="q.unit != null">WHERE a.unit=#{q.unit}</if>
+        GROUP BY a.unit
+        <if test="comparison">,a.prior_period</if>
+        <if test="workspace">,a.metric</if>
+        <choose>
+            <when test="ranking and dimension == 'CLIENT'">,a.entruster_id</when>
+            <when test="ranking and dimension == 'PRODUCT'">,a.entruster_id,a.sku_id</when>
+            <when test="ranking or trend">,label</when>
+            <otherwise>,a.node</otherwise>
+        </choose>
+        ORDER BY
+        <if test="comparison">a.prior_period,</if>
+        <if test="workspace">FIELD(a.metric,'QUANTITY','PIECE','GROSS'),</if>
+        a.unit,
+        <choose>
+            <when test="trend or (ranking and dimension == 'DAY')">label</when>
+            <when test="!ranking">a.node</when>
+            <otherwise>
+                <choose>
+                    <when test="q.sort != null and q.sort.name() == 'SHIPMENTS'">shipments</when>
+                    <when test="q.sort != null and q.sort.name() == 'RECEIPTS'">receipts</when>
+                    <when test="q.sort != null and q.sort.name() == 'OUTBOUND'">outbound</when>
+                    <otherwise>inbound</otherwise>
+                </choose> DESC,label
+                <if test="dimension == 'PRODUCT' or dimension == 'CLIENT'">,a.entruster_id</if>
+                <if test="dimension == 'PRODUCT'">,a.sku_id</if>
+            </otherwise>
+        </choose>
+    </select>
+
+</mapper>

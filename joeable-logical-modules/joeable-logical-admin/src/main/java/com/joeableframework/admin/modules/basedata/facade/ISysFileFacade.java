@@ -29,5 +29,11 @@ public interface ISysFileFacade {
 
     void doDownload(String sysFileId, HttpServletResponse response) throws IOException;
 
+    /** 仅供服务端已校验业务单据权限、通过真实关联解析文件主键后调用。 */
+    void downloadReference(String sysFileId, HttpServletResponse response) throws IOException;
+
+    /** 业务模块已校验归属、文件类型和大小后读取原始内容。 */
+    byte[] readReference(com.joeableframework.admin.modules.basedata.domain.entity.SysFile file);
+
     R<Void> doDeleteById(String sysFileId);
 }

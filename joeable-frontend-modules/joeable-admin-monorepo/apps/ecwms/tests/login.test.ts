@@ -1,35 +1,40 @@
-import type { InternalAxiosRequestConfig } from '@vben/request';
-
-import type { ValidationRequestConfig } from '../src/api/request';
+import type { ValidationRequestConfig } from '@joeable/core/api/request';
 import type {
   LoginContextResult,
   SysResMenu,
-} from '../src/api/system/login/model';
+} from '@joeable/core/api/system/login/model';
+
+import type { InternalAxiosRequestConfig } from '@vben/request';
 
 import { createApp } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 
+import { syncSysDicts } from '@joeable/admin/api/basedata/sys-dict';
+import { applicationKey } from '@joeable/core';
+import { requestClient } from '@joeable/core/api/request';
+import { authorizedPath, resetRoutes } from '@joeable/core/router/access';
+import { toMenuRoutes } from '@joeable/core/router/menu';
+import { useAuthStore } from '@joeable/core/store';
 import { message } from 'antdv-next';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { syncSysDicts } from '../src/api/basedata/sys-dict';
-import { requestClient } from '../src/api/request';
-import BasicLayout from '../src/layouts/basic.vue';
-import {
-  authorizedPath,
-  businessViews,
-  resetRoutes,
-} from '../src/router/access';
-import { toMenuRoutes } from '../src/router/menu';
-import { useAuthStore } from '../src/store/auth';
+import BasicLayout from '../../../packages/business/core/src/layouts/basic.vue';
+import { application } from '../src/application';
+import { warehouseRevision } from '../src/services/warehouse-revision';
 
 vi.mock('../src/views/dashboard/workspace/index.vue', () => ({ default: {} }));
 vi.mock('../src/views/dashboard/analytics/index.vue', () => ({ default: {} }));
-vi.mock('../src/views/basedata/sys-dict/index.vue', () => ({ default: {} }));
-vi.mock('../src/views/rights/sys-res/index.vue', () => ({ default: {} }));
+vi.mock(
+  '../../../packages/business/admin/src/views/basedata/sys-dict/index.vue',
+  () => ({ default: {} }),
+);
+vi.mock(
+  '../../../packages/business/admin/src/views/rights/sys-res/index.vue',
+  () => ({ default: {} }),
+);
 vi.mock('@vben/hooks', () => ({
   useAppConfig: () => ({ apiURL: '/api' }),
   useWatermark: () => ({ destroyWatermark: vi.fn() }),
@@ -52,7 +57,7 @@ vi.mock('@vben/locales', () => ({
 vi.mock('antdv-next', () => ({
   message: { error: vi.fn(), warning: vi.fn() },
 }));
-vi.mock('#/locales', () => ({ $t: (key: string) => key }));
+vi.mock('@joeable/core/locales', () => ({ $t: (key: string) => key }));
 vi.mock('vue-router', async (original) => ({
   ...(await original<typeof import('vue-router')>()),
   useRouter: () => router,
@@ -80,6 +85,13 @@ const router = createRouter({
     { component: {}, name: 'FallbackNotFound', path: '/:path(.*)*' },
   ],
 });
+
+const { businessViews } = application;
+function setupPinia() {
+  const pinia = createPinia();
+  createApp({}).provide(applicationKey, application).use(pinia);
+  setActivePinia(pinia);
+}
 
 const page: SysResMenu = {
   children: [],
@@ -126,7 +138,7 @@ function failure(
 
 describe('登录与路由', () => {
   beforeEach(async () => {
-    setActivePinia(createPinia());
+    setupPinia();
     vi.mocked(message.error).mockClear();
     resetRoutes(router);
     await router.replace('/auth/login');
@@ -152,6 +164,32 @@ describe('登录与路由', () => {
           path.startsWith('/basedata/sys-dict/'),
       ),
     ).toBe(false);
+  });
+
+  it('只有当前会话的仓储业务写入成功才通知工作台刷新', async () => {
+    const initial = warehouseRevision.value;
+    const access = useAccessStore();
+    access.setAccessToken('current');
+    requestClient.instance.defaults.adapter = async (config) =>
+      failure(config, 0, null);
+    await requestClient.get('/locin/order/page');
+    await requestClient.post('/rights/sys-user/create');
+    expect(warehouseRevision.value).toBe(initial);
+    await requestClient.post('/locin/order/audit');
+    expect(warehouseRevision.value).toBe(initial + 1);
+    requestClient.instance.defaults.adapter = async (config) =>
+      failure(config, 4000, null);
+    await expect(
+      requestClient.post('/locin/order/audit'),
+    ).rejects.toBeDefined();
+    requestClient.instance.defaults.adapter = async (config) => {
+      access.setAccessToken('next');
+      return failure(config, 0, null);
+    };
+    await expect(
+      requestClient.post('/locin/order/audit'),
+    ).rejects.toBeDefined();
+    expect(warehouseRevision.value).toBe(initial + 1);
   });
 
   it('个人中心对普通身份开放，头像只带登录头读取，刷新复用并在退出时释放', async () => {
@@ -346,6 +384,12 @@ describe('登录与路由', () => {
         routePath: '/dashboard/workspace',
       },
       { ...page, routeName: 'AuthAlias', routePath: '/AUTH/other' },
+      { ...page, routeName: 'ReportPreview', routePath: '/alias-preview' },
+      {
+        ...page,
+        routeName: 'ReportAlias',
+        routePath: '/DESIGNER/report-preview',
+      },
       { ...page, routeName: 'profile', routePath: '/business/profile' },
     ];
     requestClient.instance.defaults.adapter = async (config) => ({
@@ -358,6 +402,10 @@ describe('登录与路由', () => {
 
     expect(await auth.initialize()).toBe(true);
     expect(router.resolve('/system/profile').name).toBe('Profile');
+    expect(router.resolve('/designer/report-preview').name).toBe(
+      'ReportPreview',
+    );
+    expect(router.resolve('/alias-preview').name).toBe('FallbackNotFound');
     expect(router.resolve('/system/profile-list').name).toBe('ProfileList');
     expect(router.resolve('/business/profile').name).toBe('profile');
     for (const name of [
@@ -366,6 +414,7 @@ describe('登录与路由', () => {
       'DashboardAlias',
       'WorkspaceAlias',
       'AuthAlias',
+      'ReportAlias',
     ]) {
       expect(router.hasRoute(name)).toBe(false);
     }
@@ -682,7 +731,7 @@ describe('登录与路由', () => {
       expect(auth.contextFailed).toBe(code !== 4001);
       expect(message.error).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
-          content: code === 5003 ? 'admin.login.unavailable' : '顶层提示',
+          content: code === 5003 ? 'account.login.unavailable' : '顶层提示',
         }),
       );
       expect(access.isAccessChecked).toBe(false);
@@ -800,7 +849,7 @@ describe('登录与路由', () => {
     await useAuthStore().logout();
     expect(message.error).not.toHaveBeenCalled();
     expect(message.warning).toHaveBeenCalledWith(
-      'admin.login.logoutUnconfirmed',
+      'account.login.logoutUnconfirmed',
     );
     expect(request).toHaveBeenCalledTimes(1);
     expect(request.mock.calls[0]?.[0].headers.Authorization).toBe(
@@ -818,7 +867,7 @@ describe('请求校验错误提示', () => {
     { field: 'sysUserPwd', message: '密码不能为空' },
   ];
   beforeEach(() => {
-    setActivePinia(createPinia());
+    setupPinia();
     vi.mocked(message.error).mockClear();
   });
 

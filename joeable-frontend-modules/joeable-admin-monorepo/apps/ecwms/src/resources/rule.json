@@ -1,0 +1,185 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "作业规则",
+      "sysResType": "FOLDER",
+      "routeName": "Rule",
+      "routePath": "/rule",
+      "routeMeta": {
+        "icon": "lucide:workflow"
+      },
+      "sortNo": 25,
+      "children": [
+        {
+          "sysResName": "上架规则",
+          "sysResType": "MENU",
+          "routeName": "PutRule",
+          "routePath": "/rule/put-rule",
+          "component": "/rule/put-rule/index",
+          "permission": "Ecwms:Rule:PutRule:Page",
+          "routeMeta": {
+            "icon": "lucide:list-start"
+          },
+          "sortNo": 0,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "规则目录",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:Catalog",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:Create",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:UpdateById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:Enabled",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:DeleteById",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PutRule:Simulate",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "拣货规则",
+          "sysResType": "MENU",
+          "routeName": "PickRule",
+          "routePath": "/rule/pick-rule",
+          "component": "/rule/pick-rule/index",
+          "permission": "Ecwms:Rule:PickRule:Page",
+          "routeMeta": {
+            "icon": "lucide:list-end"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "规则目录",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:Catalog",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:Create",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:UpdateById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:Enabled",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:DeleteById",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:PickRule:Simulate",
+              "sortNo": 70
+            }
+          ]
+        },
+        {
+          "sysResName": "波次规则",
+          "sysResType": "MENU",
+          "routeName": "WaveRule",
+          "routePath": "/rule/wave-rule",
+          "component": "/rule/wave-rule/index",
+          "permission": "Ecwms:Rule:WaveRule:Page",
+          "routeMeta": {
+            "icon": "lucide:layers"
+          },
+          "sortNo": 20,
+          "children": [
+            {
+              "sysResName": "查看",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:GetById",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "规则目录",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:Catalog",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:Create",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "修改",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:UpdateById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "启停",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:Enabled",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:DeleteById",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "试算",
+              "sysResType": "BUTTON",
+              "permission": "Ecwms:Rule:WaveRule:Simulate",
+              "sortNo": 70
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

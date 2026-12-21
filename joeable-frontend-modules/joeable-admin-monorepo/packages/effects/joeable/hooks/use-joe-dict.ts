@@ -1,5 +1,7 @@
 import type { MaybeRefOrGetter } from 'vue';
 
+import type { JoeDictCode } from '../dict/types';
+
 import { computed, inject, toValue, watch } from 'vue';
 
 import { joeDictKey } from '../dict/provider';
@@ -16,7 +18,7 @@ export function useJoeDict(dictCode: MaybeRefOrGetter<string>) {
       .filter((item) => item.enabled)
       .map(({ code, label }) => ({ value: code, label })),
   );
-  function getItem(code?: null | string) {
+  function getItem(code?: JoeDictCode | null) {
     return items.value.find((item) => item.code === code);
   }
 
@@ -29,9 +31,10 @@ export function useJoeDict(dictCode: MaybeRefOrGetter<string>) {
   );
 
   return {
-    getColor: (code?: null | string) => getItem(code)?.color,
+    getColor: (code?: JoeDictCode | null) => getItem(code)?.color,
     getItem,
-    getLabel: (code?: null | string) => getItem(code)?.label ?? code ?? '',
+    getLabel: (code?: JoeDictCode | null) =>
+      getItem(code)?.label ?? String(code ?? ''),
     items,
     loading,
     options,

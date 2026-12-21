@@ -1,0 +1,49 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "基础资料",
+      "sysResType": "FOLDER",
+      "routeName": "BaseData",
+      "routePath": "/basedata",
+      "routeMeta": {
+        "icon": "lucide:database"
+      },
+      "sortNo": 20,
+      "children": [
+        {
+          "sysResName": "文件管理",
+          "sysResType": "MENU",
+          "routeName": "SysFile",
+          "routePath": "/basedata/sys-file",
+          "component": "/basedata/sys-file/index",
+          "permission": "Admin:BaseData:SysFile:Page",
+          "routeMeta": {
+            "icon": "lucide:files"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "预览",
+              "sysResType": "BUTTON",
+              "permission": "Admin:BaseData:SysFile:Preview",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "下载",
+              "sysResType": "BUTTON",
+              "permission": "Admin:BaseData:SysFile:Download",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Admin:BaseData:SysFile:DeleteById",
+              "sortNo": 30
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

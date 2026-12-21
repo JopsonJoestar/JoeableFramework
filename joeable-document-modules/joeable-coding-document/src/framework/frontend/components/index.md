@@ -29,7 +29,7 @@ import { Page } from '@vben/common-ui';
 </template>
 ```
 
-表格使用自动高度时，父容器需要能计算出有效高度。弹窗和抽屉中的操作应在提交成功后通知列表刷新，失败时保留可修正的表单内容。参考[用户管理页面](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/views/rights/sys-user/index.vue)。
+表格使用自动高度时，父容器需要能计算出有效高度。弹窗和抽屉中的操作应在提交成功后通知列表刷新，失败时保留可修正的表单内容。参考[用户管理页面](https://github.com/JopsonJoestar/JoeableFramework/blob/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/views/rights/sys-user/index.vue)。
 
 ## 布局与菜单
 

@@ -21,10 +21,13 @@ async function initApplication() {
   // 历史缓存优先于默认配置，挂载前只同步应用的品牌图片。
   updatePreferences(brandPreferences);
 
-  // 启动应用并挂载
-  // vue应用主要逻辑及视图
-  const { bootstrap } = await import('./bootstrap');
-  await bootstrap(namespace);
+  // 初始化偏好后再加载业务模块和路由
+  const [{ bootstrap }, { application }] = await Promise.all([
+    import('@joeable/core/bootstrap'),
+    import('./application'),
+    import('./services/warehouse-revision'),
+  ]);
+  await bootstrap(namespace, application);
 
   // 移除并销毁loading
   unmountGlobalLoading();

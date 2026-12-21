@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.PackMapper">
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT t.pack_id AS `value`,
+               t.pack_name AS label, t.enabled AS enabled,
+               t.main_unit, t.inner_qty, t.inner_unit, t.outer_qty, t.outer_unit, t.pallet_qty, t.pallet_unit
+        FROM b_pack t
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND t.pack_id = #{query.value}</when>
+            <otherwise>AND t.enabled = 1</otherwise>
+        </choose>
+        <if test="query.mainUnit != null">AND t.main_unit = #{query.mainUnit}</if>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.pack_name) > 0)
+        </if>
+        ORDER BY label, `value`
+    </select>
+
+    <select id="existsInboundReference" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM w_locin_order_item WHERE deleted = 0 AND pack_id = #{packId})
+            OR EXISTS (SELECT 1 FROM w_locin_job_task_item WHERE deleted = 0 AND pack_id = #{packId})
+            OR EXISTS (SELECT 1 FROM w_stock_origin WHERE pack_id = #{packId})
+    </select>
+</mapper>

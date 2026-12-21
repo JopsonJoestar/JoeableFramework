@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AssemblyName>Joeable.PrintPlugin</AssemblyName>
+    <RootNamespace>Joeable.PrintPlugin</RootNamespace>
+    <AssemblyTitle>Joeable打印插件</AssemblyTitle>
+    <Product>Joeable打印插件</Product>
+    <Description>Joeable打印插件</Description>
+    <ApplicationIcon>Assets/Joeable.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <EmbeddedResource Include="Assets/*.png;Assets/Joeable.ico" />
+    <None Update="Assets/LICENSE.txt;Assets/icons-source.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/**" Link="native/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Joeable.PrintPlugin.Tests" />
+  </ItemGroup>
+  <Target Name="CopyRuntimeLicenses" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)/LICENSE*;%(ResolvedRuntimePack.PackageDirectory)/THIRD-PARTY-NOTICES*">
+        <RuntimePack>%(ResolvedRuntimePack.Identity)</RuntimePack>
+      </_RuntimeLicense>
+    </ItemGroup>
+    <Error Condition="'@(_RuntimeLicense)' == ''" Text="自包含运行时许可证缺失，拒绝交付。" />
+    <Copy SourceFiles="@(_RuntimeLicense)" DestinationFiles="@(_RuntimeLicense->'$(PublishDir)licenses/%(RuntimePack)/%(Filename)%(Extension)')" />
+  </Target>
+</Project>

@@ -64,6 +64,6 @@ Admin 注册 `SysLogRecordService`，由 Logging 的 `joeableSysLogExecutor` 异
 
 `TraceIdFilter` 保留 MDC 已有的 `traceId`，缺失时为请求生成 32 位无连字符 UUID，请求结束后恢复原值。后台任务按提交的记录保存。只有调用方提供了业务标识或阶段计时才会显示相应内容，不解析请求正文或响应正文，不采集密码、令牌。登录、访问日志和运行日志不在本页采集范围内。
 
-[查询接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/apps/ecwms/src/api/logging/sys-log)按 UTC 接收时间范围。列表按当前时区展示，详情按需加载，可复制已有的链路 ID，查看 HTTP 信息、异常类型和阶段耗时。操作日志异步写入，刚完成的操作可稍后刷新查看。
+[查询接口](https://github.com/JopsonJoestar/JoeableFramework/tree/main/joeable-frontend-modules/joeable-admin-monorepo/packages/business/admin/src/api/logging/sys-log)按 UTC 接收时间范围。列表按当前时区展示，详情按需加载，可复制已有的链路 ID，查看 HTTP 信息、异常类型和阶段耗时。操作日志异步写入，刚完成的操作可稍后刷新查看。
 
 需要接入其他存储时，参见[操作日志持久化示例](../../framework/backend/logging/persistence.md#操作日志持久化示例)。

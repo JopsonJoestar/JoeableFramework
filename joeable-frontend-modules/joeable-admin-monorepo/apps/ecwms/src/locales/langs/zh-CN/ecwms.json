@@ -1,7 +1,8 @@
 {
   "app": {
-    "description": "登录后进入所属组织的工作台",
-    "name": "ECWMS 跨境电商仓储"
+    "description": "仓储作业与库存管理平台",
+    "name": "ECWMS 跨境电商仓储",
+    "loginTitle": "登录 ECWMS"
   },
   "workspace": {
     "analytics": "分析页",
@@ -14,5 +15,6 @@
     "overview": "概览",
     "shortcuts": "快捷入口",
     "title": "工作台"
-  }
+  },
+  "queryWarehouse": "请先用当前仓库重新查询，查询成功后再新增"
 }

@@ -14,27 +14,30 @@
     "#/*": "./src/*"
   },
   "dependencies": {
+    "@joeable/admin": "workspace:*",
+    "@joeable/core": "workspace:*",
+    "@joeable/designer": "workspace:*",
     "@joeable/ui": "workspace:*",
     "@vben-core/typings": "workspace:*",
-    "@vben/access": "workspace:*",
     "@vben/common-ui": "workspace:*",
-    "@vben/constants": "workspace:*",
-    "@vben/hooks": "workspace:*",
     "@vben/icons": "workspace:*",
-    "@vben/layouts": "workspace:*",
     "@vben/locales": "workspace:*",
     "@vben/plugins": "workspace:*",
     "@vben/preferences": "workspace:*",
-    "@vben/request": "workspace:*",
     "@vben/stores": "workspace:*",
-    "@vben/styles": "workspace:*",
     "@vben/types": "workspace:*",
     "@vben/utils": "workspace:*",
     "@vueuse/core": "catalog:",
     "antdv-next": "catalog:",
     "dayjs": "catalog:",
-    "pinia": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@vben/hooks": "workspace:*",
+    "@vben/layouts": "workspace:*",
+    "@vben/request": "workspace:*",
+    "pinia": "catalog:",
+    "vitest": "catalog:"
   }
 }

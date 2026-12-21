@@ -1,0 +1,18 @@
+{
+  "title": "库存冻结",
+  "no": "冻结单号",
+  "type": "冻结类型",
+  "status": "冻结状态",
+  "remark": "冻结原因",
+  "reason": "解冻原因",
+  "create": "冻结库存",
+  "unfreeze": "解冻",
+  "frozenQty": "原冻结数量",
+  "unfrozenQty": "已解冻数量",
+  "remaining": "剩余冻结",
+  "qty": "本次解冻",
+  "unfrozenReason": "最近解冻原因",
+  "note": "本次冻结将立即减少可操作数量。解冻须按原冻结单办理。",
+  "count": "盘点专属冻结由盘点单自动释放。",
+  "restricted": "请选择人工冻结类型并填写原因"
+}

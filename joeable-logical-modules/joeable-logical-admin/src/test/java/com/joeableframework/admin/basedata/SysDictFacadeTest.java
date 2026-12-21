@@ -97,7 +97,7 @@ class SysDictFacadeTest {
     void discoversOnlyAnnotatedEnumsAndServesDefaultsBeforeSync() {
         assertThat(REGISTRY.getConflicts()).isEmpty();
         assertThat(REGISTRY.getDefinitions()).containsOnlyKeys("SYS_ORG_TYPE", "DATA_SCOPE",
-                "SYS_RES_TYPE", "SYS_RES_IMPORT_ACTION", "SYS_DICT_COLOR");
+                "SYS_RES_TYPE", "SYS_RES_IMPORT_ACTION", "SYS_DICT_COLOR", "REPORT_DATA_TYPE");
         var param = new SysDictOptionsParam();
         param.setDictCodes(List.of("SYS_ORG_TYPE", "DATA_SCOPE", "SYS_ORG_TYPE", "sys_org_type", "SYS_DICT_COLOR"));
         var options = sysDictFacade.doListOptions(param).getData();
@@ -127,14 +127,14 @@ class SysDictFacadeTest {
         });
         when(sysDictItemService.save(any())).thenAnswer(invocation -> items.add(invocation.getArgument(0)));
         var first = sysDictFacade.doSync().getData();
-        assertThat(first.getCreatedDicts()).isEqualTo(5);
-        assertThat(first.getCreatedItems()).isEqualTo(24);
+        assertThat(first.getCreatedDicts()).isEqualTo(6);
+        assertThat(first.getCreatedItems()).isEqualTo(32);
         assertThat(dictionaries).allMatch(SysDict::getFixed);
         when(sysDictService.listForSync(any())).thenReturn(dictionaries);
         when(sysDictItemService.listBySysDictIds(any())).thenReturn(items);
         var again = sysDictFacade.doSync().getData();
-        assertThat(again.getSkippedDicts()).isEqualTo(5);
-        assertThat(again.getSkippedItems()).isEqualTo(24);
+        assertThat(again.getSkippedDicts()).isEqualTo(6);
+        assertThat(again.getSkippedItems()).isEqualTo(32);
         assertThat(again.getCreatedItems()).isZero();
 
         SysDictItem company = items.stream().filter(i -> "C".equals(i.getSysDictItemCode())).findFirst().orElseThrow();

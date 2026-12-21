@@ -1,0 +1,73 @@
+{
+  "treeCode": "SYS_RES_WEB_TREE",
+  "children": [
+    {
+      "sysResName": "设计中心",
+      "sysResType": "FOLDER",
+      "routeName": "Designer",
+      "routePath": "/designer",
+      "routeMeta": {
+        "icon": "lucide:panels-top-left"
+      },
+      "sortNo": 18,
+      "children": [
+        {
+          "sysResName": "报表中心",
+          "sysResType": "MENU",
+          "routeName": "SysReportManage",
+          "routePath": "/designer/sys-report",
+          "component": "/designer/sys-report/index",
+          "permission": "Admin:Designer:SysReport:Page",
+          "routeMeta": {
+            "icon": "lucide:sheet"
+          },
+          "sortNo": 10,
+          "children": [
+            {
+              "sysResName": "新增",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:Create",
+              "sortNo": 10
+            },
+            {
+              "sysResName": "设计",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:Design",
+              "sortNo": 20
+            },
+            {
+              "sysResName": "启用及停用",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:Enabled",
+              "sortNo": 30
+            },
+            {
+              "sysResName": "删除",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:DeleteById",
+              "sortNo": 40
+            },
+            {
+              "sysResName": "预览",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:Preview",
+              "sortNo": 50
+            },
+            {
+              "sysResName": "导出",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:ExportPdf",
+              "sortNo": 60
+            },
+            {
+              "sysResName": "打印",
+              "sysResType": "BUTTON",
+              "permission": "Admin:Designer:SysReport:Print",
+              "sortNo": 70
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

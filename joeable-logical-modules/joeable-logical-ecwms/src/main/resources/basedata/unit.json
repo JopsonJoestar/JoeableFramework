@@ -1,0 +1,1112 @@
+{
+  "version": "2026.12.17",
+  "verifiedOn": "2026-12-17",
+  "items": [
+    {
+      "unitCode": "001",
+      "unitName": "台",
+      "unitNameEn": "Unit",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "002",
+      "unitName": "座",
+      "unitNameEn": "Stand",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "003",
+      "unitName": "辆",
+      "unitNameEn": "Vehicle",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "004",
+      "unitName": "艘",
+      "unitNameEn": "Vessel",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "005",
+      "unitName": "架",
+      "unitNameEn": "Aircraft",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "006",
+      "unitName": "套",
+      "unitNameEn": "Set",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "007",
+      "unitName": "个",
+      "unitNameEn": "Piece",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "008",
+      "unitName": "只",
+      "unitNameEn": "Item",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "009",
+      "unitName": "头",
+      "unitNameEn": "Head",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "010",
+      "unitName": "张",
+      "unitNameEn": "Sheet",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "011",
+      "unitName": "件",
+      "unitNameEn": "Piece",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "012",
+      "unitName": "支",
+      "unitNameEn": "Stick",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "013",
+      "unitName": "枝",
+      "unitNameEn": "Stem",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "014",
+      "unitName": "根",
+      "unitNameEn": "Rod",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "015",
+      "unitName": "条",
+      "unitNameEn": "Strip",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "016",
+      "unitName": "把",
+      "unitNameEn": "Handle",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "017",
+      "unitName": "块",
+      "unitNameEn": "Block",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "018",
+      "unitName": "卷",
+      "unitNameEn": "Roll",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "019",
+      "unitName": "副",
+      "unitNameEn": "Pair",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "020",
+      "unitName": "片",
+      "unitNameEn": "Slice",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "021",
+      "unitName": "组",
+      "unitNameEn": "Group",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "022",
+      "unitName": "份",
+      "unitNameEn": "Portion",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "023",
+      "unitName": "幅",
+      "unitNameEn": "Panel",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "025",
+      "unitName": "双",
+      "unitNameEn": "Pair",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "026",
+      "unitName": "对",
+      "unitNameEn": "Pair",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "027",
+      "unitName": "棵",
+      "unitNameEn": "Tree",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "028",
+      "unitName": "株",
+      "unitNameEn": "Plant",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "029",
+      "unitName": "井",
+      "unitNameEn": "Well",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "030",
+      "unitName": "米",
+      "unitNameEn": "Metre",
+      "unitSymbol": "m",
+      "unitType": "L",
+      "conversionRate": "1",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "031",
+      "unitName": "盘",
+      "unitNameEn": "Tray",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "032",
+      "unitName": "平方米",
+      "unitNameEn": "Square metre",
+      "unitSymbol": "m²",
+      "unitType": "A",
+      "conversionRate": "1",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "033",
+      "unitName": "立方米",
+      "unitNameEn": "Cubic metre",
+      "unitSymbol": "m³",
+      "unitType": "V",
+      "conversionRate": "1",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "034",
+      "unitName": "筒",
+      "unitNameEn": "Tube",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "035",
+      "unitName": "千克",
+      "unitNameEn": "Kilogram",
+      "unitSymbol": "kg",
+      "unitType": "W",
+      "conversionRate": "1",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "036",
+      "unitName": "克",
+      "unitNameEn": "Gram",
+      "unitSymbol": "g",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.001",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "037",
+      "unitName": "盆",
+      "unitNameEn": "Pot",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "038",
+      "unitName": "万个",
+      "unitNameEn": "Ten thousand pieces",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "039",
+      "unitName": "具",
+      "unitNameEn": "Article",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "040",
+      "unitName": "百副",
+      "unitNameEn": "Hundred pairs",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "041",
+      "unitName": "百支",
+      "unitNameEn": "Hundred sticks",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "042",
+      "unitName": "百把",
+      "unitNameEn": "Hundred handles",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "043",
+      "unitName": "百个",
+      "unitNameEn": "Hundred pieces",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "044",
+      "unitName": "百片",
+      "unitNameEn": "Hundred slices",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "045",
+      "unitName": "刀",
+      "unitNameEn": "Quire",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "046",
+      "unitName": "疋",
+      "unitNameEn": "Bolt of fabric",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "047",
+      "unitName": "公担",
+      "unitNameEn": "Quintal",
+      "unitSymbol": "q",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "100",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "048",
+      "unitName": "扇",
+      "unitNameEn": "Leaf",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "049",
+      "unitName": "百枝",
+      "unitNameEn": "Hundred stems",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "050",
+      "unitName": "千只",
+      "unitNameEn": "Thousand items",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "051",
+      "unitName": "千块",
+      "unitNameEn": "Thousand blocks",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "052",
+      "unitName": "千盒",
+      "unitNameEn": "Thousand boxes",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "053",
+      "unitName": "千枝",
+      "unitNameEn": "Thousand stems",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "054",
+      "unitName": "千个",
+      "unitNameEn": "Thousand pieces",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "055",
+      "unitName": "亿支",
+      "unitNameEn": "Hundred million sticks",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "056",
+      "unitName": "亿个",
+      "unitNameEn": "Hundred million pieces",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "057",
+      "unitName": "万套",
+      "unitNameEn": "Ten thousand sets",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "058",
+      "unitName": "千张",
+      "unitNameEn": "Thousand sheets",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "059",
+      "unitName": "万张",
+      "unitNameEn": "Ten thousand sheets",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "060",
+      "unitName": "千伏安",
+      "unitNameEn": "Kilovolt-ampere",
+      "unitSymbol": "kVA",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "061",
+      "unitName": "千瓦",
+      "unitNameEn": "Kilowatt",
+      "unitSymbol": "kW",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "062",
+      "unitName": "千瓦时",
+      "unitNameEn": "Kilowatt-hour",
+      "unitSymbol": "kWh",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "063",
+      "unitName": "千升",
+      "unitNameEn": "Kilolitre",
+      "unitSymbol": "kL",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "1",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "064",
+      "unitName": "毫克",
+      "unitNameEn": "Milligram",
+      "unitSymbol": "mg",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.000001",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "067",
+      "unitName": "英尺",
+      "unitNameEn": "Foot",
+      "unitSymbol": "ft",
+      "unitType": "L",
+      "baseUnitCode": "030",
+      "conversionRate": "0.3048",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "070",
+      "unitName": "吨",
+      "unitNameEn": "Tonne",
+      "unitSymbol": "t",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "1000",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "071",
+      "unitName": "长吨",
+      "unitNameEn": "Long ton",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "1016.0469088",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "072",
+      "unitName": "短吨",
+      "unitNameEn": "Short ton",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "907.18474",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "073",
+      "unitName": "司马担",
+      "unitNameEn": "Sima picul",
+      "unitType": "W",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "074",
+      "unitName": "司马斤",
+      "unitNameEn": "Sima catty",
+      "unitType": "W",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "075",
+      "unitName": "斤",
+      "unitNameEn": "Jin",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.5",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "076",
+      "unitName": "磅",
+      "unitNameEn": "Pound",
+      "unitSymbol": "lb",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.45359237",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "077",
+      "unitName": "担",
+      "unitNameEn": "Dan",
+      "unitType": "W",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "078",
+      "unitName": "英担",
+      "unitNameEn": "Long hundredweight",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "50.80234544",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "079",
+      "unitName": "短担",
+      "unitNameEn": "Short hundredweight",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "45.359237",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "080",
+      "unitName": "两",
+      "unitNameEn": "Liang",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.05",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "081",
+      "unitName": "市担",
+      "unitNameEn": "Metric picul",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "50",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "083",
+      "unitName": "盎司",
+      "unitNameEn": "Ounce",
+      "unitSymbol": "oz",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.028349523125",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "084",
+      "unitName": "克拉",
+      "unitNameEn": "Carat",
+      "unitSymbol": "ct",
+      "unitType": "W",
+      "baseUnitCode": "035",
+      "conversionRate": "0.0002",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "085",
+      "unitName": "市尺",
+      "unitNameEn": "Chi",
+      "unitType": "L",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "086",
+      "unitName": "码",
+      "unitNameEn": "Yard",
+      "unitSymbol": "yd",
+      "unitType": "L",
+      "baseUnitCode": "030",
+      "conversionRate": "0.9144",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "088",
+      "unitName": "英寸",
+      "unitNameEn": "Inch",
+      "unitSymbol": "in",
+      "unitType": "L",
+      "baseUnitCode": "030",
+      "conversionRate": "0.0254",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "089",
+      "unitName": "寸",
+      "unitNameEn": "Cun",
+      "unitType": "L",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "095",
+      "unitName": "升",
+      "unitNameEn": "Litre",
+      "unitSymbol": "L",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "0.001",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "096",
+      "unitName": "毫升",
+      "unitNameEn": "Millilitre",
+      "unitSymbol": "mL",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "0.000001",
+      "decimalPlaces": 6,
+      "common": true
+    },
+    {
+      "unitCode": "097",
+      "unitName": "英加仑",
+      "unitNameEn": "Imperial gallon",
+      "unitSymbol": "gal(UK)",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "0.00454609",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "098",
+      "unitName": "美加仑",
+      "unitNameEn": "US gallon",
+      "unitSymbol": "gal(US)",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "0.003785411784",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "099",
+      "unitName": "立方英尺",
+      "unitNameEn": "Cubic foot",
+      "unitSymbol": "ft³",
+      "unitType": "V",
+      "baseUnitCode": "033",
+      "conversionRate": "0.028316846592",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "101",
+      "unitName": "立方尺",
+      "unitNameEn": "Cubic chi",
+      "unitType": "V",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "110",
+      "unitName": "平方码",
+      "unitNameEn": "Square yard",
+      "unitSymbol": "yd²",
+      "unitType": "A",
+      "baseUnitCode": "032",
+      "conversionRate": "0.83612736",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "111",
+      "unitName": "平方英尺",
+      "unitNameEn": "Square foot",
+      "unitSymbol": "ft²",
+      "unitType": "A",
+      "baseUnitCode": "032",
+      "conversionRate": "0.09290304",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "112",
+      "unitName": "平方尺",
+      "unitNameEn": "Square chi",
+      "unitType": "A",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "115",
+      "unitName": "英制马力",
+      "unitNameEn": "Mechanical horsepower",
+      "unitSymbol": "hp",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "116",
+      "unitName": "公制马力",
+      "unitNameEn": "Metric horsepower",
+      "unitSymbol": "PS",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "118",
+      "unitName": "令",
+      "unitNameEn": "Ream",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "120",
+      "unitName": "箱",
+      "unitNameEn": "Carton",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "121",
+      "unitName": "批",
+      "unitNameEn": "Batch",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "122",
+      "unitName": "罐",
+      "unitNameEn": "Can",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "123",
+      "unitName": "桶",
+      "unitNameEn": "Drum",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "124",
+      "unitName": "扎",
+      "unitNameEn": "Bundle",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "125",
+      "unitName": "包",
+      "unitNameEn": "Package",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "126",
+      "unitName": "箩",
+      "unitNameEn": "Basket",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "127",
+      "unitName": "打",
+      "unitNameEn": "Dozen",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "128",
+      "unitName": "筐",
+      "unitNameEn": "Crate",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "129",
+      "unitName": "罗",
+      "unitNameEn": "Gross",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "130",
+      "unitName": "匹",
+      "unitNameEn": "Bolt",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "131",
+      "unitName": "册",
+      "unitNameEn": "Booklet",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "132",
+      "unitName": "本",
+      "unitNameEn": "Book",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "133",
+      "unitName": "发",
+      "unitNameEn": "Round",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "134",
+      "unitName": "枚",
+      "unitNameEn": "Piece",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "135",
+      "unitName": "捆",
+      "unitNameEn": "Bale",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "136",
+      "unitName": "袋",
+      "unitNameEn": "Bag",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "139",
+      "unitName": "粒",
+      "unitNameEn": "Granule",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "140",
+      "unitName": "盒",
+      "unitNameEn": "Box",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "141",
+      "unitName": "合",
+      "unitNameEn": "Set",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "142",
+      "unitName": "瓶",
+      "unitNameEn": "Bottle",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": true
+    },
+    {
+      "unitCode": "143",
+      "unitName": "千支",
+      "unitNameEn": "Thousand sticks",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "144",
+      "unitName": "万双",
+      "unitNameEn": "Ten thousand pairs",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "145",
+      "unitName": "万粒",
+      "unitNameEn": "Million granules",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "146",
+      "unitName": "千粒",
+      "unitNameEn": "Thousand granules",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "147",
+      "unitName": "千米",
+      "unitNameEn": "Kilometre",
+      "unitSymbol": "km",
+      "unitType": "L",
+      "baseUnitCode": "030",
+      "conversionRate": "1000",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "148",
+      "unitName": "千英尺",
+      "unitNameEn": "Thousand feet",
+      "unitSymbol": "kft",
+      "unitType": "L",
+      "baseUnitCode": "030",
+      "conversionRate": "304.8",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "149",
+      "unitName": "百万贝可",
+      "unitNameEn": "Megabecquerel",
+      "unitSymbol": "MBq",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "163",
+      "unitName": "部",
+      "unitNameEn": "Unit",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "164",
+      "unitName": "亿株",
+      "unitNameEn": "Hundred million plants",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "170",
+      "unitName": "人份",
+      "unitNameEn": "Dose",
+      "unitType": "Q",
+      "decimalPlaces": 0,
+      "common": false
+    },
+    {
+      "unitCode": "180",
+      "unitName": "吉焦",
+      "unitNameEn": "Gigajoule",
+      "unitSymbol": "GJ",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    },
+    {
+      "unitCode": "181",
+      "unitName": "百万英热",
+      "unitNameEn": "Million British thermal units",
+      "unitSymbol": "MMBtu",
+      "unitType": "O",
+      "decimalPlaces": 6,
+      "common": false
+    }
+  ]
+}

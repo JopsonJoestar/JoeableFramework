@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum LoginStatusEnum implements IBaseEnum {
+public enum LoginStatusEnum implements IBaseEnum<String> {
 
     AUTHENTICATED("AUTHENTICATED", "登录成功"),
     SELECT_RIGHTS("SELECT_RIGHTS", "选择身份");

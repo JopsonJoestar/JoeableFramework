@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Joeable.PrintPlugin/Joeable.PrintPlugin.csproj" />
+  <Project Path="tests/Joeable.PrintPlugin.Tests/Joeable.PrintPlugin.Tests.csproj" />
+</Solution>

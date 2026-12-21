@@ -1,18 +1,31 @@
 #Requires -Version 7.4
+param(
+    [switch]$Rehearsal,
+    [switch]$CheckOnly
+)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $website = Split-Path $PSScriptRoot
 $repo = (Resolve-Path "$website/../..").Path
 $frontend = "$repo/joeable-frontend-modules/joeable-admin-monorepo"
 
-Get-Command mvn, node, pnpm, docker, "$env:JAVA_HOME/bin/javac" | Out-Null
-if ((& "$env:JAVA_HOME/bin/javac" -version) -notmatch '^javac 21\.') { throw '请将 JAVA_HOME 指向 JDK 21。' }
 $context = docker context show
 $endpoint = docker context inspect $context --format '{{.Endpoints.docker.Host}}'
 if ($endpoint -notmatch '^(npipe|unix)://') { throw '仅允许本机 Docker 引擎。' }
 $compose = @('--context', $context, 'compose', '-f', "$PSScriptRoot/compose.yml")
+if ($Rehearsal) {
+    $compose += @('-f', "$PSScriptRoot/compose.rehearsal.yml", '-p', 'joeable-ecwms-rehearsal')
+} else {
+    $compose += @('-p', 'joeable-ecwms-local')
+}
 $config = docker @compose config --format json | ConvertFrom-Json -AsHashtable
-$compose += @('-p', $config.name)
+if ($CheckOnly) {
+    & "$PSScriptRoot/check-schema.ps1" -Compose $compose
+    return
+}
+Get-Command mvn, node, pnpm, "$env:JAVA_HOME/bin/javac" | Out-Null
+if ((& "$env:JAVA_HOME/bin/javac" -version) -notmatch '^javac 21\.') { throw '请将 JAVA_HOME 指向 JDK 21。' }
 $running = @(docker @compose ps --status running --format json | ConvertFrom-Json)
 $listeners = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
 foreach ($service in $config.services.GetEnumerator()) {
@@ -39,6 +52,7 @@ try {
 
 mvn -B -f "$repo/pom.xml" -pl ':joeable-ecwms-website' -am clean package
 docker @compose up -d --wait --wait-timeout 150 mysql redis
+& "$PSScriptRoot/check-schema.ps1" -Compose $compose
 docker @compose up -d --build --wait --wait-timeout 150 website
 docker @compose ps
 Write-Host "$($config.name) 已就绪 http://localhost:$($config.services.website.ports[0].published)/"

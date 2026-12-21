@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locin.mapper.LocinOrderMapper">
+    <!-- 锁定仓库后查询，包含已逻辑删除的历史单号。按固定前缀精确匹配，仓库代码允许包含通配符。 -->
+    <select id="selectLastNumber" resultType="java.lang.String">
+        SELECT locin_order_no
+        FROM w_locin_order
+        WHERE LEFT(locin_order_no, CHAR_LENGTH(#{prefix})) = #{prefix}
+          AND CHAR_LENGTH(locin_order_no) = CHAR_LENGTH(#{prefix}) + 6
+        ORDER BY locin_order_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPageGrid" resultType="com.joeableframework.ecwms.modules.locin.domain.entity.LocinOrder">
+        <bind name="filterItems" value="query.shipperId != null or query.skuKeyword != null or query.palletNo != null or query.batchNo != null"/>
+        SELECT <if test="filterItems">DISTINCT</if> h.*
+        FROM w_locin_order h
+        <if test="filterItems">
+            INNER JOIN w_locin_order_item i ON i.locin_order_id = h.locin_order_id AND i.deleted = 0
+        </if>
+        WHERE h.deleted = 0
+        <if test="query.assignable == true">AND h.locin_status IN (10, 15)</if>
+        <if test="query.warehouseId != null">AND h.warehouse_id = #{query.warehouseId}</if>
+        <if test="query.entrusterId != null">AND h.entruster_id = #{query.entrusterId}</if>
+        <if test="query.supplierId != null">AND h.supplier_id = #{query.supplierId}</if>
+        <if test="query.locinType != null">AND h.locin_type = #{query.locinType}</if>
+        <if test="query.locinStatus != null">AND h.locin_status = #{query.locinStatus}</if>
+        <if test="query.bonded != null">AND h.bonded = #{query.bonded}</if>
+        <if test="query.locinOrderNo != null">AND LOCATE(#{query.locinOrderNo}, h.locin_order_no) > 0</if>
+        <if test="query.customerOrderNo != null">AND LOCATE(#{query.customerOrderNo}, h.customer_order_no) > 0</if>
+        <if test="query.vehicleNo != null">AND LOCATE(#{query.vehicleNo}, h.vehicle_no) > 0</if>
+        <if test="query.billNo != null">AND LOCATE(#{query.billNo}, h.bill_no) > 0</if>
+        <if test="query.containerNo != null">AND LOCATE(#{query.containerNo}, h.container_no) > 0</if>
+        <if test="query.arrivingTimeStart != null">AND h.arriving_time &gt;= #{query.arrivingTimeStart}</if>
+        <if test="query.arrivingTimeEnd != null">AND h.arriving_time &lt; DATE_ADD(#{query.arrivingTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="query.createTimeStart != null">AND h.create_time &gt;= #{query.createTimeStart}</if>
+        <if test="query.createTimeEnd != null">AND h.create_time &lt; DATE_ADD(#{query.createTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="query.auditTimeStart != null">AND h.audit_time &gt;= #{query.auditTimeStart}</if>
+        <if test="query.auditTimeEnd != null">AND h.audit_time &lt; DATE_ADD(#{query.auditTimeEnd}, INTERVAL 1 SECOND)</if>
+        <if test="filterItems">
+            <if test="query.shipperId != null">AND i.shipper_id = #{query.shipperId}</if>
+            <if test="query.skuKeyword != null">
+                AND (LOCATE(#{query.skuKeyword}, i.sku_code) > 0 OR LOCATE(#{query.skuKeyword}, i.sku_name) > 0)
+            </if>
+            <if test="query.palletNo != null">AND LOCATE(#{query.palletNo}, i.pallet_no) > 0</if>
+            <if test="query.batchNo != null">AND LOCATE(#{query.batchNo}, i.batch_no) > 0</if>
+        </if>
+        ORDER BY h.create_time DESC, h.locin_order_id DESC
+    </select>
+</mapper>

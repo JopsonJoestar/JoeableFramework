@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { JoeDictCode } from '../../dict/types';
+
 import { computed } from 'vue';
 
 import Tag from 'antdv-next/dist/tag/index';
@@ -9,7 +11,7 @@ import { useJoeDict } from '../../hooks/use-joe-dict';
 const props = withDefaults(
   defineProps<{
     dictCode: string;
-    code?: null | string;
+    code?: JoeDictCode | null;
     placeholder?: string;
     text?: boolean;
   }>(),
@@ -23,7 +25,7 @@ const label = computed(() => dict.getLabel(props.code) || props.placeholder);
 
 <template>
   <Tag
-    v-if="code && !text"
+    v-if="code !== null && code !== '' && !text"
     v-bind="getDictTagProps(item?.color)"
     :class="{ 'opacity-60': item?.enabled === false }"
   >

@@ -11,7 +11,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum LoginEventTypeEnum implements IBaseEnum {
+public enum LoginEventTypeEnum implements IBaseEnum<String> {
 
     LOGIN_SUCCESS("LOGIN_SUCCESS", "登录成功"),
     LOGIN_FAILURE("LOGIN_FAILURE", "登录失败"),

@@ -27,3 +27,52 @@
 .vp-doc p, .vp-doc li { line-height: 1.9; }
 .vp-doc td { min-width: 90px; }
 .vp-doc td code { overflow-wrap: anywhere; }
+
+/* ECWMS 字段表后紧跟该表的索引清单。 */
+:is(.ecwms-dictionary, .ecwms-enums) .vp-doc :is(th, td) {
+  padding: 8px 10px;
+}
+:is(.ecwms-dictionary, .ecwms-enums) .vp-doc :is(h2, h3) code {
+  overflow-wrap: anywhere;
+}
+.ecwms-dictionary .vp-doc table:has(+ table) td:nth-child(2) code {
+  white-space: nowrap;
+}
+.ecwms-enums .vp-doc table {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+}
+.ecwms-enums .vp-doc td { min-width: 0; }
+@media (max-width: 479px) {
+  .ecwms-enums .vp-doc :is(th, td) { padding: 8px 4px; font-size: 13px; }
+  .ecwms-enums .vp-doc th:nth-child(-n+2) { width: 35%; }
+}
+@media (max-width: 639px) {
+  .ecwms-dictionary .vp-doc :is(table:has(+ table), table + table) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .ecwms-dictionary .vp-doc :is(table:has(+ table), table + table) tbody { display: block; }
+  .ecwms-dictionary .vp-doc :is(table:has(+ table), table + table) tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 8px;
+    gap: 4px;
+  }
+  .ecwms-dictionary .vp-doc :is(table:has(+ table), table + table) td {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .ecwms-dictionary .vp-doc table:has(+ table) td:first-child,
+  .ecwms-dictionary .vp-doc :is(table:has(+ table), table + table) td:last-child { grid-column: 1 / -1; }
+  .ecwms-dictionary .vp-doc table:has(+ table) td:first-child { font-weight: 600; }
+  .ecwms-dictionary .vp-doc table:has(+ table) td:nth-child(2)::before { content: "类型 "; }
+  .ecwms-dictionary .vp-doc table:has(+ table) td:nth-child(3)::before { content: "默认 "; }
+  .ecwms-dictionary .vp-doc table + table td:last-child::before { content: "列顺序 "; }
+}

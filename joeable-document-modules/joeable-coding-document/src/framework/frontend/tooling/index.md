@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 开发 ECWMS | `pnpm run dev:ecwms` | 启动应用的 Vite 服务 |
 | 检查类型 | `pnpm run check:type` | 运行工作区的类型检查 |
-| 验证应用行为 | `pnpm run test:unit apps/ecwms/` | 运行目标应用的单元测试 |
+| 验证应用行为 | `pnpm run test:ecwms` | 运行 ECWMS 与三个公共业务包的单元测试 |
 | 生成发布资源 | `pnpm run build:ecwms` | 输出至 `apps/ecwms/dist/` |
 | 选择要预览的包 | `pnpm run preview` | 运行所选包的预览脚本 |
 

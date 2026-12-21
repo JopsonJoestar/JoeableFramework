@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.basedata.mapper.VehicleMapper">
+    <select id="selectOptions" resultType="com.joeableframework.ecwms.modules.basedata.domain.dto.result.BaseOption">
+        SELECT t.vehicle_id AS `value`,
+               t.vehicle_no AS label, t.enabled AS enabled
+        FROM b_vehicle t
+        WHERE t.deleted = 0
+        <choose>
+            <when test="query.value != null">AND t.vehicle_id = #{query.value}</when>
+            <otherwise>AND t.enabled = 1</otherwise>
+        </choose>
+        <if test="query.keyword != null">
+            AND (LOCATE(#{query.keyword}, t.vehicle_no) > 0
+                 OR LOCATE(#{query.keyword}, t.company_name) > 0)
+        </if>
+        ORDER BY label, `value`
+    </select>
+</mapper>

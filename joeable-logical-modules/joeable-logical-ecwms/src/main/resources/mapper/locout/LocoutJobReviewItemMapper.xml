@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.joeableframework.ecwms.modules.locout.mapper.LocoutJobReviewItemMapper">
+    <sql id="lines">
+        SELECT r.*, j.warehouse_id, j.locout_order_no, j.locout_job_no, j.entruster_id, j.version AS job_version,
+               j.locout_job_wave_id, c.customer_name AS entruster_name,
+               o.sku_code, o.sku_name, o.batch_no, h.customer_name AS shipper_name
+        FROM w_locout_job j
+        JOIN w_locout_job_review_item r ON j.locout_job_id = r.locout_job_id AND r.deleted = 0
+        JOIN w_stock_item s ON r.stock_item_id = s.stock_item_id
+        JOIN w_stock_origin o ON s.stock_origin_id = o.stock_origin_id
+        LEFT JOIN b_customer h ON h.customer_id = o.shipper_id
+        LEFT JOIN b_customer c ON c.customer_id = j.entruster_id
+        WHERE j.warehouse_id = #{q.warehouseId} AND j.deleted = 0
+        <if test="q.locoutJobId != null">AND j.locout_job_id = #{q.locoutJobId}</if>
+        <if test="q.keyword != null and q.keyword != ''">
+            AND (j.locout_job_no LIKE CONCAT('%',#{q.keyword},'%') OR r.barcode = #{q.keyword}
+                 OR o.sku_code LIKE CONCAT('%',#{q.keyword},'%') OR o.sku_name LIKE CONCAT('%',#{q.keyword},'%')
+                 OR j.express_no = #{q.keyword} OR j.locout_order_no = #{q.keyword})
+        </if>
+    </sql>
+
+    <select id="selectReviews" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.ReviewRow">
+        <include refid="lines"/>
+        ORDER BY r.review_time DESC, r.locout_job_review_item_id
+    </select>
+
+    <select id="selectCandidates" resultType="com.joeableframework.ecwms.modules.locout.domain.dto.result.ReviewRow">
+        <include refid="lines"/>
+        <if test="q.locoutJobIds != null and !q.locoutJobIds.isEmpty()">
+            AND j.locout_job_id IN
+            <foreach collection="q.locoutJobIds" item="id" open="(" close=")" separator=",">#{id}</foreach>
+        </if>
+        AND j.locout_status IN (50,65) AND r.locout_status IN (50,65) AND r.review_qty &gt; COALESCE(r.load_qty,0)
+        ORDER BY j.locout_job_no, r.locout_job_review_item_id
+    </select>
+
+    <select id="selectChargeReviews" resultType="com.joeableframework.ecwms.modules.stock.domain.dto.result.StockChargeActivity">
+        SELECT 'REVIEWING' AS node, 'OUTBOUND' AS job_type, j.locout_job_id AS job_id, j.locout_job_no AS job_no,
+               j.locout_status AS job_status, r.event_key AS event_id, r.locout_job_review_item_id AS event_item_id,
+               r.locout_job_review_item_id AS biz_item_id, r.review_time AS business_time,
+               j.carrier_id, j.loading_team_id, j.forklift_team_id, j.crane_provider_id, j.tally_company_id, j.job_mode, j.handling_mode,
+               r.pallet_no, r.review_piece AS piece, r.review_qty AS qty, r.review_net_weight AS net_weight,
+               r.review_gross_weight AS gross_weight, r.review_volume AS volume,
+               o.stock_origin_id, o.shipper_id, o.sku_cost_type, o.bonded, o.sku_id, o.sku_code, o.batch_no,
+               o.pack_id, o.pack_snapshot, o.qty_unit, o.piece_unit, o.volume_unit, o.weight_unit
+        FROM b_warehouse w
+        JOIN w_locout_job j ON j.warehouse_id = w.warehouse_id AND j.sys_org_code = w.sys_org_code AND j.deleted = 0
+        JOIN w_locout_job_review_item r ON j.locout_job_id = r.locout_job_id
+        JOIN w_stock_item s ON s.stock_item_id = r.stock_item_id AND s.warehouse_id = j.warehouse_id
+        JOIN w_stock_origin o ON o.stock_origin_id = s.stock_origin_id AND o.warehouse_id = j.warehouse_id
+        WHERE w.warehouse_id = #{warehouseId} AND w.deleted = 0 AND o.entruster_id = #{entrusterId} AND r.cancel_time IS NULL
+          AND r.deleted = 0 AND r.locout_status &gt; 0 AND r.review_qty &gt; 0
+        ORDER BY business_time, event_id, event_item_id
+    </select>
+</mapper>

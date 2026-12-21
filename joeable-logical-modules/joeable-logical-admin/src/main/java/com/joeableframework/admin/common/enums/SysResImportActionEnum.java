@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @SysDict(code = "SYS_RES_IMPORT_ACTION", label = "资源导入处理方式")
-public enum SysResImportActionEnum implements IBaseEnum {
+public enum SysResImportActionEnum implements IBaseEnum<String> {
 
     CREATE("CREATE", "新增", SysDictColorEnum.GREEN.getCode()),
     SKIP("SKIP", "跳过", null),
